@@ -19,7 +19,11 @@
      Store.flush(); Store.serverNow(); Store.clockOffset(); Store.deviceId(); Store.linkFor(linkKey).
    Bản 3.1 (D41): mỗi câu tự kèm doneAt = giờ máy chủ lúc bấm Xong (Kết thúc = hết buổi: câu bấm trước giờ kết thúc vẫn tính dù tới muộn;
      bấm sau → máy chủ trả ROOM_CLOSED → câu bỏ khỏi hàng đợi, saveAnswer reject ROOM_CLOSED). startRoom(token, code, {minutes});
-     resolveKick; createAssignment / listAssignments / closeAssignment; startMine (bài về nhà); Store.homeLinkFor(key) → student.html?h=key. */
+     resolveKick; createAssignment / listAssignments / closeAssignment; startMine (bài về nhà); Store.homeLinkFor(key) → student.html?h=key.
+   Bản 3.2 (#22, D41e – kiểu MSB saveTry): hàng đợi của 1 token gửi trong 1 lượt saveAnswers (máy chủ 3.1 chưa có → tự gửi từng câu);
+     gửi lại theo lịch SAVE_WAIT 1,5 s → 4 s → 8 s → 15 s → rồi 30 s/lần chừng nào trang còn mở (có mạng lại / poll thành công → gửi ngay);
+     clientAt của từng bản = số thứ tự để máy chủ bỏ bản gửi trùng; lỗi của app (BAD_TOKEN, KICKED, ROOM_CLOSED, SUBMITTED…) → dừng.
+     Store.warmUp(opt?) – làm nóng máy chủ (tự gọi 1 lần khi trang mở; gọi thêm {linkKey}/{code} khi biết phòng). */
 (function (root) {
   "use strict";
 
@@ -33,6 +37,11 @@
     var listeners = [];
     var rejected = {};
     var finishRes = {};     // token → trả lời của finish (có praise, bản 3)      // "token|qid|clientAt" → Error: câu máy chủ từ chối hẳn (để saveAnswer báo đúng mã)
+    var SAVE_WAIT = opt.saveWait || [1500, 4000, 8000, 15000, 30000];   // 3.2: lịch gửi lại (ms), lần cuối lặp mãi
+    var waitIdx = 0, retryTimer = null;
+    var batchOk = null;     // 3.2: máy chủ có saveAnswers? null = chưa biết, false = bản 3.1 (gửi từng câu)
+    var stopped = {};       // token → mã lỗi app (BAD_TOKEN…): ngừng gửi lại token này (đăng nhập lại sẽ chuyển hàng đợi sang token mới)
+    var warmed = {};        // 3.2: warmUp đã gửi (theo khoá)
     var clockOffset = 0, clockRtt = Infinity;   // giờ máy chủ − giờ máy này (lấy từ lượt gọi nhanh nhất gần đây)
 
     function url() { return opt.url || (root.APP_CONFIG && root.APP_CONFIG.sheetUrl) || ""; }
@@ -107,6 +116,19 @@
       Object.keys(q).forEach(function (t) { n += Object.keys(q[t].items || {}).length + (q[t].finish ? 1 : 0); });
       return n;
     }
+    function activePending() {
+      var q = qRead(), n = 0;
+      Object.keys(q).forEach(function (t) { if (!stopped[t]) n += Object.keys(q[t].items || {}).length + (q[t].finish ? 1 : 0); });
+      return n;
+    }
+    /* 3.2: hẹn gửi lại theo lịch SAVE_WAIT (mỗi lần hỏng chờ lâu hơn, tối đa 30 s, không bao giờ bỏ) */
+    function scheduleRetry() {
+      if (retryTimer || !activePending()) return;
+      var ms = SAVE_WAIT[Math.min(waitIdx, SAVE_WAIT.length - 1)]; waitIdx++;
+      retryTimer = setTimeout(function () { retryTimer = null; flushAll(); }, ms);
+      if (retryTimer && retryTimer.unref) retryTimer.unref();
+    }
+    function sentOk() { if (!activePending()) { waitIdx = 0; if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } } }
     function notify() {
       var n = pendingCount();
       listeners.forEach(function (f) { try { f(n); } catch (e) {} });
@@ -137,17 +159,18 @@
         var ids = Object.keys(b.items || {});
         if (!ids.length) {
           if (!b.finish) return Promise.resolve();
-          return call("finish", [token, b.finishInfo || {}], { tries: 2 }).then(function (res) {
+          return call("finish", [token, b.finishInfo || {}], { tries: 1 }).then(function (res) {
             finishRes[token] = res;
             var q = qRead(); if (q[token]) { q[token].finish = false; if (!Object.keys(q[token].items || {}).length) delete q[token]; qWrite(q); }
           }, function (e) { if (!RETRYABLE[e.code] && e.code !== "BAD_TOKEN") { var q = qRead(); delete q[token]; qWrite(q); } throw e; });
         }
         ids.sort(function (a, c) { return b.items[a].clientAt - b.items[c].clientAt; });
+        if (batchOk !== false) return sendBatch(token, b, ids.slice(0, 40)).then(loop);
         var qid = ids[0], it = b.items[qid];
         var meta = { clientAt: it.clientAt, current: it.current };
         if (typeof it.timeMs === "number") meta.timeMs = it.timeMs;
         if (typeof it.doneAt === "number") meta.doneAt = it.doneAt;   // 3.1: giờ bấm Xong (giờ máy chủ)
-        return call("saveAnswer", [token, qid, it.value, meta], { tries: 2 })
+        return call("saveAnswer", [token, qid, it.value, meta], { tries: 1 })
           .then(function () { dequeue(token, qid, it.clientAt); return loop(); }, function (e) {
             if (RETRYABLE[e.code]) throw e;                // mạng: giữ lại, lần sau gửi tiếp
             if (e.code === "BAD_TOKEN") throw e;           // giữ lại: đăng nhập lại sẽ chuyển sang token mới
@@ -162,18 +185,55 @@
             return loop();
           });
       })();
-      flushing[token] = p.then(function () { delete flushing[token]; }, function (e) { delete flushing[token]; throw e; });
+      flushing[token] = p.then(function () { delete flushing[token]; sentOk(); }, function (e) {
+        delete flushing[token];
+        if (RETRYABLE[e.code]) scheduleRetry();                    // mạng / máy chủ bận: hẹn gửi lại
+        else if (e.code === "BAD_TOKEN") stopped[token] = e.code;  // lỗi app: dừng (không gửi lại mãi)
+        throw e;
+      });
       return flushing[token];
+    }
+    /* 3.2: gửi nhiều câu trong 1 lượt saveAnswers. Máy chủ trả kết quả TỪNG câu (ok / dup / lỗi). Máy chủ 3.1 (UNKNOWN_FN) → gửi từng câu. */
+    function sendBatch(token, b, ids) {
+      var list = ids.map(function (qid) {
+        var it = b.items[qid], x = { qid: qid, value: it.value, clientAt: it.clientAt, current: it.current };
+        if (typeof it.timeMs === "number") x.timeMs = it.timeMs;
+        if (typeof it.doneAt === "number") x.doneAt = it.doneAt;
+        return x;
+      });
+      return call("saveAnswers", [token, list], { tries: 1 }).then(function (res) {
+        batchOk = true;
+        var by = {}; ((res && res.results) || []).forEach(function (r) { by[r.qid] = r; });
+        list.forEach(function (x) {
+          var r = by[x.qid];
+          if (!r) return;                                          // máy chủ cắt bớt → lần sau gửi tiếp
+          if (!r.ok) rejected[token + "|" + x.qid + "|" + x.clientAt] = Object.assign(err(r.error.code, r.error.message), { detail: r.error.detail });
+          dequeue(token, x.qid, x.clientAt);
+        });
+      }, function (e) {
+        if (e.code === "UNKNOWN_FN") { batchOk = false; return; }   // máy chủ 3.1: vòng sau gửi từng câu
+        if (RETRYABLE[e.code] || e.code === "BAD_TOKEN") throw e;  // giữ lại
+        if (e.code === "KICKED") {
+          var qk = qRead(), bk = qk[token] || { items: {} };
+          Object.keys(bk.items || {}).forEach(function (k) { rejected[token + "|" + k + "|" + bk.items[k].clientAt] = e; });
+          delete qk[token]; qWrite(qk);
+          throw e;
+        }
+        list.forEach(function (x) { rejected[token + "|" + x.qid + "|" + x.clientAt] = e; dequeue(token, x.qid, x.clientAt); });   // lỗi cả lượt (NOT_STARTED, ROOM_ENDED…): bỏ
+      });
     }
     function flushAll() {
       var q = qRead();
-      return Promise.all(Object.keys(q).map(function (t) { return flushToken(t).catch(function () {}); })).then(function () { return pendingCount(); });
+      return Promise.all(Object.keys(q).filter(function (t) { return !stopped[t]; }).map(function (t) { return flushToken(t).catch(function () {}); }))
+        .then(function () { return pendingCount(); });
     }
     function rememberOwner(token, user, room) {
       var q = qRead();
       // chuyển hàng đợi của lần đăng nhập trước (cùng con, cùng phòng) sang token mới
+      delete stopped[token];
       Object.keys(q).forEach(function (t) {
         if (t !== token && q[t].user === user && q[t].room === room) {
+          delete stopped[t];
           var b = q[token] || (q[token] = { items: {} });
           Object.keys(q[t].items || {}).forEach(function (k) { if (!b.items[k] || b.items[k].clientAt < q[t].items[k].clientAt) b.items[k] = q[t].items[k]; });
           b.finish = b.finish || q[t].finish; b.finishInfo = b.finishInfo || q[t].finishInfo;
@@ -191,8 +251,9 @@
       try { return (OWNERS[token] = JSON.parse(LS.getItem("apptest.sheet.owner." + token) || "null")); } catch (e) { return null; }
     }
 
-    if (root.addEventListener) root.addEventListener("online", function () { flushAll(); });
-    var timer = setInterval(function () { if (pendingCount() > 0) flushAll(); }, opt.flushEveryMs || 8000);
+    if (root.addEventListener) root.addEventListener("online", function () { waitIdx = 0; flushAll(); });
+    // lưới an toàn (câu của tab khác cùng máy, lịch bị trình duyệt hoãn): 30 s/lần khi còn câu chưa gửi
+    var timer = setInterval(function () { if (activePending() > 0) flushAll(); }, opt.flushEveryMs || 30000);
     if (timer && timer.unref) timer.unref();
 
     /* ---------- máy này (deviceId) + link của buổi ---------- */
@@ -281,8 +342,11 @@
       },
 
       poll: function (token, info) {
-        if (pendingCount() > 0) flushToken(token).catch(function () {});
-        return call("poll", [token, info || {}], { tries: 1, timeout: 12000 }).catch(function (e) {
+        return call("poll", [token, info || {}], { tries: 1, timeout: 12000 }).then(function (r) {
+          // 3.2: máy chủ trả lời được → còn câu chưa gửi thì gửi ngay (khỏi chờ hết lịch)
+          if (activePending() > 0 && !flushing[token]) { waitIdx = 0; flushAll(); }
+          return r;
+        }, function (e) {
           if (e.code === "KICKED") { var q = qRead(); if (q[token]) { delete q[token]; qWrite(q); } }
           throw e;
         });
@@ -326,6 +390,13 @@
       exportRoom: function (token, code) { return call("exportRoom", [token, code], { tries: 3, timeout: 60000 }); },
       getTest: staff("getTest"),
 
+      /* 3.2: làm nóng máy chủ – 1 lần mỗi khoá ({}, {linkKey}, {code}). Chạy nền, lỗi bỏ qua (máy chủ 3.1 chưa có warmUp). */
+      warmUp: function (o) {
+        var k = JSON.stringify(o || {});
+        if (!warmed[k]) warmed[k] = call("warmUp", [o || {}], { tries: 1, timeout: 30000 }).catch(function (e) { return { ok: false, error: e.code }; });
+        return warmed[k];
+      },
+
       /* thêm */
       pending: function () { return pendingCount(); },
       deviceId: deviceId,
@@ -341,5 +412,9 @@
   }
 
   if (typeof module !== "undefined" && module.exports) module.exports = createSheetStore;
-  if (root && root.document) root.Store = createSheetStore();
+  if (root && root.document) {
+    root.Store = createSheetStore();
+    // 3.2: trang vừa mở → làm nóng máy chủ 1 lần (nạp người dùng, lớp, đề vào bộ nhớ đệm), không chờ
+    setTimeout(function () { try { root.Store.warmUp(); } catch (e) {} }, 0);   // không có URL → lỗi NO_SHEET_URL, bỏ qua
+  }
 })(typeof window !== "undefined" ? window : globalThis);
