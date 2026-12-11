@@ -126,7 +126,7 @@
   }
 
   /* ---------- trực tiếp ---------- */
-  var ctx = null, E = null, playing = false, wantMusic = false, nextN = 0, nextT = 0, timer = null, lastTap = 0;
+  var ctx = null, E = null, playing = false, wantMusic = false, nextN = 0, nextT = 0, timer = null, lastTap = 0, lastPop = 0;
   function ready() {
     if (!AC) return false;
     if (!ctx) { try { ctx = new AC(); E = Engine(ctx); E.master.gain.value = muted ? 0 : 1; } catch (e) { ctx = null; return false; } }
@@ -156,6 +156,13 @@
       o.connect(g); g.connect(E.sfx);
     },
     done: function (E, t) { [[69, 0], [74, 0.075], [80, 0.15]].forEach(function (p) { E.kalimba(t + p[1], p[0] + 12, 0.42, E.sfx, 1.2); }); },
+    pop: function (E, t) {   // #33A: "pụp" rất nhỏ khi có bạn mới vào phòng chờ – bọt nảy lên + một nốt kalimba nhẹ
+      var c = E.ctx, o = c.createOscillator(), g = c.createGain(); o.type = "sine";
+      o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.06); o.start(t); o.stop(t + 0.16);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(g); g.connect(E.sfx);
+      E.kalimba(t + 0.05, 88, 0.12, E.sfx, 0.7);
+    },
     count: function (E, t, n) {
       var m = { 3: 81, 2: 83, 1: 85 }[n] || 81, c = E.ctx, o = c.createOscillator(), mo = c.createOscillator(), mg = c.createGain(), g = c.createGain();
       o.type = "sine"; o.frequency.value = hz(m); mo.type = "sine"; mo.frequency.value = hz(m) * 1.5; mg.gain.value = hz(m) * 0.25;
@@ -228,7 +235,7 @@
   }
 
   /* ---------- kết xuất ra AudioBuffer (trang nghe thử, kiểm mức âm) ----------
-     script: [[giây, "music"|"tap"|"done"|"count"|"go"|"praise"|"musicOff", tham số]] */
+     script: [[giây, "music"|"tap"|"done"|"pop"|"count"|"go"|"praise"|"musicOff", tham số]] */
   function render(script, seconds, rate) {
     var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, sr = rate || 44100;
     var oc = new OAC(2, Math.ceil(seconds * sr), sr), RE = Engine(oc);
@@ -253,6 +260,7 @@
     music: function (on) { wantMusic = !!on; if (on) { if (sfxOk()) startMusic(); } else stopMusic(); },
     tap: function () { var n = Date.now(); if (n - lastTap < 45) return; lastTap = n; fx("tap"); },
     done: function () { fx("done"); },
+    pop: function () { var n = Date.now(); if (n - lastPop < 250) return; lastPop = n; fx("pop"); },   // không chồng tiếng khi nhiều bạn vào cùng lúc
     count: function (n) { fx("count", n); },
     go: function () { fx("go"); },
     praise: function (stars) { if (sfxOk()) duck(2.6); fx("praise", stars); },

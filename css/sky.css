@@ -1,0 +1,27 @@
+/* Trạm Kiểm Tra Không Gian – nền trời bay (🎨 #33A, D47 · Minh duyệt M19). Đi cùng js/sky.js. Chỉ transform/opacity (GPU). Chỉ token theme C.
+   Lớp trời nằm SAU #app (div#sky cố định toàn màn) – màn nào cũng thấy, không chặn chạm. */
+#sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#app { z-index: 1; }
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; contain: strict; }
+.sk-star { position: absolute; border-radius: 50%; background: var(--c-txt); opacity: .35; animation: sk-tw 4s ease-in-out infinite alternate; will-change: opacity; }
+.sk-star.sk-gold { background: var(--c-yel); }
+@keyframes sk-tw { from { opacity: .18; transform: scale(.7); } to { opacity: .95; transform: scale(1); } }
+.sky-calm .sk-star { animation-name: sk-tw-calm; }
+@keyframes sk-tw-calm { from { opacity: .12; } to { opacity: .55; } }
+.sky-still .sk-star { animation: none; opacity: .6; }
+
+.sk-fly { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.sk-shoot { width: 120px; height: 2px; margin-top: -1px; border-radius: 2px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-txt) 95%, transparent)); }
+.sk-comet { width: 0; height: 0; }
+.sk-comet b { position: absolute; right: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle, var(--c-white) 0 35%, color-mix(in srgb, var(--c-cyan) 50%, var(--c-white)) 45%, transparent 72%); }
+.sk-comet i { position: absolute; right: 0; top: -3px; width: 170px; height: 6px; border-radius: 6px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-cyan) 35%, transparent) 60%, color-mix(in srgb, var(--c-cyan) 25%, var(--c-white))); }
+.sk-ship div { width: 52px; height: 26px; animation: sk-bob 2.8s ease-in-out infinite alternate; }
+.sk-ship svg { display: block; width: 100%; height: 100%; }
+.sk-ship.sk-rtl svg { transform: scaleX(-1); }
+.sk-flame { transform-origin: 14px 15px; animation: sk-flick .35s ease-in-out infinite alternate; }
+@keyframes sk-bob { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+@keyframes sk-flick { from { transform: scaleX(.7); } to { transform: scaleX(1.1); } }
+@media (prefers-reduced-motion: reduce) { .sk-star { animation: none !important; opacity: .6; } .sk-fly { display: none; } }

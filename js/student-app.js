@@ -73,6 +73,23 @@
     stopPoll(); stopTick(); stopGame(); stopCount(); leaveQuestion(); hideResume();
     document.body.className = cls;
     UI.clear(app); app.appendChild(kids);
+    if (SKY) SKY.set(/\bin-test\b/.test(cls) ? "calm" : "full");   // #33A (D47): làm bài → chỉ sao lấp lánh rất chậm; màn khác → trời bay
+  }
+  /* ---------- #33A (D47) TRỜI BAY + ICON MỖI BẠN ----------
+     Trời: js/sky.js – một lớp cố định SAU #app. Icon: js/avatars.js (AVATARS.svg(id), id "av01"…"av16" của máy chủ – D49).
+     Icon của bạn thay mặt cười ở: trang của bạn (góc trên), phòng chờ, bài về nhà (Bắt đầu), màn khen (cắm cờ). Đăng nhập + Làm thử giữ mặt cười. */
+  var SKY = null;
+  function myAv() {
+    var a = null; try { a = acc(); } catch (e) {}
+    return (S.user && S.user.avatar) || (a && a.user && a.user.avatar) || null;
+  }
+  function hasAv(id) { return !!(window.AVATARS && id && AVATARS.has(id)); }
+  function avSvg(id, title) { return window.AVATARS ? AVATARS.svg(id, title) : ""; }
+  /* icon của chính bạn; chưa có icon (máy chủ cũ / chưa bốc) → mặt cười như trước */
+  function meIcon(cls, mascotCls) {
+    var id = myAv();
+    if (!hasAv(id)) return UI.mascot("happy", mascotCls || cls);
+    var n = el("span.av." + cls); n.innerHTML = avSvg(id, S.user && S.user.name); return n;
   }
   /* ---------- #23 (D44b) ÂM THANH: js/sound.js (tự soạn, Web Audio). Chỉ kêu sau cú chạm đầu; nút tắt tiếng góc trên phải, máy nhớ. ---------- */
   var SND = window.Sound || null;
@@ -93,7 +110,8 @@
   function land() {
     return UI.svg('<svg viewBox="0 0 1024 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><ellipse class="l-body" cx="512" cy="430" rx="760" ry="300"/><ellipse class="l-rim" cx="512" cy="430" rx="760" ry="300"/>' +
       '<ellipse class="l-crater" cx="300" cy="200" rx="46" ry="12"/><ellipse class="l-crater" cx="760" cy="215" rx="30" ry="8"/><ellipse class="l-crater" cx="610" cy="180" rx="18" ry="5"/>' +
-      '<path class="l-pole" d="M548 150 V60"/><path class="l-flag" d="M550 62 h46 l-10 13 l10 13 h-46z"/><g transform="translate(450 70)">' + UI.mascotSVG("happy").replace("<svg ", '<svg width="96" height="96" ') + "</g></svg>", "land");
+      '<path class="l-pole" d="M548 150 V60"/><path class="l-flag" d="M550 62 h46 l-10 13 l10 13 h-46z"/><g transform="translate(450 70)">' +
+      (!PREVIEW && hasAv(myAv()) ? avSvg(myAv(), S.user && S.user.name) : UI.mascotSVG("happy")).replace("<svg ", '<svg width="96" height="96" ') + "</g></svg>", "land");
   }
   var ICO = {
     dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="3.3" fill="currentColor"/><circle cx="12" cy="12" r="3.3" fill="currentColor"/><circle cx="19" cy="12" r="3.3" fill="currentColor"/></svg>',
@@ -211,7 +229,7 @@
   function forgetLast() { try { LS.removeItem(LAST); } catch (e) {} }
   function resetRoom() {
     S.token = null; S.test = null; S.answers = {}; S.times = {}; S.idx = 0; S.maxIdx = 0; S.phase = null; S.startsAt = null; S.endsAt = null; S.endedAt = null;
-    S.timing = null; S.finished = false; S.ended = false; S.praise = null; S.late = false; S.submittedAt = null; S.fsAsked = false; KEY = ""; HOME = false;
+    S.timing = null; S.finished = false; S.ended = false; S.praise = null; S.late = false; S.submittedAt = null; S.fsAsked = false; S.crew = null; KEY = ""; HOME = false;
   }
   function homeBtn() { return el("button.btn.yellow.big#to-hub", { type: "button", on: { click: function () { dropSession(); resetRoom(); showHub(); } } }, UI.svg(ICO.home, "ico"), "Trang của bạn"); }
   function logout() { var a = acc(); dropSession(); forgetLast(); resetRoom(); Promise.resolve(Store.logout ? Store.logout(a && a.token) : null).catch(function () {}); showLogin(); }
@@ -219,7 +237,7 @@
     var a = acc();
     if (!a) return showLogin();
     if (a.home === "staff") return goStaff();
-    S.user = { id: a.user.id, name: a.user.name };
+    S.user = { id: a.user.id, name: a.user.name, avatar: a.user.avatar || null };
     showLoading();
     UI.call("myHome", a.token).then(function (h) {
       var last = lastRoom();
@@ -234,6 +252,7 @@
   function hwDate(t) { var d = new Date(t); return d.getDate() + "/" + (d.getMonth() + 1); }
   function paintHub(a, h) {
     var digits = "", busy = false;
+    if (h.user && h.user.avatar) S.user.avatar = h.user.avatar;   // 4.1: máy chủ bốc icon lần đầu → myHome trả về
     var boxes = el("div.code-boxes#code-boxes", { "aria-live": "polite" });
     for (var i = 0; i < 6; i++) boxes.appendChild(el("span.code-box"));
     var errP = el("p.err-line.hidden#code-err", { role: "alert" });
@@ -271,7 +290,7 @@
     });
     if (!list.firstChild) list.appendChild(el("p.hw-empty", "Chưa có bài"));
     var top = el("header.hub-top",
-      el("div.hub-me", UI.mascot("happy", "me-ava"), el("b", h.user.name || a.user.name)),
+      el("div.hub-me", meIcon("me-ava"), el("b", h.user.name || a.user.name)),
       el("button.text-btn.hub-out#logout", { type: "button", on: { click: logout } }, "Đăng xuất"));
     screen("s-hub", el("div.hub", top, el("div.hub-body", codeSec, el("section.hub-hw", el("h2", "Bài về nhà"), list))));
     if (h.resume && !lastRoom()) codeSec.insertBefore(el("button.btn.primary.big.resume-room#resume-room", { type: "button", on: { click: function () { this.disabled = true; joinCode(h.resume.code, function (e) { UI.toast(UI.errText(e), "warn"); showHub(); }); } } },
@@ -309,7 +328,8 @@
   }
   function took(r, key, home) {
     resetRoom(); KEY = key; HOME = home;
-    S.token = r.token; S.user = { id: r.user.id, name: r.user.name }; S.late = !!r.late;
+    S.token = r.token; S.user = { id: r.user.id, name: r.user.name, avatar: r.user.avatar || myAv() }; S.late = !!r.late;
+    S.crew = r.classmates ? { list: r.classmates, nJoined: r.nJoined, nStudents: r.nStudents } : null;   // 4.1: các bạn đã vào phòng
     saveSession(); setTiming(Object.assign({ now: r.now }, r.room));
     if (!home) try { LS.setItem(LAST, JSON.stringify({ code: String(r.room.code), userId: r.user.id, at: Date.now() })); } catch (e) {}
     enter();
@@ -318,7 +338,7 @@
   /* ---------- vào phòng: lấy đề + tiến độ ---------- */
   function enter() {
     UI.call("getSession", S.token).then(function (s) {
-      S.test = s.test; S.user = { id: (s.user && s.user.id) || S.user.id, name: (s.user && s.user.name) || S.user.name };
+      S.test = s.test; S.user = { id: (s.user && s.user.id) || S.user.id, name: (s.user && s.user.name) || S.user.name, avatar: (s.user && s.user.avatar) || S.user.avatar || myAv() };
       setTiming(Object.assign({ now: s.now }, s.room));
       var local = readJSON(pKey()) || {}, prog = s.progress || {};
       S.answers = Object.assign({}, local.answers || {}, prog.answers || {});
@@ -354,6 +374,7 @@
     return UI.call("poll", S.token, info).then(function (r) {
       if (!pendingN()) netBadge(false);
       setTiming(r);
+      if (r.classmates) { S.crew = { list: r.classmates, nJoined: r.nJoined, nStudents: r.nStudents }; paintCrew(); }
       if (S.phase === "ended") return onEnded();
       if (r.submitted && !S.finished) { S.finished = true; saveLocal(); }
       if (!HOME && S.startsAt) schedule();
@@ -368,13 +389,42 @@
 
   /* ---------- C4 · chờ cô (có sao, không trò chơi) ---------- */
   function showWaiting() {
+    crewShown = [];
     screen("s-wait", el("div.center-screen",
       hills(),
-      el("div.wait-card",
-        el("div.orbit-wait", UI.mascot("happy", "bob"), el("span.moon")),
-        el("p.me", S.user.name),
-        el("span.in-ok", UI.icon("check"), "Đã vào phòng"))));
+      el("div.wait-room",
+        el("div.wait-card.wait-self",
+          el("div.orbit-wait", meIcon("me-big", "bob"), el("span.moon")),
+          el("p.me", S.user.name),
+          el("span.in-ok", UI.icon("check"), "Đã vào phòng")),
+        el("section.crew.hidden", { "aria-live": "polite" },
+          el("h2.crew-h", el("b.crew-n", "0"), " bạn đã vào"),
+          el("div.crew-grid")))));
+    paintCrew(true);
     startPoll(waitPollMs());
+    if (!S.crew) pollOnce();     // tải lại trang lúc chờ → lấy danh sách ngay, không đợi 4 giây
+  }
+  /* 4.1 (D47b): các bạn đã vào phòng – icon + tên gọi, vào trước đứng trước, bạn mới nảy nhẹ lên (+ "pụp" rất nhỏ nếu đang bật tiếng).
+     Không id, không điểm. Danh sách đến từ joinByCode / poll (lúc chờ + 3-2-1). Máy chủ cũ không gửi → không hiện phần này. */
+  var crewShown = [];
+  function sigOf(c) { return (c.me ? "*" : "") + c.firstName + "|" + (c.avatar || ""); }
+  function crewTile(c, isNew) {
+    var t = el("div.crew-tile" + (c.me ? ".me" : "") + (isNew ? ".new" : ""), el("span.av.crew-av"), el("span.crew-name", c.firstName || ""));
+    t.firstChild.innerHTML = avSvg(c.avatar, c.firstName);
+    return t;
+  }
+  function paintCrew(first) {
+    var sec = $(".crew"); if (!sec || !S.crew || !S.crew.list) return;
+    var list = S.crew.list, grid = sec.querySelector(".crew-grid"), sig = list.map(sigOf);
+    var prefix = crewShown.length <= sig.length && crewShown.every(function (x, i) { return x === sig[i]; });
+    if (!prefix || first) { UI.clear(grid); crewShown = []; }
+    var added = 0;
+    for (var i = crewShown.length; i < list.length; i++) { grid.appendChild(crewTile(list[i], !first && prefix)); added++; }
+    crewShown = sig;
+    sec.querySelector(".crew-n").textContent = String(S.crew.nJoined != null ? S.crew.nJoined : list.length);
+    sec.classList.remove("hidden");
+    document.querySelector(".wait-room").classList.add("has-crew");
+    if (added && !first && prefix && list.slice(-added).some(function (c) { return !c.me; })) snd("pop");
   }
 
   /* ---------- C5 · đếm 3-2-1 theo giờ máy chủ, mọi máy cùng lúc ---------- */
@@ -424,7 +474,7 @@
         if (!handleErr(e)) UI.toast(UI.errText(e), "warn");
       });
     });
-    screen("s-wait s-home", el("div.center-screen", hills(), el("div.wait-card", el("div.orbit-wait", UI.mascot("happy", "bob"), el("span.moon")),
+    screen("s-wait s-home", el("div.center-screen", hills(), el("div.wait-card", el("div.orbit-wait", meIcon("me-big", "bob"), el("span.moon")),
       el("p.me", S.test && S.test.title || S.user.name), go,
       el("button.text-btn#back-hub", { type: "button", on: { click: function () { dropSession(); resetRoom(); showHub(); } } }, "Để sau"))));
   }
@@ -771,6 +821,7 @@
     showHub();
   }
   function boot() {
+    if (window.Sky && !SKY) { var sh = el("div#sky"); document.body.insertBefore(sh, app); SKY = Sky.mount(sh, "full"); }
     sndCorner(); snd("music", true);     // nhạc nền nhỏ – chỉ bắt đầu sau cú chạm đầu tiên (luật trình duyệt)
     if (PREVIEW) return bootPreview();
     if (!window.Store) { app.textContent = "Chưa nạp được chỗ lưu (Store)."; return; }

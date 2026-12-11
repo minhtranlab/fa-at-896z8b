@@ -1,5 +1,5 @@
 /* App Test – màn học sinh (🎨 #1; theme C ở #10, D30). Chỉ dùng biến trong theme-c.css.
-   Nền đêm. Màn LÀM BÀI không có chấm sao (chỉ đường hành tinh + ngôi sao đích trên cùng); màn vào / chờ / nộp / kết thúc có sao. */
+   Nền đêm. Sao + vật bay: lớp trời của #33A (sky.css/sky.js) – màn vào / chờ / khen bay đủ; lúc làm bài chỉ vài sao lấp lánh rất chậm (D47). */
 html, body { height: 100%; overflow: hidden; }
 body { background: var(--bg-grad), var(--bg); background-attachment: fixed; }
 #app { position: fixed; inset: 0; }
@@ -7,15 +7,8 @@ body { background: var(--bg-grad), var(--bg); background-attachment: fixed; }
 /* ---------- màn giữa (đăng nhập, chờ, về đích, nộp sớm, kết thúc) – có sao ---------- */
 .center-screen {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow: auto;
-  background-image:
-    radial-gradient(1.6px 1.6px at 6% 12%, var(--c-txt) 90%, transparent), radial-gradient(1.2px 1.2px at 18% 64%, var(--c-dim) 90%, transparent),
-    radial-gradient(2px 2px at 27% 28%, var(--c-txt) 90%, transparent), radial-gradient(1.2px 1.2px at 39% 86%, var(--c-txt) 90%, transparent),
-    radial-gradient(1.6px 1.6px at 47% 9%, var(--c-dim) 90%, transparent), radial-gradient(2.2px 2.2px at 58% 44%, var(--c-txt) 90%, transparent),
-    radial-gradient(1.2px 1.2px at 66% 73%, var(--c-dim) 90%, transparent), radial-gradient(1.8px 1.8px at 74% 18%, var(--c-txt) 90%, transparent),
-    radial-gradient(1.2px 1.2px at 83% 57%, var(--c-txt) 90%, transparent), radial-gradient(2px 2px at 91% 31%, var(--c-dim) 90%, transparent),
-    radial-gradient(1.4px 1.4px at 96% 82%, var(--c-txt) 90%, transparent), radial-gradient(1.4px 1.4px at 10% 90%, var(--c-dim) 90%, transparent),
-    radial-gradient(3px 3px at 33% 52%, var(--c-yel) 90%, transparent), radial-gradient(3px 3px at 86% 8%, var(--c-yel) 90%, transparent);
 }
+/* #33A (D47): sao nay do lớp trời bay (css/sky.css + js/sky.js) vẽ – nằm sau #app, màn nào cũng có; lúc làm bài chỉ sao lấp lánh rất chậm. */
 .hills { position: absolute; left: 0; right: 0; bottom: 0; height: 30vh; pointer-events: none; z-index: 0; }
 .hills .h-body { fill: var(--c-panel); } .hills .h-rim { fill: none; stroke: var(--c-line); stroke-width: 6; } .hills .h-crater { fill: var(--c-deep); }
 .brand { position: relative; z-index: 1; color: var(--text-dim); font-weight: 700; font-size: 16px; margin: 10px 0 0; }
@@ -437,3 +430,48 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
 .end-actions { position: relative; z-index: 2; display: flex; justify-content: center; margin-top: clamp(4px, 2vh, 18px); }
 .end-actions .btn.big { min-height: 56px; font-size: 22px; }
 .s-home #back-hub { margin-top: 4px; }
+
+/* ---------- #33A (D47b): phòng chờ thấy bạn bè + icon mỗi bạn ---------- */
+.av { display: inline-block; flex: none; }
+.av svg { display: block; width: 100%; height: 100%; }
+.orbit-wait .av { position: absolute; inset: 16%; }
+.hub-me .av.me-ava { width: clamp(38px, 7vh, 50px); height: clamp(38px, 7vh, 50px); }
+.wait-room { position: relative; z-index: 1; width: min(1180px, 100%); display: flex; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 48px); }
+.wait-room.has-crew { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; align-items: center; }
+.wait-room .wait-self { width: auto; padding: 8px; }
+.crew { align-self: stretch; display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 140px); padding-top: 4px; }
+.crew-h { margin: 0 0 12px; font-size: clamp(24px, 4.2vh, 34px); font-weight: 800; color: var(--text); line-height: 1.1; }
+.crew-h .crew-n { color: var(--accent); }
+.crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 8px; align-content: start; overflow-y: auto; overscroll-behavior: contain; padding: 6px 4px 8px; }
+.crew-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.crew-tile .crew-av { width: clamp(48px, 8.5vh, 64px); height: clamp(48px, 8.5vh, 64px); }
+.crew-name { font-weight: 700; font-size: clamp(14px, 2.3vh, 18px); line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.crew-tile.me .crew-av svg > circle:first-of-type { stroke: var(--c-yel); stroke-width: 4; }
+.crew-tile.me .crew-name { color: var(--accent); }
+.crew-tile.new { animation: crewpop .55s cubic-bezier(.2, 1.5, .45, 1) both; }
+@keyframes crewpop { from { transform: scale(.3) translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .crew-tile.new { animation: none; } }
+.motion-still .crew-tile.new, .motion-still .orbit-wait .moon { animation: none; }   /* giảm chuyển động / máy yếu (js/sky.js) */
+@media (max-height: 520px) {
+  .wait-room.has-crew { grid-template-columns: minmax(180px, 30%) 1fr; gap: 14px; }
+  .wait-room.has-crew .orbit-wait { width: clamp(96px, 30vh, 140px); height: clamp(96px, 30vh, 140px); }
+  .wait-room.has-crew .wait-card .me { font-size: clamp(26px, 8vh, 38px); }
+  .wait-room.has-crew .in-ok { font-size: 16px; } .wait-room.has-crew .in-ok .ico { width: 26px; height: 26px; }
+  .crew { max-height: calc(100vh - 70px); }
+  .crew-h { font-size: 22px; margin-bottom: 6px; }
+  .crew-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .crew-tile .crew-av { width: 42px; height: 42px; } .crew-name { font-size: 14px; }
+}
+@media (max-width: 700px) and (min-height: 521px) {   /* điện thoại dọc / màn hẹp: xếp chồng */
+  .wait-room.has-crew { grid-template-columns: 1fr; }
+}
+/* #33A: màn khen trên màn thấp (điện thoại ngang) – icon của bạn cắm cờ ở đáy không bị nút che: dồn chữ lên trên, mặt trăng thấp hơn */
+@media (max-height: 520px) {
+  .center-screen.s-done-c { justify-content: flex-start; padding-top: 6px; }
+  .s-done-c .praise-card { padding: 0 16px; gap: 4px; }
+  .s-done-c .praise-stars .pstar { width: 36px; height: 36px; } .s-done-c .praise-stars .pstar:nth-child(2) { width: 48px; height: 48px; }
+  .s-done-c .praise-card h1 { font-size: 28px; } .s-done-c .praise-line { font-size: 17px; line-height: 1.25; }
+  .s-done-c .time-chip { transform: scale(.85); margin: -4px 0; }
+  .s-done-c .end-actions .btn { min-height: 44px; padding-top: 2px; padding-bottom: 2px; font-size: 18px; }
+  .center-screen.s-done-c > .land { height: 160px; }   /* cao đủ để thấy trọn icon cắm cờ (hình mặt trăng cắt theo chiều ngang) */
+}

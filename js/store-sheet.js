@@ -29,7 +29,9 @@
    Bản 4 (#27, D45 – đăng nhập chung + mã phòng 6 số): login({username, password}) không role → máy chủ trả home "staff"|"student";
      thành công → NHỚ trên máy (localStorage "apptest.login.v4", chung mọi trang cùng địa chỉ: trang đăng nhập, student.html, teacher.html).
      Store.savedLogin() · Store.forgetLogin() · Store.logout(token?) · me · myHome · joinByCode(token, code) · joinHomework(token, key)
-     (tự gửi deviceId; token phòng trả về dùng cho getSession/saveAnswer/poll/finish/startMine như bản 3 – hàng đợi giữ theo bạn + phòng). */
+     (tự gửi deviceId; token phòng trả về dùng cho getSession/saveAnswer/poll/finish/startMine như bản 3 – hàng đợi giữ theo bạn + phòng).
+   Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
+     thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
 (function (root) {
   "use strict";
 
@@ -300,6 +302,7 @@
 
     var Store = {
       kind: "sheet",
+      AVATARS: ["av01", "av02", "av03", "av04", "av05", "av06", "av07", "av08", "av09", "av10", "av11", "av12", "av13", "av14", "av15", "av16"],   // 4.1 (D47): id icon – 🎨 vẽ hình cho từng id
 
       login: function (p) {
         p = p || {};
@@ -430,6 +433,8 @@
       /* 3.3: Hồ sơ một bạn – chỉ đọc, đọc nhiều phòng → cho 30 s */
       listStudentAttempts: function (token, studentId, o) { return call("listStudentAttempts", [token, studentId, o || {}], { tries: 3, timeout: 30000 }); },
       studentProfile: function (token, studentId, o) { return call("studentProfile", [token, studentId, o || {}], { tries: 3, timeout: 30000 }); },
+      /* 4.1 (D47): đổi icon của 1 bạn – admin / thầy phụ trách */
+      setAvatar: function (token, studentId, avatar) { return call("setAvatar", [token, studentId, avatar], { tries: 3 }); },
       startRoom: staff("startRoom"),                 // 3.1: startRoom(token, code, {minutes}) – bấm lại không sao
       /* 3.1: bị chiếm tên – cô xử lý ở Control */
       resolveKick: function (token, code, studentId, action) { return call("resolveKick", [token, code, studentId, action], { tries: 3 }); },
