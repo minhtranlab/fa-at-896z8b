@@ -116,8 +116,9 @@
       return '<g class="crane" transform="translate(' + x + " " + y + ") scale(" + s + ')">' +
         '<rect class="k-line2" x="-14" y="-110" width="28" height="210" rx="6"/><path class="s-line3" fill="none" stroke-width="4" d="M-14 -90 L14 -60 M14 -90 L-14 -60 M-14 -40 L14 -10 M14 -40 L-14 -10 M-14 10 L14 40 M14 10 L-14 40"/>' +
         '<rect class="k-yel" x="-30" y="-122" width="150" height="20" rx="8"/><rect class="k-corald" x="-60" y="-120" width="34" height="26" rx="6"/>' +
-        '<g class="crane-hook"><line class="s-dim" x1="100" y1="-102" x2="100" y2="-30" stroke-width="3"/>' +
-        '<rect class="k-coral" x="74" y="-30" width="52" height="40" rx="6"/><path class="s-corald" fill="none" stroke-width="4" d="M74 -10 h52 M100 -30 v40"/></g>' +
+        '<rect class="k-panel" x="66" y="96" width="68" height="14" rx="7"/>' +   // #23 (D44e): bệ đỡ – thùng hàng hạ êm xuống đây (không bay lên trời)
+        '<line class="s-dim crane-rope" x1="100" y1="-102" x2="100" y2="-30" stroke-width="3"/>' +
+        '<g class="crane-hook"><rect class="k-coral" x="74" y="-30" width="52" height="40" rx="6"/><path class="s-corald" fill="none" stroke-width="4" d="M74 -10 h52 M100 -30 v40"/></g>' +
         '<rect class="k-panel" x="-50" y="96" width="100" height="18" rx="9"/></g>';
     },
     robot: function (x, y, s) {
@@ -168,41 +169,9 @@
       var main = host.querySelector(".ans-main"), pad = host.querySelector(".ans-pad");
       var con = el("div.c20-console", el("i.bolt.b1"), el("i.bolt.b2"), el("i.bolt.b3"), el("i.bolt.b4"), main);
       var dh = holder("c20-deco"); fitInto(ctx, dh, Box(ctx, deco, decoW, decoH));
-      if ((ctx.q.column || {}).op !== ":") colLight(ctx, con);
+      /* #23 (D44e): bỏ ô xanh sáng cột khi đặt tính – con tự biết cột (thay phương án B ở #13). */
       return { scene: el("div.c20-colscene." + cls, dh, con), side: pad, inst: inst };
     };
-  }
-  /* Câu 2 phương án B (Minh chọn 11/12), dùng cho mọi đặt tính + − ×: sáng cả cột của ô đang chọn
-     (đơn vị → chục → trăm), KHÔNG báo đúng/sai. Chia (câu 11) không xếp theo cột nên không sáng. */
-  function colLight(ctx, con) {
-    var glow = el("div.c20-colglow"); con.insertBefore(glow, con.firstChild);
-    var grid = con.querySelector(".col-grid"); if (!grid) return;
-    var busy = false;
-    function upd() {
-      busy = true;
-      grid.querySelectorAll(".col-on").forEach(function (n) { n.classList.remove("col-on"); });
-      var act = grid.querySelector(".dcell.active");
-      if (!act || !con.isConnected) { glow.style.display = "none"; busy = false; return; }
-      var c = parseInt(act.style.gridColumn, 10), cr = con.getBoundingClientRect(), box = null;
-      Array.prototype.forEach.call(grid.children, function (n) {
-        if (parseInt(n.style.gridColumn, 10) !== c || n.classList.contains("col-line")) return;
-        n.classList.add("col-on"); var r = n.getBoundingClientRect();
-        box = box ? { l: Math.min(box.l, r.left), t: Math.min(box.t, r.top), r: Math.max(box.r, r.right), b: Math.max(box.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom };
-      });
-      if (box) {
-        glow.style.display = "block";
-        glow.style.left = (box.l - cr.left - 6) + "px"; glow.style.top = (box.t - cr.top - 6) + "px";
-        glow.style.width = (box.r - box.l + 12) + "px"; glow.style.height = (box.b - box.t + 12) + "px";
-      }
-      setTimeout(function () { busy = false; }, 0);
-    }
-    var mo = new MutationObserver(function () { if (!busy) upd(); });   // ô đang chọn đổi (chạm, phím, tự nhảy ô)
-    mo.observe(grid, { attributes: true, attributeFilter: ["class"], subtree: true });
-    var onR = function () { setTimeout(upd, 60); };
-    window.addEventListener("resize", onR);
-    ctx.off.push(function () { mo.disconnect(); window.removeEventListener("resize", onR); });
-    if (window.ResizeObserver) { var ro = new ResizeObserver(onR); ro.observe(con); ctx.off.push(function () { ro.disconnect(); }); }
-    setTimeout(upd, 120);
   }
   function gear(x, y, k) {
     var t = ""; for (var i = 0; i < 10; i++) t += '<rect class="k-yel" x="-6" y="-36" width="12" height="14" rx="3" transform="rotate(' + i * 36 + ')"/>';

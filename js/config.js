@@ -7,7 +7,10 @@ window.APP_CONFIG = Object.assign({
   studentUrl: "",           // link của buổi = studentUrl + "?p=<linkKey>" (trống = student.html cùng thư mục)
   pollTeacherMs: 10000,     // màn cô làm mới lưới (hợp đồng: 10–15 giây)
   onlineWindowMs: 20000,    // quá thời gian này không thấy con → chấm xám
-  brand: "Fun Academy"
+  brand: "Fun Academy",
+  appName: "Trạm Kiểm Tra Không Gian",  // #23 (D44a): tên app trên màn con (thay "App Test")
+  // loginUrl: "student.html",          // #28 (D45): trang đăng nhập chung = student.html (index.html chuyển sang đây). 🖍️ bật khi muốn teacher.html chưa đăng nhập → trang chung
+  teacherUrl: "teacher.html"            // #28: thầy cô đăng nhập ở trang chung → chuyển sang đây
 }, window.APP_CONFIG || {});
 
 /* ?fast=1 trên URL: hỏi nhanh 1 giây/lần – chỉ để thử/kiểm tra tự động. */
@@ -24,3 +27,4 @@ APP_CONFIG.store = "sheet";
 APP_CONFIG.apiUrl = "https://script.google.com/macros/s/AKfycbzZbZKFSmEJaJjx9m6OsSHu9cv2QCkkX4KuigvNI_WRJLjRyApwV-U-Uiz29lJsE77d/exec";
 APP_CONFIG.sheetUrl = /^https:\/\//.test(APP_CONFIG.apiUrl) ? APP_CONFIG.apiUrl : "";
 APP_CONFIG.studentUrl = new URL("student.html", location.href).href.split(/[?#]/)[0];
+APP_CONFIG.loginUrl = "student.html";   /* #31 (D45, 🖍️ #29 + 🎨 #28): teacher.html chưa đăng nhập → trang đăng nhập chung */

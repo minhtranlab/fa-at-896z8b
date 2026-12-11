@@ -33,9 +33,9 @@
 
   /* ---------- lỗi ---------- */
   UI.ERR = {
-    ROOM_NOT_FOUND: "Không thấy phòng này.",
+    ROOM_NOT_FOUND: "Mã phòng chưa đúng.",
     USER_NOT_FOUND: "Không thấy tên đăng nhập này.",
-    NOT_IN_CLASS: "Tên đăng nhập này không thuộc lớp của phòng này.",
+    NOT_IN_CLASS: "Phòng này không phải của lớp bạn.",
     WRONG_PASSWORD: "Sai mật khẩu.",
     BAD_TOKEN: "Phiên đăng nhập đã hết. Đăng nhập lại nhé.",
     ROOM_ENDED: "Phòng đã kết thúc.",
@@ -51,7 +51,10 @@
     BUSY: "Máy chủ đang bận – thử lại sau ít giây.",
     LINK_NOT_FOUND: "Link chưa đúng.",
     ROOM_CLOSED: "Phòng đã đóng.",
-    KICKED: "Tên này đang có bạn dùng – báo thầy cô nhé.",
+    KICKED: "Tài khoản này vừa vào phòng trên máy khác.",
+    NO_USERNAME: "Bạn gõ tên đăng nhập nhé.",
+    NO_PASSWORD: "Tài khoản chưa có mật khẩu – hỏi thầy cô nhé.",
+    DISABLED: "Tài khoản này đã tắt.",
     ROOM_OPEN: "Lớp này đang có phòng mở.",
     ERROR: "Có lỗi nhỏ. Thử lại nhé."
   };

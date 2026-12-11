@@ -47,11 +47,7 @@
 .c20-console .bolt { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--c-line-3); }
 .c20-console .b1 { left: 10px; top: 10px; } .c20-console .b2 { right: 10px; top: 10px; } .c20-console .b3 { left: 10px; bottom: 10px; } .c20-console .b4 { right: 10px; bottom: 10px; }
 .c20-console .dcell.carry { border-radius: 50%; }
-/* câu 2 phương án B (Minh chọn 11/12) – dùng cho mọi đặt tính + − ×: sáng cột đang làm, không báo đúng/sai */
-.c20-console .col-on { color: var(--c-yel); }
-.c20-console .dcell.col-on:not(.active) { border-color: var(--c-cyan); }
-.c20-colglow { position: absolute; z-index: 0; border-radius: 14px; background: var(--glow-cyan); box-shadow: 0 0 0 2px var(--c-cyan) inset; pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; }
-.c20-console .col-grid { position: relative; z-index: 1; }
+/* #23 (D44e): không còn ô sáng cột – con tự biết cột */
 
 /* ---------- câu 4: kính lúp ---------- */
 .c20-tool { width: 2.1em; height: 2.1em; border-radius: 50%; border: 3px solid var(--c-white); background: var(--c-yel); color: var(--c-night); display: flex; align-items: center; justify-content: center; box-shadow: var(--stk-shadow-sm); padding: .35em; cursor: pointer; }
@@ -214,8 +210,12 @@
 @keyframes c20dance { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-18px) rotate(7deg); } }
 .played .rocket-in { animation: c20launch 1.7s cubic-bezier(.5, 0, .9, .4) forwards; }
 @keyframes c20launch { 15% { transform: translateY(6px); } 100% { transform: translateY(-520px); } }
-.played .crane-hook { animation: c20away 1.6s ease-in forwards; }
-@keyframes c20away { 20% { transform: translateY(14px); } 100% { transform: translate(60px, -300px); } }
+/* câu 5 (#23, D44e): cần cẩu hạ thùng hàng êm xuống bệ – dây dài ra, thùng chạm bệ nảy nhẹ rồi nằm yên (trước đây bay lên trời – vô lý) */
+.crane-rope { transform-box: fill-box; transform-origin: center top; }
+.played .crane-hook { animation: c20lower 1.5s cubic-bezier(.45, 0, .3, 1) forwards; }
+.played .crane-rope { animation: c20rope 1.5s cubic-bezier(.45, 0, .3, 1) forwards; }
+@keyframes c20lower { 80% { transform: translateY(88px); } 90% { transform: translateY(83px); } 100% { transform: translateY(86px); } }
+@keyframes c20rope { 80% { transform: scaleY(2.222); } 90% { transform: scaleY(2.153); } 100% { transform: scaleY(2.194); } }
 .played .robot-in { transform-origin: center bottom; animation: c20dance .3s ease-in-out 6 alternate; }
 
 /* ---------- thưởng chung ---------- */

@@ -129,7 +129,8 @@ button:disabled { cursor: default; }
 .div-layout .dg { font-size: calc(var(--cw) * .62); width: calc(var(--cw) * .8); text-align: center; display: inline-block; line-height: var(--cw); }
 .div-a { padding-right: 10px; }
 .div-right { border-left: 5px solid var(--text); padding-left: 10px; }
-.div-b { border-bottom: 5px solid var(--text); padding-bottom: 2px; margin-bottom: 8px; min-width: calc(var(--cw) * 2.4); }
+/* #23 (D44f): gạch ngang chạy tới tận gạch đứng (lùi trái 15px = 10px đệm + 5px gạch) → 2 đường khít ở mọi cỡ */
+.div-b { border-bottom: 5px solid var(--text); padding-bottom: 2px; margin-bottom: 8px; min-width: calc(var(--cw) * 2.4); margin-left: -15px; padding-left: 15px; }
 .div-q { display: flex; gap: 6px; }
 .div-rest { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-weight: 800; }
 

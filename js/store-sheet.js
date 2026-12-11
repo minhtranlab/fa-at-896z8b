@@ -23,7 +23,13 @@
    Bản 3.2 (#22, D41e – kiểu MSB saveTry): hàng đợi của 1 token gửi trong 1 lượt saveAnswers (máy chủ 3.1 chưa có → tự gửi từng câu);
      gửi lại theo lịch SAVE_WAIT 1,5 s → 4 s → 8 s → 15 s → rồi 30 s/lần chừng nào trang còn mở (có mạng lại / poll thành công → gửi ngay);
      clientAt của từng bản = số thứ tự để máy chủ bỏ bản gửi trùng; lỗi của app (BAD_TOKEN, KICKED, ROOM_CLOSED, SUBMITTED…) → dừng.
-     Store.warmUp(opt?) – làm nóng máy chủ (tự gọi 1 lần khi trang mở; gọi thêm {linkKey}/{code} khi biết phòng). */
+     Store.warmUp(opt?) – làm nóng máy chủ (tự gọi 1 lần khi trang mở; gọi thêm {linkKey}/{code} khi biết phòng).
+   Bản 3.3 (#26, D44c – Hồ sơ một bạn): listStudentAttempts(token, studentId, {all}?), studentProfile(token, studentId, {classId}?);
+     importSkills (admin, dùng trong tools/nap-de.js qua Store._call). Chỉ đọc → thử lại an toàn.
+   Bản 4 (#27, D45 – đăng nhập chung + mã phòng 6 số): login({username, password}) không role → máy chủ trả home "staff"|"student";
+     thành công → NHỚ trên máy (localStorage "apptest.login.v4", chung mọi trang cùng địa chỉ: trang đăng nhập, student.html, teacher.html).
+     Store.savedLogin() · Store.forgetLogin() · Store.logout(token?) · me · myHome · joinByCode(token, code) · joinHomework(token, key)
+     (tự gửi deviceId; token phòng trả về dùng cho getSession/saveAnswer/poll/finish/startMine như bản 3 – hàng đợi giữ theo bạn + phòng). */
 (function (root) {
   "use strict";
 
@@ -273,6 +279,22 @@
       return base + (base.indexOf("?") >= 0 ? "&" : "?") + (param || "p") + "=" + encodeURIComponent(String(linkKey || ""));
     }
 
+    /* ---------- bản 4: phiên đăng nhập nhớ trên máy (chung mọi trang cùng địa chỉ) ---------- */
+    var LKEY = "apptest.login.v4";
+    function saveLogin(r) {
+      var o = { token: r.token, user: r.user, home: r.home || (r.user && r.user.role === "student" ? "student" : "staff"), expiresAt: r.expiresAt || null, savedAt: now() };
+      try { LS.setItem(LKEY, JSON.stringify(o)); } catch (e) {}
+      return o;
+    }
+    function savedLogin() {
+      var o = null;
+      try { o = JSON.parse(LS.getItem(LKEY) || "null"); } catch (e) { o = null; }
+      if (!o || !o.token) return null;
+      if (o.expiresAt && now() + clockOffset >= o.expiresAt) { forgetLogin(); return null; }
+      return o;
+    }
+    function forgetLogin() { try { LS.removeItem(LKEY); } catch (e) {} }
+
     /* ---------- các hàm theo hợp đồng ---------- */
     var staff = function (fn) { return function () { return call(fn, Array.prototype.slice.call(arguments), { tries: 3 }); }; };
 
@@ -281,10 +303,53 @@
 
       login: function (p) {
         p = p || {};
-        return call("login", [p], { tries: 3 }).then(function (r) {
+        var v4 = !p.role || p.role === "any";
+        var args = p;
+        if (v4 && !p.deviceId) { args = Object.assign({}, p); args.deviceId = deviceId(); }
+        return call("login", [args], { tries: 3 }).then(function (r) {
           if (r && r.ok && p.role === "student") rememberOwner(r.token, String(p.username || "").trim().toLowerCase(), String(p.roomCode || "").trim().toUpperCase());
+          if (r && r.ok && v4) saveLogin(r);   // bản 4: máy nhớ đăng nhập (D45)
           return r;
         }, function (e) { return { ok: false, error: e.code || "NETWORK", message: e.message }; });
+      },
+
+      /* bản 4 (D45): phiên tài khoản, trang của con, mã phòng 6 số, bài về nhà theo tài khoản */
+      me: function (token) {
+        return call("me", [token || (savedLogin() || {}).token || ""], { tries: 2, timeout: 15000 }).then(function (r) {
+          var o = savedLogin();
+          if (o && r && r.user && o.token === (token || o.token)) { o.user = r.user; o.home = r.home; o.expiresAt = r.expiresAt; try { LS.setItem(LKEY, JSON.stringify(o)); } catch (e) {} }
+          return r;
+        }, function (e) { if (e.code === "BAD_TOKEN") { var o = savedLogin(); if (o && (!token || o.token === token)) forgetLogin(); } throw e; });
+      },
+      logout: function (token) {
+        var t = token || (savedLogin() || {}).token || "";
+        var o = savedLogin(); if (o && (!token || o.token === token)) forgetLogin();
+        if (!t) return Promise.resolve({ ok: true });
+        return call("logout", [t], { tries: 2, timeout: 15000 }).catch(function () { return { ok: true, offline: true }; });
+      },
+      savedLogin: savedLogin,
+      forgetLogin: forgetLogin,
+      myHome: function (token) {
+        return call("myHome", [token], { tries: 3, timeout: 20000 }).catch(function (e) {
+          if (e.code === "BAD_TOKEN") { var o = savedLogin(); if (o && o.token === token) forgetLogin(); }
+          throw e;
+        });
+      },
+      joinByCode: function (token, code, meta) {
+        var m = Object.assign({}, meta || {}); if (!m.deviceId) m.deviceId = deviceId();
+        var c = String(code == null ? "" : code).replace(/[\s.\-]/g, "");
+        // gọi lại khi mạng lỗi không sao: cùng deviceId → máy chủ coi là "vào lại", không đẩy chính mình
+        return call("joinByCode", [token, c, m], { tries: 4 }).then(function (r) {
+          if (r && r.ok && r.room) rememberOwner(r.token, "id:" + r.user.id, String(r.room.code));
+          return r;
+        });
+      },
+      joinHomework: function (token, key, meta) {
+        var m = Object.assign({}, meta || {}); if (!m.deviceId) m.deviceId = deviceId();
+        return call("joinHomework", [token, key, m], { tries: 4 }).then(function (r) {
+          if (r && r.ok && r.room) rememberOwner(r.token, "id:" + r.user.id, String(r.room.code));
+          return r;
+        });
       },
 
       /* bản 3: con vào bằng link của buổi + chọn tên */
@@ -362,6 +427,9 @@
       rejoin: function (token, code) { return call("rejoin", [token, code], { tries: 3, timeout: 15000 }); },
       reviewStats: staff("reviewStats"),
       studentResult: staff("studentResult"),
+      /* 3.3: Hồ sơ một bạn – chỉ đọc, đọc nhiều phòng → cho 30 s */
+      listStudentAttempts: function (token, studentId, o) { return call("listStudentAttempts", [token, studentId, o || {}], { tries: 3, timeout: 30000 }); },
+      studentProfile: function (token, studentId, o) { return call("studentProfile", [token, studentId, o || {}], { tries: 3, timeout: 30000 }); },
       startRoom: staff("startRoom"),                 // 3.1: startRoom(token, code, {minutes}) – bấm lại không sao
       /* 3.1: bị chiếm tên – cô xử lý ở Control */
       resolveKick: function (token, code, studentId, action) { return call("resolveKick", [token, code, studentId, action], { tries: 3 }); },
