@@ -21,6 +21,6 @@ window.APP_CONFIG = Object.assign({
 
 /* ---- build-web.js (💻 #20): bản GitHub Pages. Đổi Sheet: node app/tools/build-web.js --api <URL /exec> ---- */
 APP_CONFIG.store = "sheet";
-APP_CONFIG.apiUrl = "PASTE_EXEC_URL";
+APP_CONFIG.apiUrl = "https://script.google.com/macros/s/AKfycbzZbZKFSmEJaJjx9m6OsSHu9cv2QCkkX4KuigvNI_WRJLjRyApwV-U-Uiz29lJsE77d/exec";
 APP_CONFIG.sheetUrl = /^https:\/\//.test(APP_CONFIG.apiUrl) ? APP_CONFIG.apiUrl : "";
 APP_CONFIG.studentUrl = new URL("student.html", location.href).href.split(/[?#]/)[0];

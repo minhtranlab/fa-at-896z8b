@@ -1,7 +1,7 @@
 {
-  "apiUrl": "PASTE_EXEC_URL",
-  "builtAt": "2026-12-11T05:58:58.112Z",
+  "apiUrl": "https://script.google.com/macros/s/AKfycbzZbZKFSmEJaJjx9m6OsSHu9cv2QCkkX4KuigvNI_WRJLjRyApwV-U-Uiz29lJsE77d/exec",
+  "builtAt": "2026-12-11T06:11:31.127Z",
   "files": 32,
-  "bytes": 697651,
-  "sha256": "fc40313c5becad50"
+  "bytes": 697749,
+  "sha256": "cfbccc55c60ac26d"
 }
