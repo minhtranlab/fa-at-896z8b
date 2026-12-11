@@ -1,0 +1,345 @@
+/* App Test – store-sheet.js (💻 #3, bản 2 #5, bản 3 #14, bản 3.1 #18 – app/API-CONTRACT.md bản 3.1)
+   Bản "chỗ lưu" gọi Google Apps Script web app (app/apps-script/Code.gs); dữ liệu nằm trong Google Sheet.
+   Cùng các hàm với store-mock.js / app/API-CONTRACT.md. Chọn bằng APP_CONFIG.store = "sheet" + APP_CONFIG.sheetUrl.
+
+   Gửi: POST, thân JSON dạng chữ, Content-Type text/plain (khỏi CORS preflight). Máy chủ trả {ok, data} hoặc {ok:false, error:{code,message}}.
+   Lỗi: login trả {ok:false, error:"MÃ", message}; hàm khác reject Error có .code (mã như store-mock + NETWORK, TIMEOUT, BUSY, NO_SHEET_URL, SERVER).
+   Thử lại: lỗi mạng / máy chủ bận → thử lại, chờ tăng dần (0,6 s → 1,2 s → 2,4 s …, có ngẫu nhiên).
+   Hàng đợi: saveAnswer ghi câu trả lời vào localStorage TRƯỚC rồi mới gửi. Mất mạng → reject Error code "NETWORK"/"TIMEOUT"
+     (giống store-mock, để màn hiện huy hiệu mất mạng) với e.queued = true: câu vẫn nằm an toàn trong hàng đợi của store và
+     tự gửi lại khi có mạng (sự kiện online, 8 giây/lần, mỗi lần poll). Màn gọi lại saveAnswer cùng câu cũng không sao. Mỗi câu chỉ giữ bản mới nhất;
+     mỗi bản có clientAt (giờ máy, luôn tăng) để máy chủ lấy đúng bản mới nhất dù đến muộn. Tải lại trang vẫn còn hàng đợi.
+     Đăng nhập lại (token mới, cùng username + phòng) → hàng đợi cũ chuyển sang token mới.
+   Lỗi hẳn từ máy chủ (SUBMITTED, ROOM_ENDED, BAD_QUESTION…) → câu bỏ khỏi hàng đợi và saveAnswer reject đúng mã đó.
+   Bản 2: endAll(token, code, {force}); mọi trả lời có `now` (giờ máy chủ) → Store.serverNow() = giờ máy chủ ước tính (để vẽ đồng hồ).
+   Bản 3: listRoster(linkKey) + joinByName(linkKey, studentId) (tự gửi deviceId), KICKED (máy khác vừa vào tên này → bỏ hàng đợi
+     của token đó, saveAnswer/finish/poll reject KICKED), saveAnswer(…, {current, timeMs}), poll(…, {current, fullscreen}), reportEvent,
+     listMyClasses, listTeachers, listRooms, rejoin, reviewStats, studentResult; lỗi có e.detail (vd ROOM_OPEN).
+   Thêm (không phá hợp đồng): Store.pending() → số câu chưa gửi; sự kiện window "apptest-queue" {detail:{pending}};
+     Store.flush(); Store.serverNow(); Store.clockOffset(); Store.deviceId(); Store.linkFor(linkKey).
+   Bản 3.1 (D41): mỗi câu tự kèm doneAt = giờ máy chủ lúc bấm Xong (Kết thúc = hết buổi: câu bấm trước giờ kết thúc vẫn tính dù tới muộn;
+     bấm sau → máy chủ trả ROOM_CLOSED → câu bỏ khỏi hàng đợi, saveAnswer reject ROOM_CLOSED). startRoom(token, code, {minutes});
+     resolveKick; createAssignment / listAssignments / closeAssignment; startMine (bài về nhà); Store.homeLinkFor(key) → student.html?h=key. */
+(function (root) {
+  "use strict";
+
+  function createSheetStore(opt) {
+    opt = opt || {};
+    var LS = opt.storage || (root.localStorage);
+    var doFetch = opt.fetch || function (u, o) { return root.fetch(u, o); };
+    var QKEY = "apptest.sheet.queue.v1";
+    var lastClientAt = 0;
+    var flushing = {};
+    var listeners = [];
+    var rejected = {};
+    var finishRes = {};     // token → trả lời của finish (có praise, bản 3)      // "token|qid|clientAt" → Error: câu máy chủ từ chối hẳn (để saveAnswer báo đúng mã)
+    var clockOffset = 0, clockRtt = Infinity;   // giờ máy chủ − giờ máy này (lấy từ lượt gọi nhanh nhất gần đây)
+
+    function url() { return opt.url || (root.APP_CONFIG && root.APP_CONFIG.sheetUrl) || ""; }
+    function now() { return Date.now(); }
+    function clientAt() { var t = now(); lastClientAt = t > lastClientAt ? t : lastClientAt + 1; return lastClientAt; }
+    function err(code, message) { var e = new Error(message || code); e.code = code; return e; }
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    /* ---------- gọi máy chủ ---------- */
+    var RETRYABLE = { NETWORK: 1, TIMEOUT: 1, BUSY: 1, SERVER_HTML: 1, HTTP: 1 };
+    function once(fn, args, timeoutMs) {
+      var u = url();
+      if (!u) return Promise.reject(err("NO_SHEET_URL", "Chưa dán link Apps Script (APP_CONFIG.sheetUrl)."));
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = null;
+      var p = doFetch(u, {
+        method: "POST", redirect: "follow", cache: "no-store",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ fn: fn, args: args }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      var sent = now();
+      p = p.then(function (res) {
+        if (!res.ok) throw err(res.status === 429 ? "BUSY" : "HTTP", "Máy chủ trả lỗi " + res.status + ".");
+        return res.text();
+      }).then(function (txt) {
+        var o;
+        try { o = JSON.parse(txt); } catch (e) { throw err("SERVER_HTML", "Máy chủ trả trang lạ (có thể Google đang quá tải)."); }
+        if (o && o.data && typeof o.data.now === "number") noteClock(o.data.now, sent, now());
+        if (!o || o.ok !== true) {
+          var e2 = (o && o.error) || {};
+          var e3 = err(e2.code || "SERVER", e2.message || "Máy chủ báo lỗi.");
+          if (e2.detail) e3.detail = e2.detail;
+          throw e3;
+        }
+        return o.data;
+      }, function (e) {
+        if (e && e.code) throw e;
+        if (e && e.name === "AbortError") throw err("TIMEOUT", "Mạng chậm quá, đang thử lại…");
+        throw err("NETWORK", "Không kết nối được máy chủ.");
+      });
+      var t = new Promise(function (_, rej) { timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(err("TIMEOUT", "Mạng chậm quá, đang thử lại…")); }, timeoutMs || 20000); });
+      return Promise.race([p, t]).then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); throw e; });
+    }
+    /* Lệch giờ: lấy theo lượt gọi có thời gian khứ hồi ngắn nhất (chính xác nhất); cũ dần thì nhận lượt mới. */
+    function noteClock(serverNow, t0, t1) {
+      var rtt = t1 - t0;
+      clockRtt = Math.min(clockRtt * 1.05 + 50, 1e9);
+      if (rtt <= clockRtt) { clockRtt = rtt; clockOffset = Math.round(serverNow - (t0 + t1) / 2); }
+    }
+    /* tries: số lần thử. onlyBusy: chỉ thử lại khi chắc máy chủ CHƯA làm (BUSY) – cho hàm không lặp lại được (openRoom, extend). */
+    function call(fn, args, o) {
+      o = o || {};
+      var tries = o.tries || 4, n = 0;
+      function attempt() {
+        n++;
+        return once(fn, args, o.timeout).catch(function (e) {
+          var again = o.onlyBusy ? e.code === "BUSY" : !!RETRYABLE[e.code];
+          if (!again || n >= tries) throw e;
+          return sleep(Math.min(8000, 600 * Math.pow(2, n - 1)) * (0.7 + Math.random() * 0.6)).then(attempt);
+        });
+      }
+      return attempt();
+    }
+
+    /* ---------- hàng đợi câu trả lời (localStorage) ---------- */
+    // { token: { user, room, items: { qid: {value, clientAt, current} }, finish: bool } }
+    function qRead() { try { return JSON.parse(LS.getItem(QKEY) || "{}") || {}; } catch (e) { return {}; } }
+    function qWrite(q) { try { LS.setItem(QKEY, JSON.stringify(q)); } catch (e) {} notify(); }
+    function pendingCount(q) {
+      q = q || qRead(); var n = 0;
+      Object.keys(q).forEach(function (t) { n += Object.keys(q[t].items || {}).length + (q[t].finish ? 1 : 0); });
+      return n;
+    }
+    function notify() {
+      var n = pendingCount();
+      listeners.forEach(function (f) { try { f(n); } catch (e) {} });
+      try { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent("apptest-queue", { detail: { pending: n } })); } catch (e) {}
+    }
+    function enqueue(token, qid, item) {
+      var q = qRead();
+      var b = q[token] || (q[token] = { items: {} });
+      var o = ownerOf(token); if (o) { b.user = o.user; b.room = o.room; }
+      b.items = b.items || {};
+      b.items[qid] = item;
+      qWrite(q);
+    }
+    function dequeue(token, qid, at) {
+      var q = qRead();
+      if (q[token] && q[token].items && q[token].items[qid] && q[token].items[qid].clientAt === at) {
+        delete q[token].items[qid];
+        if (!Object.keys(q[token].items).length && !q[token].finish) delete q[token];
+        qWrite(q);
+      }
+    }
+    /* Gửi hết hàng đợi của 1 token, lần lượt từng câu (mỗi token chỉ 1 lượt gửi một lúc). */
+    function flushToken(token) {
+      if (flushing[token]) return flushing[token];
+      var p = (function loop() {
+        var b = qRead()[token];
+        if (!b) return Promise.resolve();
+        var ids = Object.keys(b.items || {});
+        if (!ids.length) {
+          if (!b.finish) return Promise.resolve();
+          return call("finish", [token, b.finishInfo || {}], { tries: 2 }).then(function (res) {
+            finishRes[token] = res;
+            var q = qRead(); if (q[token]) { q[token].finish = false; if (!Object.keys(q[token].items || {}).length) delete q[token]; qWrite(q); }
+          }, function (e) { if (!RETRYABLE[e.code] && e.code !== "BAD_TOKEN") { var q = qRead(); delete q[token]; qWrite(q); } throw e; });
+        }
+        ids.sort(function (a, c) { return b.items[a].clientAt - b.items[c].clientAt; });
+        var qid = ids[0], it = b.items[qid];
+        var meta = { clientAt: it.clientAt, current: it.current };
+        if (typeof it.timeMs === "number") meta.timeMs = it.timeMs;
+        if (typeof it.doneAt === "number") meta.doneAt = it.doneAt;   // 3.1: giờ bấm Xong (giờ máy chủ)
+        return call("saveAnswer", [token, qid, it.value, meta], { tries: 2 })
+          .then(function () { dequeue(token, qid, it.clientAt); return loop(); }, function (e) {
+            if (RETRYABLE[e.code]) throw e;                // mạng: giữ lại, lần sau gửi tiếp
+            if (e.code === "BAD_TOKEN") throw e;           // giữ lại: đăng nhập lại sẽ chuyển sang token mới
+            if (e.code === "KICKED") {                     // máy khác vừa vào tên này: token này hết dùng → bỏ cả hàng đợi của nó
+              var qk = qRead(), bk = qk[token] || { items: {} };
+              Object.keys(bk.items || {}).forEach(function (k) { rejected[token + "|" + k + "|" + bk.items[k].clientAt] = e; });
+              delete qk[token]; qWrite(qk);
+              throw e;
+            }
+            rejected[token + "|" + qid + "|" + it.clientAt] = e;
+            dequeue(token, qid, it.clientAt);              // lỗi hẳn (đã nộp, phòng đóng quá 3 phút, câu không có…): bỏ, gửi câu khác
+            return loop();
+          });
+      })();
+      flushing[token] = p.then(function () { delete flushing[token]; }, function (e) { delete flushing[token]; throw e; });
+      return flushing[token];
+    }
+    function flushAll() {
+      var q = qRead();
+      return Promise.all(Object.keys(q).map(function (t) { return flushToken(t).catch(function () {}); })).then(function () { return pendingCount(); });
+    }
+    function rememberOwner(token, user, room) {
+      var q = qRead();
+      // chuyển hàng đợi của lần đăng nhập trước (cùng con, cùng phòng) sang token mới
+      Object.keys(q).forEach(function (t) {
+        if (t !== token && q[t].user === user && q[t].room === room) {
+          var b = q[token] || (q[token] = { items: {} });
+          Object.keys(q[t].items || {}).forEach(function (k) { if (!b.items[k] || b.items[k].clientAt < q[t].items[k].clientAt) b.items[k] = q[t].items[k]; });
+          b.finish = b.finish || q[t].finish; b.finishInfo = b.finishInfo || q[t].finishInfo;
+          delete q[t];
+        }
+      });
+      if (q[token]) { q[token].user = user; q[token].room = room; }
+      qWrite(q);
+      OWNERS[token] = { user: user, room: room };
+      try { LS.setItem("apptest.sheet.owner." + token, JSON.stringify(OWNERS[token])); } catch (e) {}
+    }
+    var OWNERS = {};
+    function ownerOf(token) {
+      if (OWNERS[token]) return OWNERS[token];
+      try { return (OWNERS[token] = JSON.parse(LS.getItem("apptest.sheet.owner." + token) || "null")); } catch (e) { return null; }
+    }
+
+    if (root.addEventListener) root.addEventListener("online", function () { flushAll(); });
+    var timer = setInterval(function () { if (pendingCount() > 0) flushAll(); }, opt.flushEveryMs || 8000);
+    if (timer && timer.unref) timer.unref();
+
+    /* ---------- máy này (deviceId) + link của buổi ---------- */
+    var DKEY = "apptest.device.v1";
+    function deviceId() {
+      var d = null;
+      try { d = LS.getItem(DKEY); } catch (e) {}
+      if (!d) {
+        d = "d" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        try { LS.setItem(DKEY, d); } catch (e) {}
+      }
+      return d;
+    }
+    function linkFor(linkKey, param) {
+      var base = (root.APP_CONFIG && root.APP_CONFIG.studentUrl) || "";
+      if (!base) { try { base = new URL("student.html", root.location.href).href; } catch (e) { base = "student.html"; } }
+      return base + (base.indexOf("?") >= 0 ? "&" : "?") + (param || "p") + "=" + encodeURIComponent(String(linkKey || ""));
+    }
+
+    /* ---------- các hàm theo hợp đồng ---------- */
+    var staff = function (fn) { return function () { return call(fn, Array.prototype.slice.call(arguments), { tries: 3 }); }; };
+
+    var Store = {
+      kind: "sheet",
+
+      login: function (p) {
+        p = p || {};
+        return call("login", [p], { tries: 3 }).then(function (r) {
+          if (r && r.ok && p.role === "student") rememberOwner(r.token, String(p.username || "").trim().toLowerCase(), String(p.roomCode || "").trim().toUpperCase());
+          return r;
+        }, function (e) { return { ok: false, error: e.code || "NETWORK", message: e.message }; });
+      },
+
+      /* bản 3: con vào bằng link của buổi + chọn tên */
+      listRoster: function (linkKey) { return call("listRoster", [linkKey], { tries: 4 }); },
+      joinByName: function (linkKey, studentId, meta) {
+        var m = Object.assign({}, meta || {}); if (!m.deviceId) m.deviceId = deviceId();
+        // gọi lại khi mạng lỗi không sao: cùng deviceId → máy chủ coi là "vào lại", không đẩy chính mình
+        return call("joinByName", [linkKey, studentId, m], { tries: 4 }).then(function (r) {
+          if (r && r.ok && r.room) rememberOwner(r.token, "id:" + r.user.id, String(r.room.code));
+          return r;
+        });
+      },
+      reportEvent: function (token, type, detail) { return call("reportEvent", [token, type, detail == null ? "" : detail], { tries: 2, timeout: 12000 }); },
+
+      getSession: function (token) {
+        flushToken(token).catch(function () {});
+        return call("getSession", [token], { tries: 4 }).then(function (s) {
+          // câu chưa gửi được (đang nằm trong hàng đợi) mới hơn bản trên máy chủ → hiện bản trên máy
+          var b = qRead()[token];
+          if (b && b.items && s && s.progress) Object.keys(b.items).forEach(function (k) { s.progress.answers[k] = b.items[k].value; });
+          if (b && b.finish && s && s.progress) { s.progress.submitted = true; s.progress.finished = true; }   // đã bấm Nộp, chưa gửi được
+          return s;
+        });
+      },
+
+      saveAnswer: function (token, qid, value, info) {
+        var item = { value: value === undefined ? null : value, clientAt: clientAt(), current: info && typeof info.current === "number" ? info.current : null,
+          doneAt: info && typeof info.doneAt === "number" ? info.doneAt : now() + clockOffset };   // 3.1: giờ máy chủ lúc bấm Xong
+        if (info && typeof info.timeMs === "number" && isFinite(info.timeMs)) item.timeMs = Math.max(0, Math.round(info.timeMs));
+        enqueue(token, String(qid), item);
+        var still = function () { var b = qRead()[token]; return b && b.items && b.items[qid] && b.items[qid].clientAt === item.clientAt; };
+        var rk = token + "|" + qid + "|" + item.clientAt;
+        return flushToken(token).then(function () { if (still()) return flushToken(token); }).then(function () {
+          if (rejected[rk]) { var e0 = rejected[rk]; delete rejected[rk]; throw e0; }
+          if (still()) throw Object.assign(err("NETWORK", "Chưa gửi được, đã lưu trên máy, sẽ tự gửi lại."), { queued: true });
+          return { ok: true };
+        }, function (e) {
+          if (RETRYABLE[e.code]) e.queued = true;   // đã nằm an toàn trong hàng đợi, sẽ tự gửi lại
+          throw e;
+        });
+      },
+
+      finish: function (token, info) {
+        var q = qRead(); var b = q[token] || (q[token] = { items: {} }); b.finish = true;
+        b.finishInfo = { reason: info && info.reason === "time" ? "time" : "self" };
+        var o = ownerOf(token); if (o) { b.user = o.user; b.room = o.room; }
+        qWrite(q);
+        return flushToken(token).then(function () {
+          if (qRead()[token]) throw Object.assign(err("NETWORK", "Chưa gửi được, sẽ tự gửi lại."), { queued: true });
+          return Object.assign({ ok: true, submitted: true }, finishRes[token] || {});
+        }, function (e) {
+          if (RETRYABLE[e.code]) e.queued = true;
+          throw e;
+        });
+      },
+
+      poll: function (token, info) {
+        if (pendingCount() > 0) flushToken(token).catch(function () {});
+        return call("poll", [token, info || {}], { tries: 1, timeout: 12000 }).catch(function (e) {
+          if (e.code === "KICKED") { var q = qRead(); if (q[token]) { delete q[token]; qWrite(q); } }
+          throw e;
+        });
+      },
+
+      listClasses: staff("listClasses"),
+      listTests: staff("listTests"),
+      // bản 3: mở lại cùng lớp + cùng đề → máy chủ trả phòng cũ (existing) → gọi lại khi mạng lỗi không sao
+      openRoom: function (token, p) { return call("openRoom", [token, p], { tries: 3, timeout: 30000 }); },
+      listMyClasses: staff("listMyClasses"),
+      listTeachers: staff("listTeachers"),
+      listRooms: staff("listRooms"),
+      rejoin: function (token, code) { return call("rejoin", [token, code], { tries: 3, timeout: 15000 }); },
+      reviewStats: staff("reviewStats"),
+      studentResult: staff("studentResult"),
+      startRoom: staff("startRoom"),                 // 3.1: startRoom(token, code, {minutes}) – bấm lại không sao
+      /* 3.1: bị chiếm tên – cô xử lý ở Control */
+      resolveKick: function (token, code, studentId, action) { return call("resolveKick", [token, code, studentId, action], { tries: 3 }); },
+      /* 3.1: Giao bài về nhà. createAssignment chỉ thử lại khi chắc máy chủ chưa làm (BUSY) – khỏi tạo 2 bài. */
+      createAssignment: function (token, p) {
+        return call("createAssignment", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }).then(function (r) {
+          if (r && r.key) r.url = linkFor(r.key, "h");
+          return r;
+        });
+      },
+      listAssignments: function (token, classId) {
+        return call("listAssignments", [token, classId], { tries: 3, timeout: 20000 }).then(function (list) {
+          (list || []).forEach(function (a) { if (a && a.key) a.url = linkFor(a.key, "h"); });
+          return list;
+        });
+      },
+      closeAssignment: function (token, keyOrCode) { return call("closeAssignment", [token, keyOrCode], { tries: 3 }); },
+      startMine: function (token) { return call("startMine", [token], { tries: 4 }); },
+      endRoom: staff("endRoom"),
+      endAll: function (token, code, o) { return call("endAll", [token, code, o || {}], { tries: 3 }); },
+      extend: function (token, code, minutes) { return call("extend", [token, code, minutes], { tries: 3, onlyBusy: true }); },
+      roomStatus: function (token, code) { return call("roomStatus", [token, code], { tries: 2, timeout: 15000 }); },
+      questionStats: staff("questionStats"),
+      getQuestion: staff("getQuestion"),
+      studentAnswers: staff("studentAnswers"),
+      exportRoom: function (token, code) { return call("exportRoom", [token, code], { tries: 3, timeout: 60000 }); },
+      getTest: staff("getTest"),
+
+      /* thêm */
+      pending: function () { return pendingCount(); },
+      deviceId: deviceId,
+      linkFor: function (k) { return linkFor(k, "p"); },
+      homeLinkFor: function (k) { return linkFor(k, "h"); },   // 3.1: link bài về nhà
+      serverNow: function () { return now() + clockOffset; },
+      clockOffset: function () { return clockOffset; },
+      flush: flushAll,
+      onQueue: function (f) { listeners.push(f); },
+      _call: call
+    };
+    return Store;
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = createSheetStore;
+  if (root && root.document) root.Store = createSheetStore();
+})(typeof window !== "undefined" ? window : globalThis);

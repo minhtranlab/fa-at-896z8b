@@ -1,0 +1,516 @@
+/* App Test – CẢNH cho từng câu của đề L3-HK1 (🎨 #13, chuyển từ bản mẫu đã duyệt thiet-ke/20-cau/, D36–D38, câu 2 phương án B).
+   Chỉ là lớp "khoác áo" bên ngoài 7 dạng câu sẵn có: dùng nguyên thành phần trong js/components/, KHÔNG đổi định dạng trả lời
+   (DINH-DANG-TRA-LOI.md), không đổi API, không chấm. Đáp án không có ở đây (D17).
+
+   Canh.mount(q, host, saved, opts) → inst {getValue, isComplete, destroy, view} | null
+     null = câu không có cảnh (hoặc đề đã đổi khác bản cảnh vẽ) → student-app.js dùng QTypes.mount như cũ.
+   Canh.reward(screen, view, xong, then): sau Xong – hoạt hình riêng của cảnh (lớp .played) + sao bay lên trạm + chùm sao,
+     GIỐNG HỆT cho đúng và sai (D19/D22), rồi gọi then() để sang câu sau.
+   Công cụ nháp (không lưu, không chấm): kính lúp câu 4, viên bi chạy máy câu 6/19, thắp đỉnh câu 7.
+   Màu: chỉ token theme C (css/canh.css). Mỗi cảnh có "need" – các chữ phải có trong đề; thiếu → không dùng cảnh (an toàn khi 📝 sửa đề). */
+(function () {
+  "use strict";
+  var el = UI.el, NS = "http://www.w3.org/2000/svg";
+
+  /* ---------- tiện ích SVG ---------- */
+  function figParts(svg) {   // hình của 📝 → {vb:[x,y,w,h], inner}
+    var d = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    var vb = (d.getAttribute("viewBox") || "0 0 100 100").split(/[\s,]+/).map(Number);
+    return { vb: vb, inner: d.innerHTML, doc: d };
+  }
+  function nestFig(svg, x, y, w, h, cls) {   // nhúng hình của 📝 vào cảnh, giữ nguyên nội dung
+    var f = figParts(svg);
+    return '<svg class="fig ' + (cls || "") + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" viewBox="' + f.vb.join(" ") + '" font-family="Nunito, Arial, sans-serif">' + f.inner + "</svg>";
+  }
+  function panel(x, y, w, h) { return '<rect class="k-paper c20-paper" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="20"/>'; }
+  var skyN = 0;
+  function sky(W, H) {   // nền cửa sổ phi thuyền + chân trời hành tinh (không chấm sao – D30). id riêng mỗi lần vẽ.
+    var k = ++skyN, g = "c20sky" + k, c = "c20win" + k;
+    return '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="st-sky"/><stop offset="1" class="st-deep"/></linearGradient>' +
+      '<clipPath id="' + c + '"><rect x="0" y="0" width="' + W + '" height="' + H + '" rx="26"/></clipPath></defs>' +
+      '<g clip-path="url(#' + c + ')"><rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#' + g + ')"/>' +
+      '<ellipse class="k-panel2" cx="' + W * 0.5 + '" cy="' + (H * 1.55) + '" rx="' + W * 0.95 + '" ry="' + H * 0.75 + '"/>' +
+      '<ellipse class="s-line2" fill="none" stroke-width="3" cx="' + W * 0.5 + '" cy="' + (H * 1.55) + '" rx="' + W * 0.95 + '" ry="' + H * 0.75 + '"/>' +
+      '<circle class="k-line" cx="' + W * 0.9 + '" cy="' + H * 0.16 + '" r="' + H * 0.07 + '"/><ellipse class="s-line3" fill="none" stroke-width="3" cx="' + W * 0.9 + '" cy="' + H * 0.16 + '" rx="' + H * 0.12 + '" ry="' + H * 0.035 + '"/></g>' +
+      '<rect class="s-line2 c20-frame" fill="none" x="1.5" y="1.5" width="' + (W - 3) + '" height="' + (H - 3) + '" rx="25" stroke-width="3"/>';
+  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function clipOf(markup) { var m = /clipPath id="([^"]+)"/.exec(markup); return m ? m[1] : ""; }
+  function txt(x, y, s, size, cls) { return '<text x="' + x + '" y="' + y + '" font-size="' + (size || 30) + '" font-weight="800" text-anchor="middle" class="' + (cls || "t-ink") + '">' + esc(s) + "</text>"; }
+  function post(x, y, len) { return '<line class="s-line3" x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y + len) + '" stroke-width="6" stroke-linecap="round"/>'; }
+  function sign(x, y, w, h) { return '<g class="sign"><line class="s-line3" x1="' + x + '" y1="' + (y + h / 2) + '" x2="' + x + '" y2="' + (y + h / 2 + 40) + '" stroke-width="6"/><rect class="k-paper c20-sign" x="' + (x - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" rx="16"/></g>'; }
+
+  /* ---------- khung cảnh co giãn giữ tỉ lệ + neo phần tử HTML vào toạ độ cảnh ---------- */
+  function Box(ctx, markup, W, H, cls) {
+    var box = el("div.c20-box" + (cls ? "." + cls : ""));
+    box.innerHTML = '<svg class="c20-svg" viewBox="0 0 ' + W + " " + H + '" xmlns="' + NS + '">' + markup + "</svg>";
+    var self = { box: box, svg: box.firstChild, W: W, H: H, relayout: [] };
+    self.at = function (node, x, y, cls2) {   // đặt node tại (x,y) toạ độ cảnh (tâm node)
+      var a = el("div.c20-anchor" + (cls2 ? "." + cls2.split(" ").join(".") : ""), node);
+      a.style.left = (x / W * 100) + "%"; a.style.top = (y / H * 100) + "%";
+      box.appendChild(a); return a;
+    };
+    self.fit = function (host) {   // vừa khung cha, giữ tỉ lệ W:H; cỡ chữ neo theo tỉ lệ
+      var r = host.getBoundingClientRect(); if (!r.width || !r.height) return;
+      var w = Math.min(r.width, r.height * W / H), h = w * H / W;
+      box.style.width = w + "px"; box.style.height = h + "px";
+      box.style.setProperty("--k", (w / W).toFixed(4));
+      box.style.fontSize = Math.max(16, Math.min(30, 30 * w / W * 1.15)) + "px";
+      self.relayout.forEach(function (f) { f(); });
+    };
+    return self;
+  }
+  function fitInto(ctx, holder, B) {
+    holder.appendChild(B.box);
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () { B.fit(holder); });
+      ro.observe(holder); ctx.off.push(function () { ro.disconnect(); });
+    } else {
+      var f = function () { B.fit(holder); };
+      window.addEventListener("resize", f); ctx.off.push(function () { window.removeEventListener("resize", f); });
+    }
+    requestAnimationFrame(function () { B.fit(holder); });
+    return B;
+  }
+  function holder(cls) { return el("div.c20-hold" + (cls ? "." + cls : "")); }
+
+  /* ---------- phần trả lời: dùng nguyên thành phần của app ---------- */
+  function numberAns(ctx) {   // number: lấy riêng ô và bàn phím để đặt ô vào cảnh
+    var q = ctx.q, r = QTypes._blankRow(q, ctx.saved, { onChange: ctx.changed }, QTypes._Digits, false);
+    var blank = r.row.querySelector(".blank"); blank.classList.add("c20-blank");
+    var pad = el("div.ans-pad");
+    ctx.off.push(QTypes._attachPad(r.d, pad, ctx.opts));
+    r.d.setActive(0);
+    return { blank: blank, pad: pad, d: r.d,
+      inst: { getValue: function () { return r.d.cells[0].value; }, isComplete: function () { return r.d.cells[0].value !== ""; } } };
+  }
+  function typeAns(ctx, host) {   // các dạng còn lại: vẽ nguyên thành phần
+    var inst = QTypes[ctx.q.type].render(ctx.q, host, ctx.saved, { onChange: ctx.changed, keyboard: ctx.opts.keyboard });
+    if (inst.destroy) ctx.off.push(inst.destroy);
+    return inst;
+  }
+
+  /* ---------- tranh nhân vật (chỉ màu token theme C) ---------- */
+  var ART = {
+    lion: function (x, y, s, cls) {
+      return '<g class="lion ' + (cls || "") + '" transform="translate(' + x + " " + y + ") scale(" + s + ')"><g class="lion-in">' +
+        '<ellipse class="k-yeld" cx="0" cy="78" rx="58" ry="42"/><rect class="k-yeld" x="-44" y="92" width="22" height="40" rx="10"/><rect class="k-yeld" x="22" y="92" width="22" height="40" rx="10"/>' +
+        '<path class="s-yeld" fill="none" stroke-width="9" stroke-linecap="round" d="M52 70 q34 -6 30 -40"/><circle class="k-corald" cx="82" cy="28" r="10"/>' +
+        '<circle class="k-corald" cx="0" cy="0" r="60"/><circle class="k-coral" cx="0" cy="0" r="52"/>' +
+        '<circle class="k-yel" cx="-36" cy="-34" r="14"/><circle class="k-yel" cx="36" cy="-34" r="14"/><circle class="k-yel" cx="0" cy="4" r="40"/>' +
+        '<ellipse class="k-night" cx="-14" cy="-6" rx="5" ry="7"/><ellipse class="k-night" cx="14" cy="-6" rx="5" ry="7"/>' +
+        '<ellipse class="k-paper" cx="0" cy="18" rx="17" ry="12"/><path class="k-night" d="M-7 9 h14 l-7 8z"/>' +
+        '<path class="s-night lion-mouth" fill="none" stroke-width="3" stroke-linecap="round" d="M-8 23 q8 7 16 0"/></g></g>';
+    },
+    rocket: function (x, y, s) {
+      return '<g class="rocket" transform="translate(' + x + " " + y + ") scale(" + s + ')"><g class="rocket-in">' +
+        '<path class="k-yel rocket-fire" d="M-16 96 Q0 150 16 96 Z"/>' +
+        '<path class="k-coral" d="M-30 50 L-54 96 L-30 86 Z"/><path class="k-coral" d="M30 50 L54 96 L30 86 Z"/>' +
+        '<path class="k-paper" d="M0 -90 C36 -50 36 40 30 92 L-30 92 C-36 40 -36 -50 0 -90 Z"/>' +
+        '<path class="k-coral" d="M0 -90 C14 -74 22 -58 26 -44 L-26 -44 C-22 -58 -14 -74 0 -90 Z"/>' +
+        '<circle class="k-sky" cx="0" cy="-8" r="17"/><circle class="s-line3" fill="none" stroke-width="5" cx="0" cy="-8" r="17"/><circle class="k-cyan" cx="-5" cy="-13" r="5"/>' +
+        '<rect class="k-paperline" x="-22" y="34" width="44" height="7" rx="3"/><rect class="k-paperline" x="-22" y="54" width="44" height="7" rx="3"/></g>' +
+        '<rect class="k-line2" x="-70" y="100" width="140" height="16" rx="8"/></g>';
+    },
+    crane: function (x, y, s) {
+      return '<g class="crane" transform="translate(' + x + " " + y + ") scale(" + s + ')">' +
+        '<rect class="k-line2" x="-14" y="-110" width="28" height="210" rx="6"/><path class="s-line3" fill="none" stroke-width="4" d="M-14 -90 L14 -60 M14 -90 L-14 -60 M-14 -40 L14 -10 M14 -40 L-14 -10 M-14 10 L14 40 M14 10 L-14 40"/>' +
+        '<rect class="k-yel" x="-30" y="-122" width="150" height="20" rx="8"/><rect class="k-corald" x="-60" y="-120" width="34" height="26" rx="6"/>' +
+        '<g class="crane-hook"><line class="s-dim" x1="100" y1="-102" x2="100" y2="-30" stroke-width="3"/>' +
+        '<rect class="k-coral" x="74" y="-30" width="52" height="40" rx="6"/><path class="s-corald" fill="none" stroke-width="4" d="M74 -10 h52 M100 -30 v40"/></g>' +
+        '<rect class="k-panel" x="-50" y="96" width="100" height="18" rx="9"/></g>';
+    },
+    robot: function (x, y, s) {
+      return '<g class="robot" transform="translate(' + x + " " + y + ") scale(" + s + ')"><g class="robot-in">' +
+        '<line class="s-line3" x1="0" y1="-96" x2="0" y2="-74" stroke-width="5"/><circle class="k-coral" cx="0" cy="-100" r="8"/>' +
+        '<rect class="k-paper" x="-40" y="-76" width="80" height="58" rx="16"/><rect class="k-sky" x="-30" y="-64" width="60" height="30" rx="12"/>' +
+        '<circle class="k-cyan robot-eye" cx="-13" cy="-49" r="7"/><circle class="k-cyan robot-eye" cx="13" cy="-49" r="7"/>' +
+        '<rect class="k-green" x="-46" y="-12" width="92" height="76" rx="18"/><circle class="k-yel" cx="0" cy="18" r="12"/>' +
+        '<g class="robot-arm"><rect class="k-greend" x="40" y="-4" width="48" height="16" rx="8"/><circle class="k-yel" cx="94" cy="4" r="12"/></g>' +
+        '<rect class="k-greend" x="-74" y="-4" width="30" height="16" rx="8"/>' +
+        '<rect class="k-greend" x="-34" y="62" width="20" height="34" rx="8"/><rect class="k-greend" x="14" y="62" width="20" height="34" rx="8"/></g></g>';
+    },
+    alien: function (x, y, s, c) {
+      return '<g class="alien" transform="translate(' + x + " " + y + ") scale(" + s + ')"><g class="alien-in">' +
+        '<line class="s-' + c + '" x1="-12" y1="-30" x2="-18" y2="-52" stroke-width="5" stroke-linecap="round"/><line class="s-' + c + '" x1="12" y1="-30" x2="18" y2="-52" stroke-width="5" stroke-linecap="round"/>' +
+        '<circle class="k-' + c + '" cx="-18" cy="-54" r="7"/><circle class="k-' + c + '" cx="18" cy="-54" r="7"/>' +
+        '<path class="k-' + c + '" d="M-30 30 C-34 -36 34 -36 30 30 Q15 22 0 30 Q-15 22 -30 30 Z"/>' +
+        '<circle class="k-paper" cx="0" cy="-6" r="12"/><circle class="k-night" cx="2" cy="-5" r="6"/>' +
+        '<path class="s-night" fill="none" stroke-width="3" stroke-linecap="round" d="M-8 12 q8 6 16 0"/></g></g>';
+    },
+    planet: function (cls, ring) {
+      return '<svg class="c20-planet" viewBox="0 0 120 90"><circle class="' + cls + '" cx="60" cy="45" r="30"/>' +
+        '<circle class="k-white" opacity=".35" cx="50" cy="36" r="9"/>' +
+        (ring ? '<ellipse class="s-dim" fill="none" stroke-width="5" cx="60" cy="47" rx="54" ry="12" transform="rotate(-12 60 47)"/>' : "") + "</svg>";
+    },
+    crystal: function (cls) {
+      return '<svg class="c20-crystal" viewBox="0 0 60 60"><path class="' + cls + '" d="M30 4 L52 22 L30 56 L8 22 Z"/><path class="k-white" opacity=".45" d="M30 4 L40 22 L30 56 L20 22 Z"/></svg>';
+    },
+    magnifier: '<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'
+  };
+  var ICON13 = {   // câu 13: đồ vật cao bằng nhau (không lộ đáp án qua kích thước). #13: chai đổi sang san hô, hộp sữa có viền – thấy rõ cả trên thẻ trắng lẫn thẻ vàng
+    "Bình": '<svg viewBox="0 0 60 70"><path class="k-cyan" d="M14 20 h32 l4 44 h-40 z"/><path class="s-paper" fill="none" stroke-width="5" d="M46 26 q12 4 8 20 q-2 8 -8 8"/><rect class="k-paper s-line3" stroke-width="3" x="18" y="8" width="24" height="12" rx="4"/><path class="k-white" opacity=".4" d="M18 30 h6 v28 h-6z"/></svg>',
+    "Cốc": '<svg viewBox="0 0 60 70"><path class="k-green" d="M12 8 h36 l-5 56 h-26 z"/><path class="k-white" opacity=".4" d="M17 14 h6 l2 44 h-5z"/></svg>',
+    "Hộp sữa": '<svg viewBox="0 0 60 70"><path class="k-paper s-line3" stroke-width="3" stroke-linejoin="round" d="M14 22 l16 -14 l16 14 v42 h-32 z"/><path class="k-coral" d="M14 38 h32 v14 h-32z"/><rect class="k-yel" x="26" y="2" width="8" height="10" rx="2"/></svg>',
+    "Chai": '<svg viewBox="0 0 60 70"><rect class="k-cyan" x="24" y="2" width="12" height="8" rx="2"/><path class="k-coral" d="M24 10 h12 v10 q12 6 12 18 v26 h-36 v-26 q0 -12 12 -18 z"/><path class="k-white" opacity=".45" d="M17 40 h6 v20 h-6z"/></svg>'
+  };
+
+  /* ---------- các kiểu cảnh dùng chung ---------- */
+  function numberScene(markupFn, W, H, bx, by, cls) {   // cảnh có ô số đặt tại (bx,by)
+    return function (ctx, A) {
+      var B = Box(ctx, markupFn(ctx.q), W, H, cls); B.at(A.blank, bx, by, "on-sign");
+      var h = holder(); fitInto(ctx, h, B); return { scene: h, side: A.pad };
+    };
+  }
+  function consoleScene(deco, decoW, decoH, cls) {   // khung bảng điều khiển cho đặt tính (câu 2, 5, 8, 11)
+    return function (ctx) {
+      var host = el("div.c20-colhost"), inst = typeAns(ctx, host);
+      var main = host.querySelector(".ans-main"), pad = host.querySelector(".ans-pad");
+      var con = el("div.c20-console", el("i.bolt.b1"), el("i.bolt.b2"), el("i.bolt.b3"), el("i.bolt.b4"), main);
+      var dh = holder("c20-deco"); fitInto(ctx, dh, Box(ctx, deco, decoW, decoH));
+      if ((ctx.q.column || {}).op !== ":") colLight(ctx, con);
+      return { scene: el("div.c20-colscene." + cls, dh, con), side: pad, inst: inst };
+    };
+  }
+  /* Câu 2 phương án B (Minh chọn 11/12), dùng cho mọi đặt tính + − ×: sáng cả cột của ô đang chọn
+     (đơn vị → chục → trăm), KHÔNG báo đúng/sai. Chia (câu 11) không xếp theo cột nên không sáng. */
+  function colLight(ctx, con) {
+    var glow = el("div.c20-colglow"); con.insertBefore(glow, con.firstChild);
+    var grid = con.querySelector(".col-grid"); if (!grid) return;
+    var busy = false;
+    function upd() {
+      busy = true;
+      grid.querySelectorAll(".col-on").forEach(function (n) { n.classList.remove("col-on"); });
+      var act = grid.querySelector(".dcell.active");
+      if (!act || !con.isConnected) { glow.style.display = "none"; busy = false; return; }
+      var c = parseInt(act.style.gridColumn, 10), cr = con.getBoundingClientRect(), box = null;
+      Array.prototype.forEach.call(grid.children, function (n) {
+        if (parseInt(n.style.gridColumn, 10) !== c || n.classList.contains("col-line")) return;
+        n.classList.add("col-on"); var r = n.getBoundingClientRect();
+        box = box ? { l: Math.min(box.l, r.left), t: Math.min(box.t, r.top), r: Math.max(box.r, r.right), b: Math.max(box.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      });
+      if (box) {
+        glow.style.display = "block";
+        glow.style.left = (box.l - cr.left - 6) + "px"; glow.style.top = (box.t - cr.top - 6) + "px";
+        glow.style.width = (box.r - box.l + 12) + "px"; glow.style.height = (box.b - box.t + 12) + "px";
+      }
+      setTimeout(function () { busy = false; }, 0);
+    }
+    var mo = new MutationObserver(function () { if (!busy) upd(); });   // ô đang chọn đổi (chạm, phím, tự nhảy ô)
+    mo.observe(grid, { attributes: true, attributeFilter: ["class"], subtree: true });
+    var onR = function () { setTimeout(upd, 60); };
+    window.addEventListener("resize", onR);
+    ctx.off.push(function () { mo.disconnect(); window.removeEventListener("resize", onR); });
+    if (window.ResizeObserver) { var ro = new ResizeObserver(onR); ro.observe(con); ctx.off.push(function () { ro.disconnect(); }); }
+    setTimeout(upd, 120);
+  }
+  function gear(x, y, k) {
+    var t = ""; for (var i = 0; i < 10; i++) t += '<rect class="k-yel" x="-6" y="-36" width="12" height="14" rx="3" transform="rotate(' + i * 36 + ')"/>';
+    return '<g transform="translate(' + x + " " + y + ')"><g class="gear-in g' + k + '">' + t + '<circle class="k-yel" r="26"/><circle class="k-yeld" r="10"/></g></g>';
+  }
+  function machineScene(dir) {   // câu 6 (xuôi) và 19 (ngược): máy do app vẽ từ chữ/số trong hình của 📝 (không đổi nội dung)
+    return function (ctx, A) {
+      var F = figParts(ctx.q.figure.svg).doc;
+      var vin = F.querySelector("text.in").textContent.trim(), vout = F.querySelector("text.out").textContent.trim();
+      var ops = Array.prototype.map.call(F.querySelectorAll("text.op"), function (t) { return t.textContent.trim(); });
+      var labs = Array.prototype.map.call(F.querySelectorAll("text"), function (t) { return t.textContent.trim(); }).filter(function (t) { return /^số /.test(t); });
+      if (ops.length !== 2) throw new Error("máy cần 2 phép");
+      var W = 760, H = 262, X = [84, 232, 380, 528, 676], m = "";
+      m += '<rect class="k-panel" x="18" y="30" width="724" height="180" rx="28"/><rect class="s-line2" fill="none" stroke-width="4" x="18" y="30" width="724" height="180" rx="28"/>';
+      m += '<rect class="k-panel2" x="36" y="164" width="688" height="24" rx="12"/><line class="c20-belt" x1="50" y1="176" x2="710" y2="176"/>';
+      m += '<circle class="k-line3" cx="50" cy="176" r="9"/><circle class="k-line3" cx="710" cy="176" r="9"/>';
+      [1, 3].forEach(function (i, k) {
+        m += '<rect class="k-sky" x="' + (X[i] - 66) + '" y="42" width="132" height="116" rx="20"/><rect class="s-line2" fill="none" stroke-width="3" x="' + (X[i] - 66) + '" y="42" width="132" height="116" rx="20"/>' +
+          gear(X[i], 86, k) + '<rect class="k-coral c20-op" x="' + (X[i] - 72) + '" y="124" width="144" height="34" rx="17"/>' + txt(X[i], 148, ops[k] || "", 18, "t-white");
+      });
+      m += '<path class="k-line2" d="M' + (X[0] - 40) + ' 46 h80 l-12 28 h-56 z"/>';   // phễu đổ số vào
+      m += '<rect class="k-paper" x="' + (X[0] - 46) + '" y="74" width="92" height="76" rx="16"/>' + (dir > 0 ? txt(X[0], 125, vin, 36) : "");
+      m += '<rect class="k-paper" x="' + (X[2] - 42) + '" y="78" width="84" height="68" rx="16"/>' + txt(X[2], 122, "…", 32, "t-ink c20-mid");
+      m += '<path class="k-line2" d="M' + (X[4] - 30) + ' 150 l-10 30 h80 l-10 -30 z"/>';   // máng ra
+      m += '<circle class="' + (dir > 0 ? "k-paper" : "k-green") + '" cx="' + X[4] + '" cy="110" r="44"/><circle class="s-white" fill="none" stroke-width="4" cx="' + X[4] + '" cy="110" r="44"/>' + (dir > 0 ? "" : txt(X[4], 123, vout, 36, "t-white"));
+      m += txt(X[0], 244, labs[0] || "", 20, "t-dim") + txt(X[4], 244, labs[1] || "", 20, "t-dim");
+      m += '<g class="c20-ball"><circle r="20" class="k-cyan"/><circle r="20" class="s-white" fill="none" stroke-width="4"/>' + txt(0, 8, dir > 0 ? vin : vout, 20) + "</g>";
+      var B = Box(ctx, m, W, H, "c20-sc6");
+      B.at(A.blank, dir > 0 ? X[4] : X[0], 112, "on-mach");
+      var run = el("button.btn.c20-run", { type: "button" }, UI.icon(dir > 0 ? "play" : "back"), el("span", dir > 0 ? "Chạy máy" : "Chạy ngược"));
+      B.at(run, X[2], 238, "run");
+      var ball = B.svg.querySelector(".c20-ball");
+      run.addEventListener("click", function () {   // viên bi mang số đầu vào chạy qua máy rồi biến vào cửa ra – không hiện số giữa, không hiện kết quả
+        var xs = dir > 0 ? X : X.slice().reverse(), y = 176 - 22;
+        ball.style.display = "block"; B.box.classList.add("running");
+        ball.animate([
+          { transform: "translate(" + xs[0] + "px," + y + "px) scale(1)", opacity: 1 },
+          { transform: "translate(" + xs[2] + "px," + y + "px) scale(.9)", opacity: 1, offset: .5 },
+          { transform: "translate(" + xs[4] + "px," + y + "px) scale(.4)", opacity: 0 }], { duration: 2200, easing: "ease-in-out" }).onfinish = function () { ball.style.display = "none"; B.box.classList.remove("running"); };
+      });
+      var h = holder(); fitInto(ctx, h, B);
+      return { scene: h, side: A.pad };
+    };
+  }
+
+  /* ---------- 20 cảnh (theo id câu của 📝) ---------- */
+  var SC = {};
+  SC["L3HK1-01"] = { need: ["8 kg"], number: true, make: numberScene(function () {
+    return sky(640, 340) +
+      '<rect class="k-panel" x="20" y="268" width="600" height="14" rx="7" opacity=".6"/>' +
+      ART.lion(150, 196, 0.7, "lion-con") + '<g transform="translate(150 304)"><ellipse class="k-line2" cx="0" cy="0" rx="62" ry="14"/><path class="k-coral" d="M-34 -6 q14 -22 30 -6 q12 -18 30 2 z"/></g>' +
+      sign(150, 74, 120, 56) + txt(150, 85, "8 kg", 32) +
+      ART.lion(430, 182, 1.04, "lion-bo") + post(430, 60, 56);
+  }, 640, 340, 430, 52, "c20-sc1") };
+
+  SC["L3HK1-02"] = { type: "column", make: consoleScene(ART.rocket(90, 140, 1), 180, 280, "sc2") };
+  SC["L3HK1-05"] = { type: "column", make: consoleScene(ART.crane(90, 150, 0.95), 240, 280, "sc5") };
+  SC["L3HK1-08"] = { type: "column", make: consoleScene(ART.robot(90, 150, 1.05), 210, 280, "sc8") };
+  function candy(x, y, c, d) { return '<g transform="translate(' + x + " " + y + ')"><g class="candy" style="--dy:' + d + 'px"><path class="k-' + c + '" d="M-14 -4 l-8 -6 v20 l8 -6 z M14 -4 l8 -6 v20 l-8 -6 z"/><ellipse class="k-' + c + '" rx="15" ry="11"/><path class="s-white" fill="none" stroke-width="3" d="M-6 -6 q6 6 0 12 M2 -6 q6 6 0 12"/></g></g>'; }
+  SC["L3HK1-11"] = { type: "column", make: consoleScene(ART.alien(45, 70, 0.8, "green") + ART.alien(125, 70, 0.8, "cyan") + ART.alien(45, 200, 0.8, "coral") + ART.alien(125, 200, 0.8, "yel") +
+    candy(45, -40, "yel", 66) + candy(125, -40, "coral", 70) + candy(45, -40, "cyan", 196) + candy(125, -40, "green", 200), 170, 270, "sc11") };
+
+  SC["L3HK1-03"] = { type: "tap", make: function (ctx) {   // ăng-ten: sau Xong cả 4 góc cùng phát sóng (không lộ đáp án)
+    var host = el("div.c20-ant"), inst = typeAns(ctx, host);
+    host.querySelectorAll(".card-opt").forEach(function (b) {
+      var s = b.querySelector("svg"), pl = s && s.querySelector("polyline.angle"); if (!pl) return;
+      var v = pl.getAttribute("points").trim().split(/\s+/)[1].split(",");
+      var g = document.createElementNS(NS, "g"); g.setAttribute("class", "c20-wave"); g.setAttribute("transform", "translate(" + v[0] + " " + v[1] + ")");
+      g.innerHTML = '<circle r="14"/><circle r="14"/><circle r="14"/>'; s.insertBefore(g, s.firstChild);
+    });
+    return { scene: host, side: null, inst: inst };
+  } };
+
+  SC["L3HK1-04"] = { number: true, fig: true, make: function (ctx, A) {   // kính lúp: bấm nút để bật/tắt; khi bật, kính đi theo chuột / ngón tay
+    var svg = ctx.q.figure.svg, f = figParts(svg), W = f.vb[2] + 40, H = f.vb[3] + 40;
+    var B = Box(ctx, panel(0, 0, W, H) + nestFig(svg, 20, 20, f.vb[2], f.vb[3], "ruler") +
+      '<path class="c20-scribble" pathLength="100" d="M40 ' + (H - 12) + ' q30 -14 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0"/>', W, H, "c20-sc4");
+    var lens = el("div.c20-lens.hidden"), lensSvg = el("div.c20-lens-in"); lensSvg.innerHTML = svg; lens.appendChild(lensSvg);
+    var btn = el("button.c20-tool", { type: "button", "aria-label": "Kính lúp", "aria-pressed": "false" }); btn.innerHTML = ART.magnifier;
+    B.box.appendChild(lens); B.at(btn, W - 8, 8, "tool-corner");
+    var Z = 2.6, on = false;
+    function show(px, py) {   // px,py: toạ độ trong box (px)
+      var br = B.box.getBoundingClientRect(), k = br.width / W, R = Math.max(60, br.height * 0.8) / 2;
+      lens.classList.remove("hidden");
+      lens.style.width = lens.style.height = 2 * R + "px";
+      lens.style.left = (px - R) + "px"; lens.style.top = (py - R) + "px";
+      lensSvg.style.width = (f.vb[2] * k * Z) + "px";
+      lensSvg.style.left = (R - (px - 20 * k) * Z) + "px"; lensSvg.style.top = (R - (py - 20 * k) * Z) + "px";
+    }
+    function mid() { var br = B.box.getBoundingClientRect(); show(br.width * 0.6, br.height * 0.5); }
+    function setOn(v) {
+      on = v; btn.classList.toggle("on", v); btn.setAttribute("aria-pressed", v ? "true" : "false"); B.box.classList.toggle("lens-on", v);
+      if (v) mid(); else lens.classList.add("hidden");
+    }
+    function at(e) { var br = B.box.getBoundingClientRect(); show(Math.max(0, Math.min(br.width, e.clientX - br.left)), Math.max(0, Math.min(br.height, e.clientY - br.top))); }
+    B.box.addEventListener("pointermove", function (e) { if (on && !e.target.closest(".c20-tool")) at(e); });
+    B.box.addEventListener("pointerdown", function (e) { if (!on || e.target.closest(".c20-tool")) return; at(e); try { B.box.setPointerCapture(e.pointerId); } catch (x) {} });
+    btn.addEventListener("click", function () { setOn(!on); });
+    B.relayout.push(function () { if (on) mid(); });
+    var h = holder("c20-tall"); fitInto(ctx, h, B);
+    return { scene: el("div.c20-stack", h, el("div.c20-ansline", A.blank)), side: A.pad };
+  } };
+
+  SC["L3HK1-06"] = { number: true, fig: true, make: machineScene(1) };
+  SC["L3HK1-19"] = { number: true, fig: true, make: machineScene(-1) };
+
+  SC["L3HK1-07"] = { type: "choice", fig: true, make: function (ctx) {   // thắp đèn đỉnh (nháp, không lưu)
+    var host = el("div"), inst = typeAns(ctx, host), cards = host.querySelector(".cards");
+    cards.querySelectorAll(".card-opt").forEach(function (b, i) { b.insertBefore(UI.svg(ART.crystal(["k-cyan", "k-green", "k-coral", "k-yel"][i % 4]), "c20-gem"), b.firstChild); });
+    var svg = ctx.q.figure.svg, f = figParts(svg), W = f.vb[2] + 20, H = f.vb[3] + 10;
+    var B = Box(ctx, panel(0, 0, W, H) + nestFig(svg, 10, 5, f.vb[2], f.vb[3], "solids"), W, H, "c20-sc7");
+    var fs = B.svg.querySelector("svg.fig"), seen = {};
+    fs.querySelectorAll("line").forEach(function (l) {
+      [["x1", "y1"], ["x2", "y2"]].forEach(function (k) {
+        var x = +l.getAttribute(k[0]), y = +l.getAttribute(k[1]), key = Math.round(x) + "," + Math.round(y);
+        if (seen[key]) return; seen[key] = 1;
+        var g = document.createElementNS(NS, "g"); g.setAttribute("class", "c20-vtx"); g.setAttribute("transform", "translate(" + x + " " + y + ")");
+        g.innerHTML = '<circle r="17" class="hit"/><path class="lamp" d="M0 -15 L4 -4 L15 0 L4 4 L0 15 L-4 4 L-15 0 L-4 -4 Z"/>';
+        g.addEventListener("click", function () { g.classList.toggle("on"); });
+        fs.appendChild(g);
+      });
+    });
+    var h = holder("c20-wide"); fitInto(ctx, h, B);
+    return { scene: el("div.c20-row2", h, cards), side: null, inst: inst };
+  } };
+
+  SC["L3HK1-09"] = { type: "choice", make: function (ctx) {   // bốn hành tinh
+    var host = el("div.c20-orbit"), inst = typeAns(ctx, host);
+    var looks = [["k-coral", true], ["k-cyan", false], ["k-green", true], ["k-yel", false]];
+    host.querySelectorAll(".card-opt").forEach(function (b, i) { b.insertBefore(UI.svg(ART.planet(looks[i % 4][0], looks[i % 4][1]), "c20-pl"), b.firstChild); });
+    return { scene: host, side: null, inst: inst };
+  } };
+
+  SC["L3HK1-10"] = { type: "drag_place", fig: true, make: function (ctx) {   // dán nhãn hình tròn (bố cục B: hình bên trái, 4 chỗ + 2 thẻ bên phải)
+    var host = el("div"), inst = typeAns(ctx, host);
+    var svg = ctx.q.figure.svg, f0 = figParts(svg), W = f0.vb[2] + 40, H = f0.vb[3] + 20;
+    var B = Box(ctx, panel(0, 0, W, H) + '<ellipse class="c20-ring10" cx="' + (W / 2) + '" cy="' + (H / 2 + 10) + '" rx="170" ry="34" transform="rotate(-14 ' + (W / 2) + " " + (H / 2 + 10) + ')"/>' +
+      nestFig(svg, 20, 10, f0.vb[2], f0.vb[3], "circle10"), W, H, "c20-sc10");
+    var fb = holder("c20-wide"); fitInto(ctx, fb, B);
+    var slots = host.querySelector(".pp-slots"); if (slots) slots.classList.add("c20-dock3");
+    var lbl = host.querySelector(".pp-pool-label"); if (lbl) lbl.textContent = "";
+    return { scene: el("div.c20-row2.sc10b", fb, host), side: null, inst: inst };
+  } };
+
+  SC["L3HK1-12"] = { number: true, fig: true, make: function (ctx, A) {   // sao chổi đuôi dài
+    var W = 720, H = 250, k = 540 / 560, fx = 20, fy = 46;
+    var com = function (x, y, c) { return '<g class="comet" transform="translate(' + x + " " + y + ')"><g class="comet-in"><path class="' + c + ' comet-tail" opacity=".55" d="M0 -14 L-150 -3 L-150 3 L0 14 Z"/><circle r="17" class="' + c + '"/><circle r="17" class="s-white" fill="none" stroke-width="4"/><circle cx="-5" cy="-5" r="5" class="k-white" opacity=".6"/></g></g>'; };
+    var B = Box(ctx, sky(W, H) + panel(8, 24, 566, 200) + nestFig(ctx.q.figure.svg, fx, fy, 540, 164, "ropes") +
+      com(fx + 548 * k, fy + 50 * k, "k-yel") + com(fx + 236 * k, fy + 130 * k, "k-coral") + post(648, 120, 90), W, H, "c20-sc12");
+    B.at(A.blank, 648, 112, "on-sign stack");
+    var h = holder(); fitInto(ctx, h, B); return { scene: h, side: A.pad };
+  } };
+
+  SC["L3HK1-13"] = { type: "order", make: function (ctx) {   // kệ bậc thang: 4 chỗ đặt là 4 cốc rỗng to dần (ít → nhiều); đồ vật cao bằng nhau (không lộ đáp án)
+    var q = ctx.q, host = el("div.c20-shelf"), inst = typeAns(ctx, host);
+    host.querySelectorAll(".chip").forEach(function (c) {
+      var t = c.textContent, k = Object.keys(ICON13).filter(function (n) { return t.indexOf(n) === 0; })[0];
+      if (k) c.insertBefore(UI.svg(ICON13[k], "c20-thing"), c.firstChild);
+    });
+    var cells = host.querySelectorAll(".order-cell"), n = cells.length;
+    cells.forEach(function (cell, i) {
+      var cup = UI.svg('<svg viewBox="0 0 80 80"><path class="s-dim c20-cup" d="M14 8 h52 l-7 64 h-38 z"/><path class="k-cyan c20-water" d="M' + (20 - i) + ' ' + (60 - i * 8) + ' h' + (40 + 2 * i) + ' l-2 12 h-' + (36 + 2 * i) + ' z"/></svg>', "c20-cupbox");
+      cup.style.setProperty("--s", (0.62 + i * 0.16).toFixed(2));
+      var num = cell.querySelector(".order-num");
+      cell.insertBefore(cup, num);
+      cell.style.setProperty("--step", i);
+      num.textContent = i === 0 ? (q.orderHint && q.orderHint.first || "") : i === n - 1 ? (q.orderHint && q.orderHint.last || "") : "";
+    });
+    var hint = host.querySelector(".order-hint"); if (hint) hint.remove();   // bỏ ⬅ ➡ (iPad hiện thành emoji)
+    host.querySelectorAll(".order-arrow").forEach(function (a) { a.remove(); });
+    var lbl = host.querySelector(".pp-pool-label"); if (lbl) lbl.textContent = "";
+    return { scene: host, side: null, inst: inst };
+  } };
+
+  SC["L3HK1-14"] = { type: "tap", make: function (ctx) {   // 4 đường ray; sau Xong cả 4 con tàu chạy từ A sang B (giống nhau, không lộ đáp án)
+    var host = el("div.c20-lanes"), inst = typeAns(ctx, host);
+    host.querySelectorAll(".card-opt svg").forEach(function (s) {
+      var a = s.querySelector('.pt[data-name="A"]'), b = s.querySelector('.pt[data-name="B"]'); if (!a || !b) return;
+      var g = document.createElementNS(NS, "g"); g.setAttribute("class", "c20-train");
+      g.style.setProperty("--ax", a.getAttribute("cx") + "px"); g.style.setProperty("--ay", (+a.getAttribute("cy") - 13) + "px");
+      g.style.setProperty("--bx", b.getAttribute("cx") + "px"); g.style.setProperty("--by", (+b.getAttribute("cy") - 13) + "px");
+      g.innerHTML = '<rect class="k-coral" x="-16" y="-10" width="32" height="18" rx="6"/><rect class="k-cyan" x="-10" y="-6" width="9" height="7" rx="2"/><rect class="k-cyan" x="2" y="-6" width="9" height="7" rx="2"/><circle class="k-night" cx="-8" cy="9" r="4"/><circle class="k-night" cx="8" cy="9" r="4"/>';
+      s.appendChild(g);
+    });
+    return { scene: host, side: null, inst: inst };
+  } };
+
+  SC["L3HK1-15"] = { type: "choice", need: ["6 × (15 − 8)"], make: function (ctx) {   // mở khoá cửa phi thuyền
+    var host = el("div"), inst = typeAns(ctx, host), cards = host.querySelector(".cards");
+    cards.querySelectorAll(".card-opt").forEach(function (b, i) { b.insertBefore(UI.svg(ART.crystal(["k-cyan", "k-green", "k-coral", "k-yel"][i % 4]), "c20-gem"), b.firstChild); });
+    var W = 640, H = 170, s = sky(W, H), clip = clipOf(s);
+    var B = Box(ctx, s +
+      '<g clip-path="url(#' + clip + ')"><g class="cockpit"><rect class="k-panel" x="70" y="18" width="500" height="152" rx="10"/><rect class="k-sky" x="150" y="34" width="340" height="80" rx="40"/><circle class="k-coral" cx="420" cy="74" r="22"/><ellipse class="s-dim" fill="none" stroke-width="4" cx="420" cy="76" rx="38" ry="8"/>' +
+      '<rect class="k-line2" x="110" y="126" width="420" height="34" rx="12"/><circle class="k-green" cx="170" cy="143" r="8"/><circle class="k-yel" cx="200" cy="143" r="8"/><circle class="k-cyan" cx="230" cy="143" r="8"/><rect class="k-panel2" x="300" y="134" width="190" height="18" rx="9"/></g>' +
+      '<g class="door"><rect class="k-panel door-l" x="70" y="18" width="250" height="152" rx="10"/><rect class="k-panel door-r" x="320" y="18" width="250" height="152" rx="10"/>' +
+      '<rect class="s-line2" fill="none" stroke-width="4" x="70" y="18" width="500" height="152" rx="10"/><line class="s-line2" x1="320" y1="18" x2="320" y2="170" stroke-width="4"/></g></g>' +
+      '<g class="lock"><rect class="k-paper c20-lock" x="150" y="44" width="340" height="80" rx="18"/>' + txt(320, 98, "6 × (15 − 8)", 44) +
+      '<circle class="k-line3 lock-led" cx="512" cy="84" r="10"/></g>', W, H, "c20-sc15");
+    var h = holder("c20-short"); fitInto(ctx, h, B);
+    return { scene: el("div.c20-stack", h, cards), side: null, inst: inst };
+  } };
+
+  SC["L3HK1-16"] = { need: ["40 đồng vàng", "1/5"], number: true, make: numberScene(function () {
+    return sky(640, 340) +
+      '<g class="ship"><path class="k-corald" d="M40 232 H600 L560 300 H80 Z"/><path class="k-coral" d="M40 232 H600 L590 250 H50 Z"/>' +
+      '<line class="s-line3" x1="320" y1="40" x2="320" y2="232" stroke-width="8"/><path class="k-paper" d="M326 52 Q420 110 326 200 Z"/><path class="k-yel" d="M360 108 l6 14 l15 1 l-12 9 l4 15 l-13 -8 l-13 8 l4 -15 l-12 -9 l15 -1 z"/></g>' +
+      '<g class="chest"><rect class="k-yeld" x="70" y="150" width="130" height="82" rx="10"/><path class="k-yel" d="M70 168 Q135 116 200 168 Z"/><rect class="k-yel" x="70" y="164" width="130" height="14"/><rect class="k-panel" x="125" y="178" width="20" height="24" rx="4"/>' +
+      '<circle class="k-yel coin" cx="100" cy="146" r="9"/><circle class="k-yel coin" cx="122" cy="138" r="9"/><circle class="k-yel coin" cx="160" cy="142" r="9"/></g>' +
+      sign(135, 88, 96, 52) + txt(135, 99, "40", 34) +
+      '<g class="parrot" transform="translate(250 176)"><g class="parrot-in"><circle class="k-yel" cx="22" cy="28" r="8"/><circle class="k-yel" cx="30" cy="20" r="8"/><ellipse class="k-green" cx="0" cy="10" rx="22" ry="32"/><circle class="k-green" cx="0" cy="-26" r="18"/><path class="k-yel" d="M14 -30 q14 4 6 16 l-10 -6 z"/><circle class="k-paper" cx="5" cy="-30" r="6"/><circle class="k-night" cx="6" cy="-30" r="3"/><path class="k-coral" d="M-16 30 l-12 22 l18 -10 z"/></g></g>' +
+      '<rect class="k-paper" x="222" y="104" width="56" height="44" rx="12"/>' + txt(250, 136, "1/5", 26) +
+      '<g class="bag"><path class="k-yeld" d="M440 230 q-30 -70 34 -88 h32 q64 18 34 88 z"/><path class="s-corald" fill="none" stroke-width="6" d="M474 144 l16 -14 l16 14"/></g>' +
+      post(470, 80, 56);
+  }, 640, 340, 470, 70, "c20-sc16") };
+
+  SC["L3HK1-17"] = { number: true, fig: true, make: function (ctx, A) {   // cân thăng bằng; thẻ treo ở quả bí (📝 bọc quả bí trong g.item)
+    var W = 840, H = 360;
+    var B = Box(ctx, panel(210, 20, 620, 320) + nestFig(ctx.q.figure.svg, 220, 30, 600, 300, "scale") +
+      '<line class="c20-string" x1="150" y1="236" x2="266" y2="182"/><circle class="k-line3" cx="266" cy="182" r="5"/>', W, H, "c20-sc17");
+    var item = B.svg.querySelector("svg.fig .item"); if (item) item.classList.add("c20-pumpkin");
+    B.at(A.blank, 104, 262, "on-tag");
+    var h = holder(); fitInto(ctx, h, B); return { scene: h, side: A.pad };
+  } };
+
+  SC["L3HK1-18"] = { number: true, fig: true, make: function (ctx, A) {   // đếm tam giác; cả hình loé sáng khi Xong
+    var W = 480, H = 300;
+    var B = Box(ctx, panel(0, 0, W, H) + nestFig(ctx.q.figure.svg, 20, 14, 440, 260, "tri"), W, H, "c20-sc18");
+    var h = holder("c20-tall"); fitInto(ctx, h, B);
+    return { scene: el("div.c20-stack", h, el("div.c20-ansline", A.blank)), side: A.pad };
+  } };
+
+  SC["L3HK1-20"] = { need: ["52 viên bi"], number: true, make: numberScene(function () {
+    function jar(x, cls) {
+      var m = ""; [[-26, 60, "k-cyan"], [0, 66, "k-coral"], [26, 60, "k-green"], [-13, 40, "k-yel"], [13, 42, "k-cyan"], [0, 20, "k-coral"]].forEach(function (b, j) {
+        var dx = 495 - 60 + j * 24 - (x + b[0]), dy = 212 + (j % 2) * 14 - (170 + b[1]);   // bay vào chậu
+        m += '<circle class="' + b[2] + ' marble" style="--dx:' + dx + 'px;--dy:' + dy + 'px;--d:' + (j * 60 + (x > 200 ? 30 : 0)) + 'ms" cx="' + (x + b[0]) + '" cy="' + (170 + b[1]) + '" r="12"/>';
+      });
+      return '<g class="jar ' + cls + '"><path class="k-sky" opacity=".75" d="M' + (x - 48) + ' 150 h96 v94 q0 20 -20 20 h-56 q-20 0 -20 -20 z"/>' + m +
+        '<path class="s-dim" fill="none" stroke-width="5" d="M' + (x - 48) + ' 150 h96 v94 q0 20 -20 20 h-56 q-20 0 -20 -20 z"/><rect class="k-line3" x="' + (x - 54) + '" y="138" width="108" height="16" rx="8"/></g>';
+    }
+    return sky(640, 340) + jar(110, "jar-b") + jar(260, "jar-a") +
+      '<rect class="k-paper" x="62" y="70" width="96" height="56" rx="14"/>' + txt(110, 96, "Bình", 22) + txt(110, 120, "52", 24) +
+      '<rect class="k-paper" x="212" y="84" width="96" height="40" rx="14"/>' + txt(260, 112, "An", 24) +
+      '<g class="basket"><path class="k-coral" d="M380 196 h230 l-24 92 h-182 z"/><path class="s-corald" fill="none" stroke-width="5" d="M396 222 h198 M404 252 h182"/><rect class="k-corald" x="372" y="186" width="246" height="18" rx="9"/></g>' +
+      post(495, 120, 64);
+  }, 640, 340, 495, 108, "c20-sc20") };
+
+  /* ---------- Canh.mount ---------- */
+  function usable(q, S) {
+    if (!S || !QTypes[q.type]) return false;
+    if (S.number && q.type !== "number") return false;
+    if (S.type && q.type !== S.type) return false;
+    if (S.fig && !(q.figure && q.figure.svg)) return false;
+    return (S.need || []).every(function (s) { return (q.prompt || "").indexOf(s) >= 0; });
+  }
+  function mount(q, host, saved, opts) {
+    opts = opts || {};
+    var S = SC[q && q.id];
+    if (opts.readOnly || !usable(q, S)) return null;
+    var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
+    function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
+    var view, inst;
+    try {
+      var n = parseInt(String(q.id).slice(-2), 10);
+      view = el("div.qview.c20.qtype-" + q.type + ".c20-q" + n);
+      view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
+      var A = q.type === "number" ? numberAns(ctx) : {};
+      var R = S.make(ctx, A);
+      inst = R.inst || A.inst;
+      view.appendChild(el("div.c20-body" + (q.type === "number" ? ".num" : ""), R.scene, R.side || null));
+    } catch (e) {   // đề đổi khác bản cảnh vẽ → bỏ cảnh, dùng cách hiện thường
+      cleanup();
+      if (window.console) console.warn("Canh: bỏ cảnh " + q.id + " – " + e.message);
+      return null;
+    }
+    UI.clear(host); host.appendChild(view);
+    return { view: view, getValue: inst.getValue, isComplete: inst.isComplete, destroy: cleanup };
+  }
+
+  /* ---------- thưởng chung sau Xong: giống nhau cho đúng và sai ---------- */
+  function reward(scr, view, xong, then) {
+    scr.classList.add("rewarding"); if (view) view.classList.add("played");
+    var st = scr.querySelector(".station.cur"), reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var played = view && view.classList.contains("c20");
+    if (!st || !xong || !document.body.animate) { setTimeout(then, played ? 1500 : 300); return; }
+    var a = xong.getBoundingClientRect(), b = st.getBoundingClientRect();
+    var star = el("div.c20-fly", UI.icon("star")); document.body.appendChild(star);
+    var x0 = a.left + a.width / 2 - 28, y0 = a.top + a.height / 2 - 28, x1 = b.left + b.width / 2 - 28, y1 = b.top + b.height / 2 - 28;
+    var mx = (x0 + x1) / 2 + 60, my = Math.min(y0, y1) + (Math.max(y0, y1) - Math.min(y0, y1)) * 0.35;
+    star.animate([
+      { transform: "translate(" + x0 + "px," + y0 + "px) scale(.6) rotate(0deg)" },
+      { transform: "translate(" + mx + "px," + my + "px) scale(1.5) rotate(160deg)", offset: .55 },
+      { transform: "translate(" + x1 + "px," + y1 + "px) scale(.7) rotate(300deg)" }], { duration: reduce ? 300 : 950, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }).onfinish = function () {
+      star.remove(); st.classList.add("done", "c20-pop");
+      if (!reduce) burst(b.left + b.width / 2, b.top + b.height / 2);
+    };
+    setTimeout(then, reduce ? 700 : played ? 2100 : 1300);
+  }
+  function burst(cx, cy) {
+    var cols = ["var(--c-yel)", "var(--c-cyan)", "var(--c-green)", "var(--c-coral)"];
+    for (var i = 0; i < 10; i++) {
+      var s = el("div.c20-spark", UI.icon("star")); s.style.color = cols[i % 4]; s.style.left = cx + "px"; s.style.top = cy + "px";
+      document.body.appendChild(s);
+      var ang = i / 10 * Math.PI * 2, d = 46 + (i % 3) * 16;
+      s.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 1 }, { transform: "translate(calc(-50% + " + Math.cos(ang) * d + "px), calc(-50% + " + Math.sin(ang) * d + "px)) scale(1)", opacity: 0 }],
+        { duration: 700, easing: "ease-out", fill: "forwards" }).onfinish = (function (n) { return function () { n.remove(); }; })(s);
+    }
+  }
+
+  window.Canh = { mount: mount, reward: reward, has: function (q) { return usable(q, SC[q && q.id]); } };
+})();

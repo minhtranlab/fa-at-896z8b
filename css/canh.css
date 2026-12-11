@@ -1,0 +1,252 @@
+/* App Test – CẢNH cho 20 câu L3-HK1 (🎨 #13, chuyển từ bản mẫu đã duyệt thiet-ke/20-cau/canh.css). Đi cùng js/canh.js.
+   Theme C: chỉ dùng token của theme-c.css – không mã màu lẻ. Hoạt hình sau Xong (lớp .played) giống nhau cho đúng và sai. */
+
+/* ---------- màu cho tranh SVG ---------- */
+.k-yel { fill: var(--c-yel); } .k-yeld { fill: var(--c-yel-d); } .k-green { fill: var(--c-green); } .k-greend { fill: var(--c-green-d); }
+.k-coral { fill: var(--c-coral); } .k-corald { fill: var(--c-coral-d); } .k-cyan { fill: var(--c-cyan); } .k-white { fill: var(--c-white); }
+.k-paper { fill: var(--c-paper); } .k-paperline { fill: var(--c-paper-line); } .k-night { fill: var(--c-night); } .k-sky { fill: var(--c-sky); }
+.k-panel { fill: var(--c-panel); } .k-panel2 { fill: var(--c-panel-2); } .k-line { fill: var(--c-line); } .k-line2 { fill: var(--c-line-2); } .k-line3 { fill: var(--c-line-3); }
+.s-yeld { stroke: var(--c-yel-d); } .s-corald { stroke: var(--c-coral-d); } .s-night { stroke: var(--c-night); } .s-white { stroke: var(--c-white); } .s-paper { stroke: var(--c-paper); }
+.s-dim { stroke: var(--c-dim); } .s-line2 { stroke: var(--c-line-2); } .s-line3 { stroke: var(--c-line-3); }
+.s-green { stroke: var(--c-green); } .s-cyan { stroke: var(--c-cyan); } .s-coral { stroke: var(--c-coral); } .s-yel { stroke: var(--c-yel); }
+.st-sky { stop-color: var(--c-sky); } .st-deep { stop-color: var(--c-deep); }
+.t-ink { fill: var(--c-night); font-family: var(--f-kid); } .t-white { fill: var(--c-white); font-family: var(--f-kid); } .t-dim { fill: var(--c-dim); font-family: var(--f-kid); }
+.c20-paper { stroke: var(--c-paper-line); stroke-width: 3; }
+.c20-sign { stroke: var(--c-white); stroke-width: 4; }
+
+/* ---------- bố cục ---------- */
+.qview.c20 { gap: .45em; }
+.c20 .q-text { font-size: .92em; }
+.c20-body { flex: 1; min-height: 0; display: flex; align-items: stretch; justify-content: center; gap: clamp(10px, 2vw, 28px); }
+.c20-body > :first-child { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.c20-body > .ans-pad { flex: none; align-self: center; }
+.c20-hold { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+.c20-box { position: relative; flex: none; width: 0; height: 0; }   /* cỡ thật do canh.js đo (fit) – trước đó 0 để không tràn chớp nhoáng */
+.c20-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.c20-svg svg.fig text { font-family: var(--f-kid); }
+.c20-anchor { position: absolute; transform: translate(-50%, -50%); z-index: 2; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.c20-anchor .blank { font-weight: 800; font-size: 1em; gap: .25em; }
+.c20-anchor.on-sign .blank-txt, .c20-anchor.on-tag .blank-txt { color: var(--c-night); }
+.c20-anchor.on-sign { background: var(--c-paper); border: 4px solid var(--c-white); border-radius: var(--r); padding: .2em .45em; box-shadow: var(--stk-shadow-sm); }
+.c20-anchor.on-fig .blank-txt { display: none; }   /* hình của 📝 đã ghi "số ra"/"số đưa vào" ngay dưới ô */
+.c20-anchor .blank-box { min-height: 1.75em; }
+.c20-anchor.on-tag { background: var(--c-paper); border: 3px solid var(--c-white); border-radius: var(--r); padding: .25em .45em; box-shadow: var(--stk-shadow-sm); }
+.c20-anchor.on-fig .blank-box { min-height: 1.6em; }
+.c20-stack { display: flex; flex-direction: column; gap: .4em; min-height: 0; }
+.c20-stack > .c20-hold { flex: 1 1 auto; }
+.c20-ansline { flex: none; display: flex; justify-content: center; font-size: 1.15em; font-weight: 800; }
+.c20-ansline .blank { gap: .3em; }
+.c20-row2 { display: flex; align-items: center; gap: clamp(10px, 2vw, 26px); height: 100%; min-height: 0; }
+.c20-row2 > .c20-hold { flex: 1 1 54%; height: 100%; }
+.c20-row2 > .cards { flex: 1 1 46%; }
+
+/* ---------- đặt tính trong bảng điều khiển ---------- */
+.c20-colscene { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 28px); height: 100%; }
+.c20-deco { flex: 0 0 22%; height: 100%; max-width: 240px; }
+.c20-console { position: relative; flex: 0 1 auto; background: var(--c-panel); border: 3px solid var(--c-line-2); border-radius: var(--r-lg); padding: .45em 1.3em .6em; box-shadow: var(--stk-shadow); }
+.c20-console .bolt { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--c-line-3); }
+.c20-console .b1 { left: 10px; top: 10px; } .c20-console .b2 { right: 10px; top: 10px; } .c20-console .b3 { left: 10px; bottom: 10px; } .c20-console .b4 { right: 10px; bottom: 10px; }
+.c20-console .dcell.carry { border-radius: 50%; }
+/* câu 2 phương án B (Minh chọn 11/12) – dùng cho mọi đặt tính + − ×: sáng cột đang làm, không báo đúng/sai */
+.c20-console .col-on { color: var(--c-yel); }
+.c20-console .dcell.col-on:not(.active) { border-color: var(--c-cyan); }
+.c20-colglow { position: absolute; z-index: 0; border-radius: 14px; background: var(--glow-cyan); box-shadow: 0 0 0 2px var(--c-cyan) inset; pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; }
+.c20-console .col-grid { position: relative; z-index: 1; }
+
+/* ---------- câu 4: kính lúp ---------- */
+.c20-tool { width: 2.1em; height: 2.1em; border-radius: 50%; border: 3px solid var(--c-white); background: var(--c-yel); color: var(--c-night); display: flex; align-items: center; justify-content: center; box-shadow: var(--stk-shadow-sm); padding: .35em; cursor: pointer; }
+.c20-tool svg { width: 100%; height: 100%; }
+.c20-anchor.tool-corner { transform: translate(-100%, 0); }
+.c20-sc4.lens-on { touch-action: none; cursor: crosshair; }
+.c20-tool.on { background: var(--c-cyan); box-shadow: 0 0 0 5px var(--glow-cyan), var(--stk-shadow-sm); }
+.c20-lens { position: absolute; z-index: 4; border-radius: 50%; overflow: hidden; background: var(--c-paper); border: 4px solid var(--c-white); box-shadow: 0 0 0 4px var(--c-yel), var(--stk-shadow); pointer-events: none; }
+.c20-lens-in { position: absolute; }
+.c20-lens-in svg { display: block; width: 100% !important; max-width: none !important; height: auto; }
+.c20-lens-in svg text { font-family: var(--f-kid); }
+
+/* ---------- câu 6, 19: máy biến số ---------- */
+.c20-ball { display: none; }
+.c20-run { min-height: 0; font-size: .7em; padding: .25em .9em .25em .6em; gap: .3em; background: var(--c-sky); color: var(--text); border-width: 3px; }
+.c20-run .ico svg { width: 1.1em; height: 1.1em; }
+
+/* ---------- câu 7: thắp đèn đỉnh ---------- */
+.c20-vtx { cursor: pointer; }
+.c20-vtx .hit { fill: transparent; }
+.c20-vtx .lamp { fill: var(--c-yel); stroke: var(--c-night); stroke-width: 2; opacity: 0; transform: scale(.2); transform-box: fill-box; transform-origin: center; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), opacity .2s; }
+.c20-vtx:hover .lamp { opacity: .35; transform: scale(.7); }
+.c20-vtx.on .lamp { opacity: 1; transform: none; }
+.c20-q7 .cards, .c20-q15 .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.c20-q7 .card-opt, .c20-q15 .card-opt, .c20-q9 .card-opt { flex-direction: column; gap: .15em; }
+.c20-q7 .opt-letter, .c20-q9 .opt-letter, .c20-q15 .opt-letter { display: none; }
+.c20-gem { display: block; width: 1.6em; height: 1.6em; }
+.c20-gem svg { width: 100%; height: 100%; }
+.c20-q7 .cards-choice .card-opt, .c20-q15 .cards-choice .card-opt { min-height: 0; padding: .35em .5em; }
+
+/* ---------- câu 9: bốn hành tinh ---------- */
+.c20-orbit { position: relative; height: 100%; display: flex; align-items: center; }
+.c20-orbit::before { content: ""; position: absolute; left: 2%; right: 2%; top: 30%; height: 40%; border: 3px dashed var(--c-line); border-radius: 50%; }
+.c20-orbit .cards { position: relative; }
+.c20-q9 .cards-choice .card-opt { min-height: 0; padding: .3em .4em .5em; }
+.c20-pl { display: block; width: 100%; max-width: 7em; }
+.c20-pl svg { width: 100%; height: auto; display: block; }
+.c20-q9 .card-opt.on .c20-pl { filter: drop-shadow(0 0 10px var(--c-yel)); }
+
+/* ---------- câu 10: dán nhãn ---------- */
+.c20-q10 .pp-pool-label { display: none; }
+.sc10b > .pp, .sc10b > div:last-child { flex: 1 1 46%; }
+.c20-dock3 { display: flex; flex-direction: column; gap: .5em; }
+
+/* ---------- câu 12 ---------- */
+.c20-anchor.stack .blank { flex-direction: column; gap: 0; line-height: 1.05; }
+
+/* ---------- câu 13: kệ nước ---------- */
+.c20-thing { display: block; width: 1.9em; height: 2.2em; flex: none; }
+.c20-thing svg { width: 100%; height: 100%; }
+.c20-shelf .chip { gap: .3em; }
+
+/* ---------- câu 14: đường bay ---------- */
+.c20-q14 .pt[data-name="M"] { transform-box: fill-box; transform-origin: center; animation: c20blink 1.6s ease-in-out infinite; }
+@keyframes c20blink { 50% { transform: scale(1.6); } }
+.c20-lanes { height: 100%; display: flex; align-items: center; }
+.c20-q14 .card-opt { background: var(--c-paper); }
+
+/* ---------- câu 15: cửa khoá ---------- */
+.c20-q15 .c20-stack > .c20-hold { flex: 0 0 40%; }
+.c20-q15 .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 auto; }
+.c20-q15 .opt-text { font-size: 1.25em; }
+.played .door-l { transform: translateX(-260px); } .played .door-r { transform: translateX(260px); }
+.played .lock-led { fill: var(--c-cyan); }
+
+/* ---------- câu 17 ---------- */
+.c20-string { stroke: var(--c-line-3); stroke-width: 3; stroke-dasharray: 6 5; }
+
+/* ---------- cử động riêng của cảnh khi Xong (lớp .played, giống nhau dù đúng hay sai) ---------- */
+.crane-hook, .robot-arm { transform-box: fill-box; }
+.rocket-fire { transform-box: fill-box; transform-origin: center top; }
+.played .rocket-fire { animation: c20fire .2s linear 8; }
+@keyframes c20fire { 50% { transform: scaleY(1.6); } }
+.robot-arm { transform-origin: left center; }
+.played .robot-arm { animation: c20wave .3s ease-in-out 6; }
+@keyframes c20wave { 50% { transform: rotate(-25deg); } }
+.played .alien-in { transform-origin: center bottom; animation: c20hop .45s ease-out 3; }
+.alien-in { transform-box: fill-box; }
+.played .alien:nth-of-type(2n) .alien-in { animation-delay: .15s; }
+@keyframes c20hop { 50% { transform: translateY(-16px); } }
+.played .coin { transform-box: fill-box; transform-origin: center; animation: c20hop .4s ease-out 2; }
+/* câu 3: sóng ăng-ten */
+.c20-wave circle { fill: none; stroke: var(--c-cyan); stroke-width: 4; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.played .c20-wave circle { animation: c20ring 1.1s ease-out; }
+.played .c20-wave circle:nth-child(2) { animation-delay: .25s; } .played .c20-wave circle:nth-child(3) { animation-delay: .5s; }
+@keyframes c20ring { 0% { opacity: .95; transform: scale(.3); } 100% { opacity: 0; transform: scale(4.5); } }
+/* câu 4: bút vẽ một nét */
+.c20-scribble { fill: none; stroke: var(--c-coral); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.played .c20-scribble { transition: stroke-dashoffset 1.3s ease-in-out; stroke-dashoffset: 0; }
+/* câu 6, 19: máy chạy */
+.c20-belt { stroke: var(--c-line-3); stroke-width: 5; stroke-dasharray: 14 12; stroke-linecap: round; }
+.running .c20-belt, .played .c20-belt { animation: c20belt .5s linear infinite; }
+@keyframes c20belt { to { stroke-dashoffset: -26; } }
+.gear-in { transform-origin: 0 0; }
+.running .gear-in, .played .gear-in { animation: c20spin 1.1s linear infinite; }
+.running .gear-in.g1, .played .gear-in.g1 { animation-direction: reverse; }
+@keyframes c20spin { to { transform: rotate(360deg); } }
+.c20-anchor.on-mach .blank-txt { display: none; }
+.c20-anchor.on-mach .blank-box { min-height: 1.7em; }
+/* câu 7: hai khối xoay 3D */
+.played .c20-sc7 .c20-svg { animation: c20spin3d 1.4s ease-in-out; }
+@keyframes c20spin3d { from { transform: perspective(900px) rotateY(0); } to { transform: perspective(900px) rotateY(360deg); } }
+/* câu 9: hành tinh trôi vào màn đêm */
+.c20-q9 .card-opt, .c20-q9 .opt-text { transition: background .5s, border-color .5s, box-shadow .5s, opacity .4s; }
+.played.c20-q9 .card-opt { background: transparent; border-color: transparent; box-shadow: none; }
+.played.c20-q9 .card-opt::after { opacity: 0; }
+.played.c20-q9 .opt-text { opacity: 0; }
+.played .c20-pl { animation: c20float 1.6s ease-in-out; }
+.played .card-opt:nth-child(2n) .c20-pl { animation-delay: .2s; }
+@keyframes c20float { 50% { transform: translateY(-22px) rotate(14deg) scale(1.1); } }
+/* câu 10: hình tròn thành hành tinh */
+.c20-ring10 { fill: none; stroke: var(--c-yel); stroke-width: 7; opacity: 0; transition: opacity .6s; }
+.played .c20-ring10 { opacity: 1; }
+.circle10 .circle { transition: fill .6s; }
+.played .circle10 .circle { fill: var(--c-cyan); }
+/* câu 11: kẹo rơi */
+.candy { opacity: 0; }
+.played .candy { animation: c20drop .9s cubic-bezier(.5, 0, 1, 1) forwards; }
+@keyframes c20drop { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 1; transform: translateY(var(--dy)) rotate(200deg); } }
+/* câu 12: sao chổi vụt qua */
+.comet-tail { opacity: 0; transition: opacity .3s; }
+.played .comet-tail { opacity: .55; }
+.played .rope { opacity: 0; transition: opacity .3s; }
+.played .comet-in { animation: c20zoom 1.4s cubic-bezier(.6, 0, .9, .5) forwards; }
+@keyframes c20zoom { 100% { transform: translate(560px, -60px); opacity: 0; } }
+/* câu 13: kệ bậc thang, cốc to dần */
+.c20-shelf .order-wrap { width: 100%; }
+.c20-shelf .order-row { align-items: flex-end; gap: clamp(8px, 1.6vw, 22px); }
+.c20-shelf .order-cell { display: flex; flex-direction: column; align-items: center; gap: .15em; min-width: 6.4em; }
+.c20-shelf .order-cell::after { content: ""; align-self: stretch; height: calc(.35em + var(--step) * .55em); background: var(--c-line-2); border-radius: 12px 12px 0 0; box-shadow: inset 0 -4px 0 var(--shade); }
+.c20-shelf .order-num { font-size: .6em; font-weight: 800; color: var(--text-dim); min-height: 1.2em; }
+.c20-cupbox { display: block; width: calc(3.6em * var(--s)); height: calc(3.6em * var(--s)); }
+.c20-cupbox svg { width: 100%; height: 100%; display: block; }
+.c20-cup { fill: var(--glow-cyan); stroke-width: 4; stroke-linejoin: round; }
+.c20-water { transform-box: fill-box; transform-origin: center bottom; }
+.played .c20-water { animation: c20slosh .3s ease-in-out 5 alternate; }
+@keyframes c20slosh { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+/* câu 14: tàu chạy A → B */
+.c20-train { transform: translate(var(--ax), var(--ay)); }
+.played .c20-train { animation: c20ride 1.5s ease-in-out forwards; }
+@keyframes c20ride { from { transform: translate(var(--ax), var(--ay)); } to { transform: translate(var(--bx), var(--by)); } }
+/* câu 15: cửa mở hẳn, khoá mờ đi */
+.door-l, .door-r, .lock { transition: transform 1.1s ease-in-out, opacity .5s; }
+.played .lock { opacity: 0; }
+/* câu 16: vẹt cắp vàng bay đi */
+.played .parrot-in { animation: c20flyaway 1.5s ease-in forwards; }
+@keyframes c20flyaway { 25% { transform: translate(-6px, 8px); } 100% { transform: translate(320px, -230px) rotate(-14deg); } }
+/* câu 17: bí nảy, cân vẫn thăng bằng */
+.played .c20-pumpkin { animation: c20hop .45s ease-out 3; }
+/* câu 18: cả hình loé sáng */
+.played .c20-sc18 .c20-svg { animation: c20flash 1s ease-in-out; }
+@keyframes c20flash { 40% { filter: brightness(1.15) drop-shadow(0 0 14px var(--c-yel)); } }
+/* câu 20: bi đổ vào chậu */
+.played .marble { animation: c20pour 1.1s cubic-bezier(.4, 0, .6, 1) forwards; animation-delay: var(--d); }
+@keyframes c20pour { 55% { transform: translate(calc(var(--dx) * .55), calc(var(--dy) * .55 - 70px)); } 100% { transform: translate(var(--dx), var(--dy)); } }
+/* câu 1, 2, 5, 8 */
+.lion-in, .robot-in, .parrot-in, .comet-in, .candy { transform-box: fill-box; }
+.played .lion-in { transform-origin: center bottom; animation: c20dance .3s ease-in-out 6 alternate; }
+.played .lion-con .lion-in { animation-delay: .15s; }
+@keyframes c20dance { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-18px) rotate(7deg); } }
+.played .rocket-in { animation: c20launch 1.7s cubic-bezier(.5, 0, .9, .4) forwards; }
+@keyframes c20launch { 15% { transform: translateY(6px); } 100% { transform: translateY(-520px); } }
+.played .crane-hook { animation: c20away 1.6s ease-in forwards; }
+@keyframes c20away { 20% { transform: translateY(14px); } 100% { transform: translate(60px, -300px); } }
+.played .robot-in { transform-origin: center bottom; animation: c20dance .3s ease-in-out 6 alternate; }
+
+/* ---------- thưởng chung ---------- */
+.c20-fly { position: fixed; left: 0; top: 0; width: 56px; height: 56px; z-index: 60; color: var(--c-yel); pointer-events: none; filter: drop-shadow(0 0 12px var(--c-yel)); }
+.c20-fly .ico, .c20-fly svg, .c20-spark .ico, .c20-spark svg { display: block; width: 100%; height: 100%; }
+.c20-spark { position: fixed; width: 18px; height: 18px; z-index: 60; pointer-events: none; }
+.station.c20-pop .dot { animation: c20pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes c20pop { 0% { transform: scale(.2); } }
+.rewarding .stage, .rewarding .topbar, .rewarding .footbar { pointer-events: none; }
+
+/* câu số trên màn cao (iPad, máy tính): cảnh to ở trên, bàn phím ở dưới */
+@media (min-height: 600px) {
+  .c20-body.num { flex-direction: column; align-items: stretch; gap: 14px; }
+  .c20-body.num > .ans-pad { align-self: center; }
+}
+.c20-shelf { display: flex; align-items: center; height: 100%; }
+.c20-shelf .pp { width: 100%; }
+.c20-shelf .order-row { flex-wrap: nowrap; justify-content: center; }
+.c20-shelf .chip { font-size: .82em; }
+
+/* ---------- màn thấp (điện thoại ngang) ---------- */
+@media (max-height: 520px) {
+  .sc10b .slot-card { padding: 0 .4em; } .sc10b .drop { min-height: 1.35em; } .sc10b .c20-hold { max-height: 100%; } .c20-dock3 { gap: .15em; } .sc10b .slot-line { font-size: .7em; } .sc10b .drop .chip { min-height: 0; padding-top: 0; padding-bottom: 0; } .sc10b .pp-poolbox { gap: .3em; }
+  .c20-cupbox { width: calc(2em * var(--s)); height: calc(2em * var(--s)); }
+  .c20-shelf .order-cell::after { height: calc(.2em + var(--step) * .3em); }
+  .c20-shelf .chip { font-size: .72em; } .c20-shelf .pp-poolbox { min-height: 1.8em; padding: .1em; }
+  .sc10b .pp-poolwrap { padding-top: 0; border-top: 0; position: static !important; } .sc10b .pp-poolbox { min-height: 1.9em; padding: .15em; }
+  .c20 .q-text { font-size: .8em; line-height: 1.2; }
+  .c20-body { gap: 10px; }
+  .c20-deco { flex-basis: 16%; }
+  .c20-console { padding: .2em .8em .35em; }
+  .c20-ansline { font-size: 1em; }
+}
+@media (prefers-reduced-motion: reduce) { .played * { animation: none !important; } .c20-q14 .pt[data-name="M"] { animation: none; } }
