@@ -73,6 +73,25 @@
     if (PDFOK[url] == null) PDFOK[url] = fetch(url, { method: "HEAD", cache: "no-store" }).then(function (r) { return r.ok; }, function () { return true; });
     return PDFOK[url];
   }
+  /* Đáp án PDF (D50, #37-5): chỉ người dạy đã đăng nhập, lấy QUA MÁY CHỦ – Store.answerKey(token, {testId}) (hợp đồng 4.2, 💻 #38)
+     → {url} hoặc {base64|pdfBase64, mime?, fileName?}. Bản GitHub công khai không có file đáp án. Chỗ lưu chưa có hàm → chỉ dùng file
+     data/pdf/<đề>-dap-an.pdf nếu có (máy của Minh / thử nội bộ); không có → ẩn nút. Màn con không có nút này. */
+  function keyAvail(t) { return typeof Store.answerKey === "function" ? Promise.resolve(true) : hasPdf(pdfOf(t, "key")); }
+  function openKey(testId, btn) {
+    if (typeof Store.answerKey !== "function") { window.open(pdfOf({ id: testId }, "key"), "_blank", "noopener"); return; }
+    var w = window.open("", "_blank"); btn.disabled = true;   // mở tab ngay khi bấm (trình duyệt không chặn), điền sau khi máy chủ trả
+    if (w) try { w.document.title = "Đáp án"; w.document.body.textContent = "Đang tải đáp án…"; } catch (e) {}
+    api("answerKey", { testId: testId }).then(function (r) {
+      btn.disabled = false; var href = r && (r.url || r.link);
+      if (!href) {
+        var b64 = r && (r.base64 || r.pdfBase64 || r.data); if (!b64) throw { code: "NOT_FOUND", message: "Đề này chưa có đáp án PDF." };
+        var bin = atob(String(b64).replace(/^data:[^,]*,/, "")), u8 = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        href = URL.createObjectURL(new Blob([u8], { type: r.mime || "application/pdf" }));
+      }
+      if (w) w.location.href = href; else window.open(href, "_blank");
+    }, function (e) { btn.disabled = false; if (w) w.close(); toastErr(e); });
+  }
   function pdfOf(t, kind) { if (kind !== "key" && t && t.pdfUrl) return t.pdfUrl; return "data/pdf/" + (t ? t.id : "") + (kind === "key" ? "-dap-an.pdf" : "-de.pdf"); }
   function skew(o) { return o && o.now ? o.now - Date.now() : 0; }
   function sheet(title, body, actions, bad) {
@@ -251,23 +270,26 @@
       rows.sort(function (a, b) { return b.at - a.at; }).forEach(function (x) { tb.appendChild(x.node); });
       if (!rows.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "4" }, "Chưa có bài nào.")));
       right.appendChild(el("table.t", el("thead", el("tr", el("th", "Ngày"), el("th", "Đề"), el("th", "Đã làm"), el("th"))), tb));
-      // Học sinh + bài gần nhất
-      var last = rooms.filter(function (x) { return x.status === "ended" && x.mode !== "home"; })[0];
-      var paintKids = function (rs) {
+      // Học sinh: tóm tắt kỹ năng trên lộ trình (D50, #37-1) – chấm theo tuần (vững / đang lên / cần ôn / chưa kiểm) + số kỹ năng vững / cần ôn
+      var paintKids = function (S) {
         UI.clear(left); left.appendChild(el("h2", "Học sinh"));
-        var by = {}; (rs ? rs.students : []).forEach(function (s) { by[s.id] = s; });
         var kb = el("tbody");
         kids.forEach(function (k) {
-          var s = by[k.id], took = s && (s.joined || s.answered);
+          var m = S && S.by[k.id], wk = el("div.wk"), nv = 0, no = 0;
+          if (S) S.W.forEach(function (w) {
+            var c = m && m.w[w.w], L = c ? lvOf(c.c, c.t) : "x";
+            wk.appendChild(el("i." + L + (S.cur && w.w === S.cur ? ".cur" : ""), { title: "Tuần " + w.w + (w.name ? " · " + w.name : "") + (c ? " · " + c.c + "/" + c.t + " câu đúng" : " · chưa kiểm") }));
+          });
+          if (m) Object.keys(m.k).forEach(function (id) { var L = lvOf(m.k[id].c, m.k[id].t); if (L === "v") nv++; else if (L === "o") no++; });
           kb.appendChild(el("tr",
-            el("td", el("a.ten", { href: "#/ban/" + cid + "/" + k.id }, k.name)),
-            el("td", !last ? el("span.mut", "–") : took ? dotsOf(s.marks) : el("span", el("span.mut", "vắng"), canAct() ? [" · ", el("a.lnk", { href: "#/lop/" + cid + "/nha?ban=" + k.id }, "Giao bài về nhà")] : null)),
-            el("td.r", took ? [el("span.big", String(s.correct)), el("span.mut", "/" + rs.nQuestions)] : el("span.mut", "")),
-            el("td.r.mut", took ? mins(s.timeMs) : "")));
+            el("td", el("div.who2", avatar(k.avatar, k.name, "sm"), el("a.ten", { href: "#/ban/" + cid + "/" + k.id }, k.name))),
+            el("td", !S ? el("span.mut", "…") : m ? wk : el("span.mut", "chưa làm bài nào")),
+            el("td.r", m ? el("span.lv.v", nv + " vững") : null), el("td.r", m && no ? el("span.lv.o", no + " cần ôn") : null)));
         });
-        left.appendChild(el("table.t", el("thead", el("tr", el("th", "Tên gọi"), el("th", last ? "Bài gần nhất · " + shortTitle(last.testTitle) : "Bài gần nhất"), el("th.r", "Điểm"), el("th.r", "Thời gian"))), kb));
+        left.appendChild(el("table.t.kidsk", el("thead", el("tr", el("th", "Tên gọi"), el("th", "Kỹ năng theo tuần" + (S && S.W.length ? " (" + S.W.length + " tuần)" : "")), el("th.r", ""), el("th.r", ""))), kb));
       };
-      if (last) api("roomStatus", last.code).then(paintKids, function () { paintKids(null); }); else paintKids(null);
+      paintKids(null);
+      classSkills(c, rooms).then(paintKids, function () { paintKids({ W: [], by: {} }); });
       testsFor(cid).then(function (ts) { if (ts[0]) getTest(ts[0].id).catch(function () {}); }, function () {});   // tải trước cho chọn đề / chữa bài
     }, onFail(left));
   }
@@ -325,7 +347,7 @@
       var a = app.querySelectorAll(".crumb a"); a[1].textContent = c.name; app.querySelector("h1").textContent = "Chọn đề cho " + c.name;
       if (!tests.length) { UI.clear(box); box.appendChild(el("p.mut", "Chưa có đề cho lớp này.")); return; }
       var listBox = el("div"), frame = el("iframe", { title: "Bản giấy của đề" }), name = el("b"), sug = el("span.mut"), nopdf = el("p.nopdf.hidden", "Đề này chưa có bản giấy.");
-      var open = el("a.gb.sm", { target: "_blank", rel: "noopener" }, ic("ext"), "Mở tab mới"), dl = el("a.gb.sm", { download: "" }, ic("pdf"), "Tải PDF"), key = el("a.gb.sm", { target: "_blank", rel: "noopener" }, "Đáp án (PDF)");
+      var open = el("a.gb.sm", { target: "_blank", rel: "noopener" }, ic("ext"), "Mở tab mới"), dl = el("a.gb.sm", { download: "" }, ic("pdf"), "Tải PDF"), key = el("button.gb.sm", { type: "button", on: { click: function () { openKey(cur, key); } } }, ic("pdf"), "Đáp án (PDF)");
       var st = stepper(minutes, 5, 90, function (v) { minutes = v; });
       var choose = el("button.gb.primary.big", { type: "button", on: { click: function () {
         choose.disabled = true; choose.textContent = "Đang mở phòng…";
@@ -339,10 +361,11 @@
       function pick(id) {
         cur = id; var t = tests.filter(function (x) { return x.id === id; })[0];
         UI.clear(listBox); listBox.appendChild(testList(tests, cur, pick));
-        var url = pdfOf(t); open.href = url; dl.href = url; key.href = pdfOf(t, "key");
+        var url = pdfOf(t); open.href = url; dl.href = url;
+        key.classList.add("hidden"); keyAvail(t).then(function (y) { if (cur === id) key.classList.toggle("hidden", !y); });
         hasPdf(url).then(function (yes) {
           if (cur !== id) return;
-          [open, dl, key].forEach(function (x) { x.classList.toggle("hidden", !yes); });
+          [open, dl].forEach(function (x) { x.classList.toggle("hidden", !yes); });
           if (yes) { frame.classList.remove("hidden"); nopdf.classList.add("hidden"); frame.src = url + "#view=FitH"; }
           else { frame.classList.add("hidden"); nopdf.classList.remove("hidden"); frame.removeAttribute("src"); }
         });
@@ -494,7 +517,7 @@
       upd.textContent = "Cập nhật " + hms(Date.now());
     }
     function i0(s) { return Math.max(0, Math.min((rs.nQuestions || 20) - 1, s.current != null ? s.current : (s.answered || 0))); }
-    var refresh = roomPoll(code, function () { return mode === "run" ? (APP_CONFIG.pollTeacherMs || 10000) : 5000; }, function (r) {
+    var refresh = roomPoll(code, function () { return mode === "run" ? (APP_CONFIG.pollTeacherMs || 4000) : 3000; /* D50: nhanh hơn – 💻 #38 làm roomStatus nhẹ (bộ nhớ đệm) */ }, function (r) {
       if (rs && r.status === "waiting" && mode === "run" && Date.now() - startingAt < 20000) return;   // đã bấm Start, máy chủ chưa kịp ghi
       var first = !rs; rs = r; sk = skew(r);
       if (first) getTest(r.testId).catch(function () {});   // tải trước cho chữa bài
@@ -544,7 +567,7 @@
       head.appendChild(el("span.pill.live", "Chữa bài"));
       if (cur) {
         var s = S[cur] || {}, q = Q[cur];
-        head.appendChild(el("h1", "Câu " + (q.i + 1) + " · " + String(q.q.skill || "").replace(/^[^·]*·\s*/, "")));
+        head.appendChild(el("h1", "Câu " + (q.i + 1)));
         head.appendChild(el("div.sp")); head.appendChild(el("span.mut", (s.nMissed || 0) + "/" + taken + " bạn sai" + (s.medianTimeMs ? " · trung bình " + mmss(s.medianTimeMs) : "")));
       } else { head.appendChild(el("h1", (rs.className ? rs.className + " · " : "") + shortTitle(rs.testTitle))); head.appendChild(el("div.sp")); }
       if (rs.status !== "ended") head.appendChild(el("a.gb.sm", { href: "#/phong/" + code }, "Về phòng"));
@@ -566,7 +589,7 @@
       try { sessionStorage.setItem("apptest.gv.seen." + code, JSON.stringify(seen)); } catch (e) {}
       var q = Q[id], s = S[id] || {};
       UI.clear(stage);
-      var host = el("div.qhost"), kq = el("div.kid-q", el("p.qlbl", "Câu " + (q.i + 1) + (q.q.part ? " · " + q.q.part : "")), host);
+      var host = el("div.qhost"), kq = el("div.kid-q", el("p.qlbl", "Câu " + (q.i + 1)), host);
       var ansB = el("button.ansbtn", { type: "button", on: { click: function () { showAns = !showAns; mountQ(); paintAns(); } } });
       var nOk = s.nCorrect || 0, nBad = s.nMissed || 0, tot = Math.max(1, nOk + nBad);
       var cp = el("div.classpick.hidden", el("b", "Cả lớp ở câu này"), el("div.bar", el("i", { style: "width:" + (nOk / tot * 100) + "%;background:var(--c-green)" }), el("i", { style: "width:" + (nBad / tot * 100) + "%;background:var(--c-coral)" })),
@@ -583,10 +606,10 @@
     keyOff.push(UI.bindKeys ? (function () { function f(e) { if (e.target && /input|textarea/i.test(e.target.tagName)) return; if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "Escape") overview(); } document.addEventListener("keydown", f); return function () { document.removeEventListener("keydown", f); }; })() : function () {});
     overview();
   }
-  /* Bút 3 màu (D41: hồng neon · xanh chanh · vàng tươi) – Bút ra bút; Tẩy (D44f) bấm 1 lần hiện 2 cách: "Từng nét" (chạm nét nào xoá nét đó) / "Xoá hết";
+  /* Bút 3 màu (D41: hồng neon · xanh chanh · vàng tươi) – Bút ra bút; Tẩy = chạm nét nào xoá CẢ nét đó; Thùng rác (nút riêng, D50) = xoá hết;
      ✕ = tắt bút. Nét không lưu, đổi câu là mất. */
   function penBar(stage) {
-    var cv = el("canvas.ink"), ctx = cv.getContext("2d"), tool = null, cur = null, strokes = [], pop = false;
+    var cv = el("canvas.ink"), ctx = cv.getContext("2d"), tool = null, cur = null, strokes = [];
     var cs = getComputedStyle(document.body);
     var COL = { pink: cs.getPropertyValue("--pen-pink").trim() || "#FF4FD8", lime: cs.getPropertyValue("--pen-lime").trim() || "#B8FF3C", yel: cs.getPropertyValue("--pen-yel").trim() || "#FFE14D" };
     var col = COL.pink, W = 5, R = 18;
@@ -617,11 +640,9 @@
     ["pointerup", "pointercancel"].forEach(function (n) { cv.addEventListener(n, function () { cur = null; }); });
     var bPen = el("button", { type: "button", "aria-label": "Bút", title: "Bút", on: { click: function () { set(tool ? null : "pen"); } } }, ic("pen"));
     var sws = ["pink", "lime", "yel"].map(function (k) { return el("button", { type: "button", "aria-label": "Màu " + k, "data-c": k, on: { click: function () { col = COL[k]; set("pen"); } } }, el("span.sw", { style: "background:" + COL[k] })); });
-    var bEr = el("button", { type: "button", "aria-label": "Tẩy", title: "Tẩy", on: { click: function () { pop = !pop; paint(); } } }, ic("eraser"));
-    var bNet = el("button.er", { type: "button", on: { click: function () { pop = false; set("erase"); } } }, ic("eraser"), el("span", "Từng nét"));
-    var bAll = el("button.er", { type: "button", on: { click: function () { strokes = []; redraw(); pop = false; set(tool === "erase" ? "pen" : tool); } } }, ic("trash"), el("span", "Xoá hết"));
-    var popN = el("div.erpop", bNet, bAll);
-    var bX = el("button", { type: "button", "aria-label": "Đóng bút", title: "Tắt bút", on: { click: function () { pop = false; set(null); } } }, ic("x"));
+    var bEr = el("button", { type: "button", "aria-label": "Tẩy", title: "Tẩy – chạm nét nào xoá cả nét đó", on: { click: function () { set(tool === "erase" ? "pen" : "erase"); } } }, ic("eraser"));
+    var bAll = el("button.trash", { type: "button", "aria-label": "Xoá hết", title: "Xoá hết", on: { click: function () { strokes = []; redraw(); } } }, ic("trash"));
+    var bX = el("button", { type: "button", "aria-label": "Đóng bút", title: "Tắt bút", on: { click: function () { set(null); } } }, ic("x"));
     var bar = el("div.pen", bPen);
     function set(t) { tool = t; paint(); }
     function paint() {
@@ -629,8 +650,7 @@
       UI.clear(bar); bar.appendChild(bPen); bPen.classList.toggle("on", !!tool);
       if (tool) {
         sws.forEach(function (b) { b.classList.toggle("on", tool === "pen" && COL[b.dataset.c] === col); bar.appendChild(b); });
-        bar.appendChild(el("hr")); bEr.classList.toggle("on", tool === "erase" || pop); bar.appendChild(bEr);
-        bNet.classList.toggle("on", tool === "erase"); popN.classList.toggle("hidden", !pop); bar.appendChild(popN);
+        bar.appendChild(el("hr")); bEr.classList.toggle("on", tool === "erase"); bar.appendChild(bEr); bar.appendChild(bAll);
         bar.appendChild(el("hr")); bar.appendChild(bX);
       }
     }
@@ -827,6 +847,33 @@
         return m;
       }, function () { return m; });
     }, function () { return {}; });
+  }
+  /* Trang lớp (#37-1): kỹ năng cả lớp từ marks[] của roomStatus – mỗi bài 1 lượt gọi (không gọi riêng từng bạn). */
+  function classSkills(c, rooms) {
+    var done = rooms.filter(function (x) { return x.status === "ended" || x.mode === "home"; });
+    var key = "csk:" + c.id + ":" + done.map(function (x) { return x.code; }).join(","); if (C[key] && Date.now() - C[key].at < 60e3) return Promise.resolve(C[key].v);
+    var skillsP = fetchJson("data/skills-L" + (c.grade || 3) + ".json").then(null, function () { return fetchJson("data/skills-L3.json"); }).then(null, function () { return { pathWeeks: 0, weeks: [], skills: [] }; });
+    return Promise.all([skillsP, Promise.all(done.map(function (x) {
+      return Promise.all([api("roomStatus", x.code), getTest(x.testId), qSkills(x.testId)]).then(function (r) { return { rs: r[0], t: r[1], qm: r[2] }; }, function () { return null; });
+    }))]).then(function (r) {
+      var path = r[0], wkOf = {}, by = {}, nW = path.pathWeeks || (path.weeks || []).length, W = [];
+      (path.skills || []).forEach(function (k) { wkOf[k.id] = k.week; });
+      for (var w = 1; w <= nW; w++) W.push({ w: w, name: ((path.weeks || [])[w - 1] || {}).name || "" });
+      r[1].filter(Boolean).forEach(function (x) {
+        (x.rs.students || []).forEach(function (s) {
+          (s.marks || []).forEach(function (mk, i) {
+            if (!mk || mk.correct == null) return;   // chưa làm tới
+            var q = x.t.questions[i], tag = q && x.qm[q.id]; if (!tag) return;
+            var m = by[s.id] || (by[s.id] = { w: {}, k: {} });
+            tag.skillIds.forEach(function (id) {
+              var k = m.k[id] || (m.k[id] = { c: 0, t: 0 }); k.t++; if (mk.correct) k.c++;
+              var wk = wkOf[id]; if (!wk) return; var ww = m.w[wk] || (m.w[wk] = { c: 0, t: 0 }); ww.t++; if (mk.correct) ww.c++;
+            });
+          });
+        });
+      });
+      var v = { W: W, by: by, cur: c.currentWeek || null }; C[key] = { at: Date.now(), v: v }; return v;
+    });
   }
   function profileData(cid, sid, grade) {
     var skillsP = fetchJson("data/skills-L" + (grade || 3) + ".json").then(null, function () { return fetchJson("data/skills-L3.json"); }).then(null, function () { return { pathWeeks: 0, weeks: [], skills: [] }; });

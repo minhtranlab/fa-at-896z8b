@@ -346,3 +346,10 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
 .who2 { display: flex; align-items: center; gap: 10px; }
 .hshead > .av { margin-right: 4px; }
 
+
+/* #37 (D50): trang lớp – kỹ năng theo tuần (chấm màu như lộ trình Hồ sơ) */
+.wk { display: flex; flex-wrap: wrap; gap: 3px; max-width: 400px; }
+.wk i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gv-rule); }
+.wk i.v { background: #58B592; } .wk i.l { background: #FCB515; } .wk i.o { background: #FF7A59; }
+.wk i.cur { box-shadow: 0 0 0 2px var(--gv-card), 0 0 0 3.5px var(--gv-accent); }
+.kidsk td { vertical-align: middle; } .kidsk td.r { white-space: nowrap; padding-left: 6px; }

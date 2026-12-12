@@ -103,13 +103,8 @@ body { background: var(--bg-grad), var(--bg); background-attachment: fixed; }
 @keyframes fall { to { top: 110%; transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .confetti, .mascot.bob svg, .dots i { animation: none !important; } .confetti { display: none; } }
 
-/* ---------- xoay ngang máy (điện thoại dọc, đang làm bài) ---------- */
-.rotate-msg { display: none; }
-@media (orientation: portrait) and (max-width: 600px) {
-  body.in-test .rotate-msg { display: flex; position: fixed; inset: 0; z-index: 80; background: var(--bg); color: var(--text); align-items: center; justify-content: center; text-align: center; font-size: 26px; font-weight: 800; }
-  body.in-test .rot-ico svg { width: 110px; height: 110px; animation: rot 2s ease-in-out infinite; }
-}
-@keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* ---------- #36 (D50a, D51): điện thoại được làm bài DỌC – bỏ màn "xoay ngang máy" (bố cục dọc ở cuối file) ---------- */
+.rotate-msg { display: none !important; }
 
 /* câu kéo thả dài trên điện thoại ngang: hàng thẻ luôn nằm ở đáy khung */
 @media (max-height: 520px) {
@@ -122,27 +117,73 @@ body { background: var(--bg-grad), var(--bg); background-attachment: fixed; }
 .clock-tip { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 18px; font-weight: 700; color: var(--text-dim); text-align: left; }
 .speak-slot:empty { display: none; }
 
-/* ---------- nộp sớm → màn chờ + trò bong bóng (không điểm, không lưu, yên lặng) ---------- */
+/* ---------- nộp sớm → màn chờ + 2 TRÒ TOÁN NHỎ (🎨 #36, D50c + D51: Ghép đôi bằng 10 · Tàu theo dãy số; thay bong bóng) ---------- */
 .sub-screen { overflow: hidden; }
-.sub-card .play-btn { margin-top: 4px; }
-.bubble-field { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
-body.playing .bubble-field { pointer-events: auto; }
-.bubble {
-  position: absolute; bottom: -120px; border-radius: 50%; touch-action: none; cursor: pointer; pointer-events: auto;
-  background: radial-gradient(circle at 32% 30%, var(--c-txt) 0 9%, transparent 10%), color-mix(in srgb, var(--c) 14%, transparent);
-  border: 3px solid var(--c);
-  animation-name: rise, sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: 1, infinite; animation-direction: normal, alternate;
-}
-@keyframes rise { to { bottom: calc(100% + 120px); } }
-@keyframes sway { from { translate: calc(-1 * var(--sway)) 0; } to { translate: var(--sway) 0; } }
-.bubble.pop { animation: popb .3s ease-out forwards; pointer-events: none; }
-@keyframes popb { to { transform: scale(1.5); opacity: 0; } }
-.spark { position: absolute; z-index: 2; font-size: 22px; font-weight: 800; color: var(--accent); pointer-events: none; transform: translate(-50%, -50%); animation: spark .65s ease-out forwards; }
-@keyframes spark { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.4); opacity: 0; } }
-.game-bar { position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: var(--surface); border: 3px solid var(--stk-border); border-radius: var(--r-pill); padding: 6px 8px 6px 20px; box-shadow: var(--stk-shadow-sm); }
-.game-tip { font-weight: 800; color: var(--text); white-space: nowrap; }
+.mg-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 4px; }
+.mg-btns .mg-go { gap: 10px; }
+.mg-btns .mg-go .ico svg { width: 30px; height: 30px; }
+.btn.cyan { background: var(--c-cyan); color: var(--c-night); }
+body.playing .sub-screen > .tclock.corner { display: none; }
+.game-bar { position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: var(--surface); border: 3px solid var(--stk-border); border-radius: var(--r-pill); padding: 6px 8px; box-shadow: var(--stk-shadow-sm); }
 .stop-btn { min-height: 46px; font-size: 18px; border-width: 3px; box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { .bubble { animation-name: rise; animation-duration: 14s !important; } }
+@media (orientation: portrait) and (max-width: 600px) { .mg-btns { flex-direction: column; align-items: stretch; width: min(320px, 100%); } }
+@media (max-height: 520px) { .mg-btns { flex-wrap: nowrap; } .mg-btns .mg-go { font-size: 20px; min-height: 54px; padding: 0 18px; } }
+body:not(.playing) .sub-screen > .mg-field { display: none; }   /* khung trò chỉ có khi đang chơi – không che 2 nút */
+.mg { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 3vh, 28px); padding: 84px 16px 24px; font-family: var(--f-kid); color: var(--text); }
+.mg-tip { margin: 0; font-size: clamp(22px, 3.6vh, 30px); font-weight: 800; text-align: center; text-wrap: balance; }
+.mg button { font-family: var(--f-kid); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+/* Ý 1 – sao */
+.mg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(10px, 2.4vh, 22px) clamp(10px, 3vw, 30px); width: min(640px, 100%); }
+@media (orientation: portrait) and (max-width: 600px) { .mg-grid { grid-template-columns: repeat(2, 1fr); width: min(300px, 100%); } }
+.mg-star { position: relative; aspect-ratio: 1; width: 100%; max-width: 128px; justify-self: center; border: 0; background: none; padding: 0; cursor: pointer;
+  animation: mg-float 3.2s ease-in-out var(--d) infinite alternate; transition: transform .5s cubic-bezier(.5, 0, .3, 1), opacity .5s; }
+.mg-star svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mg-star svg path { fill: var(--c); stroke: var(--c-white); stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .35)); transition: stroke-width .15s; }
+.mg-num { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: clamp(30px, 5.2vh, 42px); font-weight: 800; color: var(--c-night); line-height: 1; }
+.mg-star.on { animation: none; transform: scale(1.14); }
+.mg-star.on svg path { stroke-width: 2.6; filter: drop-shadow(0 0 10px var(--c-white)); }
+.mg-star.nope { animation: mg-shake .45s; }
+.mg-star.merge { animation: none; transform: translate(var(--tx), var(--ty)) scale(.5); opacity: 0; }
+.mg-star.pop-in { animation: mg-in .45s cubic-bezier(.2, 1.6, .4, 1); }
+.mg-burst { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 8px 20px; border-radius: 999px; background: var(--c-yel); color: var(--c-night); border: 4px solid var(--c-white);
+  font-size: 30px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 0 rgba(0, 0, 0, .45); animation: mg-burst .9s ease-out forwards; }
+@keyframes mg-float { from { translate: 0 -4px; } to { translate: 0 5px; } }
+@keyframes mg-shake { 0%, 100% { translate: 0; } 25% { translate: -7px 0; } 75% { translate: 7px 0; } }
+@keyframes mg-in { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes mg-burst { 0% { scale: .5; opacity: 0; } 25% { scale: 1.08; opacity: 1; } 70% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; translate: 0 -30px; } }
+
+/* Ý 2 – dãy số */
+.mg-track { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2.6vw, 26px); width: min(760px, 100%); padding-top: 64px; }
+.mg-track::before { content: ""; position: absolute; left: 6%; right: 6%; top: calc(64px + 50%); height: 0; border-top: 4px dashed var(--line-2); translate: 0 -32px; }
+.mg-planet { position: relative; flex: none; width: clamp(56px, 15vw, 96px); aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--c); color: var(--c-night); border: 4px solid var(--c-white); box-shadow: 0 5px 0 rgba(0, 0, 0, .4); font-size: clamp(22px, 5.4vw, 36px); font-weight: 800;
+  animation: mg-in .4s cubic-bezier(.2, 1.6, .4, 1) calc(var(--i) * 70ms) both; }
+.mg-planet.q { background: var(--surface-2); color: var(--c-white); border-style: dashed; border-color: var(--c-yel); }
+.mg-planet.lit { animation: mg-in .45s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 0 0 8px var(--glow-cyan, rgba(111, 211, 255, .35)), 0 5px 0 rgba(0, 0, 0, .4); }
+.mg-ship { position: absolute; width: 54px; height: 54px; translate: -50% -100%; z-index: 2; pointer-events: none; }
+.mg-ship.fly { transition: left .9s cubic-bezier(.45, 0, .3, 1), top .9s; animation: mg-hop .9s ease-in-out; }
+.mg-ship svg { width: 100%; height: 100%; }
+.mg-ship .flame { animation: mg-flame .18s ease-in-out infinite alternate; transform-origin: 32px 46px; }
+@keyframes mg-hop { 50% { translate: -50% -160%; } }
+@keyframes mg-flame { to { transform: scaleY(1.35); } }
+.mg-pick { display: flex; gap: clamp(14px, 4vw, 34px); justify-content: center; }
+.mg-opt { width: clamp(84px, 24vw, 120px); aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--c-white); background: var(--c); color: var(--c-night); font-size: clamp(30px, 8vw, 46px); font-weight: 800;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, .45); cursor: pointer; transition: opacity .3s, transform .15s; }
+.mg-opt:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.mg-opt.nope { animation: mg-shake .45s; }
+.mg-opt.dim { opacity: .35; }
+.mg-opt.right { transform: scale(1.1); box-shadow: 0 0 0 8px var(--c-white), 0 6px 0 rgba(0, 0, 0, .45); }
+@media (orientation: portrait) and (max-width: 600px) {
+  .mg-track { flex-wrap: nowrap; gap: 6px; }
+  .mg-planet { width: 60px; font-size: 24px; border-width: 3px; }
+}
+@media (max-height: 520px) { .mg { padding-top: 64px; gap: 10px; } .mg-track { padding-top: 52px; } .mg-opt { width: 80px; font-size: 32px; } }
+@media (prefers-reduced-motion: reduce) { .mg-star, .mg-planet, .mg-ship.fly, .mg-ship .flame { animation: none !important; } }
+/* khung trò + nút Dừng luôn nằm trên cùng (thắng luật .center-screen > * { position: relative }) */
+.center-screen > .mg-field { position: absolute; inset: 0; z-index: 2; }
+.center-screen > .game-bar { position: absolute; z-index: 4; }
+
 @media (max-height: 520px) { .clock-tip { font-size: 15px; } .center-screen > .tclock.corner { width: 44px; height: 44px; } }
 
 /* ---------- câu kéo thả có hình + nhiều ô trên điện thoại ngang ---------- */
@@ -424,7 +465,13 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
   .hw-tag { font-size: 15px; padding: 4px 10px; }
   .hw-txt small { font-size: 13px; }
 }
-@media (max-aspect-ratio: 1/1) { .hub-body { grid-template-columns: 1fr; align-content: start; } }   /* màn dọc (hiếm): xếp chồng */
+@media (max-aspect-ratio: 1/1) {   /* màn dọc: xếp chồng (#36: điện thoại dọc là cỡ thật) */
+  .hub-body { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 22px; padding-top: 8px; }
+  .hub-me { min-width: 0; } .hub-me > span, .hub-me b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .room-hint { position: static; order: -1; font-size: 14px; }   /* chấm "phòng đang mở" lên trên chữ, không đè tên */
+  .resume-room { width: 100%; font-size: 18px; padding: 8px 16px; white-space: normal; line-height: 1.2; text-align: left; }   /* tên đề dài → xuống dòng, không cắt */
+  .hub-code { padding-top: 4px; }
+}
 
 /* kết thúc / bài về nhà: về trang của bạn */
 .end-actions { position: relative; z-index: 2; display: flex; justify-content: center; margin-top: clamp(4px, 2vh, 18px); }
@@ -474,4 +521,95 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
   .s-done-c .time-chip { transform: scale(.85); margin: -4px 0; }
   .s-done-c .end-actions .btn { min-height: 44px; padding-top: 2px; padding-bottom: 2px; font-size: 18px; }
   .center-screen.s-done-c > .land { height: 160px; }   /* cao đủ để thấy trọn icon cắm cờ (hình mặt trăng cắt theo chiều ngang) */
+}
+
+/* ======================= 🎨 #36 (D50, D51) – sau lượt thử M20 ======================= */
+/* ô mã phòng: đang vào (đủ 6 số là vào ngay, không cần Enter) */
+.code-joining { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 800; color: var(--text-dim); }
+.code-joining.hidden { display: none; }
+.code-joining .spin { width: 20px; height: 20px; }
+
+/* "Gần tới đích": nhắc làm xong sẽ quay lại · nút "Về đích" trên màn làm bài · ngôi sao đích bấm được */
+.check-back { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 700; color: var(--text-dim); }
+.check-back .ico svg { width: 22px; height: 22px; color: var(--warn); }
+.missing .miss-st { box-shadow: 0 0 0 0 var(--glow-yel); animation: miss-glow 2.2s ease-in-out infinite; }
+.missing .miss-st:nth-child(2n) { animation-delay: .4s; }
+@keyframes miss-glow { 50% { box-shadow: 0 0 0 7px var(--glow-yel); } }
+.footbar .to-end { min-height: 52px; gap: 8px; font-size: 19px; color: var(--text); background: transparent; border-color: var(--line-2); box-shadow: none; }
+.footbar .to-end .ico svg { width: 24px; height: 24px; color: var(--warn); }
+.footbar { justify-content: flex-start; }
+.footbar .foot-right { margin-left: auto; }
+.station.finish.can { cursor: pointer; border-radius: 50%; animation: miss-glow 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .missing .miss-st, .station.finish.can { animation: none; } }
+
+/* màn khen: đang chờ số câu đúng từ máy chủ → sao mờ thở nhẹ (không chữ) */
+.praise-card.pending .pstar { animation: pend 1.2s ease-in-out infinite alternate; }
+.praise-card.pending .pstar:nth-child(2) { animation-delay: .2s; } .praise-card.pending .pstar:nth-child(3) { animation-delay: .4s; }
+@keyframes pend { from { opacity: .35; } to { opacity: .8; } }
+.praise-card h1:empty { min-height: 1.1em; }
+
+/* chữ câu hỏi HẸP + CĂN GIỮA (D50e) – mọi cỡ màn, cả câu có cảnh (khung sư tử câu 1) */
+.qview .q-prompt { display: flex; justify-content: center; }
+.qview .q-text { max-width: 34em; margin: 0 auto; text-align: center; text-wrap: balance; }
+
+/* ---------- ĐIỆN THOẠI DỌC lúc làm bài (D50a; mẫu thiet-ke/m20/doc.css – Minh OK D51) ----------
+   Câu hỏi trên · hình / ô kéo giữa · bàn phím dưới · chữ to hơn. Laptop / iPad / điện thoại ngang không đổi. */
+@media (orientation: portrait) and (max-width: 600px) {
+  /* thanh trên gọn: đường trạm co, đồng hồ + nút nhạc nhỏ */
+  .test-screen .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .topbar .tclock.top { width: 40px; height: 40px; }
+  .test-screen .topbar .snd-btn, .test-screen .topbar .icon-btn { width: 40px; height: 40px; }
+
+  /* chữ to hơn: 22–24px, câu hỏi căn giữa, không bị hình đè */
+  .stage .qview { font-size: clamp(21px, 6vw, 25px); gap: .55em; }
+  .stage .qview .q-text { font-size: 1em; line-height: 1.32; max-width: 15.5em; padding: 0 .2em; }
+
+  /* hình trên – trả lời dưới */
+  .stage .c20-body { flex-direction: column; align-items: stretch; gap: .6em; }
+  .stage .c20-body > :first-child { flex: 1 1 auto; min-height: 38vh; }
+  .stage .c20-body > .ans-pad { align-self: center; padding-bottom: 4px; }
+  .stage .keypad { --key: clamp(48px, 13.4vw, 58px); gap: 10px 8px; }
+  .stage .c20-row2 { flex-direction: column; align-items: stretch; gap: .6em; }
+  .stage .c20-row2 > .c20-hold { flex: 1 1 52%; height: auto; min-height: 0; }
+  .stage .c20-row2 > .cards { flex: 0 0 auto; }
+  .stage .c20-row2 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* đặt tính: bỏ hình trang trí, bảng điều khiển giữa */
+  .stage .c20-colscene .c20-deco { display: none; }
+  .stage .c20-colscene { height: auto; }
+
+  /* kéo thả: hình trên, các ô thả giữa, thẻ dưới cùng (luôn trong màn hình) */
+  .stage .c20-row2.sc10b { gap: .5em; }
+  .stage .c20-row2.sc10b > .c20-hold { flex: 0 0 34%; }
+  .stage .sc10b .pp { flex-direction: column; gap: .5em; }
+  .stage .sc10b .slot-card { padding: .15em .5em; }
+  .stage .sc10b .slot-line { font-size: .82em; }
+  .stage .sc10b .pp-poolwrap { position: static; background: transparent; padding: .2em 0 0; }
+  .stage .sc10b .pp-poolbox { justify-content: center; gap: .45em; }
+  .stage .sc10b .chip { font-size: .9em; min-height: 46px; }
+
+  /* nút dưới */
+  .test-screen .footbar { gap: 6px; padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
+  .test-screen .footbar .btn.back { width: 44px; min-width: 44px; padding: 0; }
+  .test-screen .footbar .to-end { min-height: 52px; width: 48px; min-width: 48px; padding: 0; justify-content: center; }
+  .test-screen .footbar .to-end-t { display: none; }
+  .test-screen .foot-right { flex: 1; min-width: 0; gap: 8px; justify-content: flex-end; }
+  .test-screen .footbar .to-end + .foot-right .later { padding: 0 10px; }
+  .test-screen .later { min-height: 52px; font-size: 18px; padding: 0 14px; }
+  .test-screen .xong { flex: 1; min-width: 0; max-width: 200px; min-height: 58px; font-size: 22px; }
+
+  /* 3-2-1: vòng đếm vừa bề ngang */
+  .count-wrap { width: min(78vw, 52vh); height: min(78vw, 52vh); }
+  /* Làm thử (thầy cô): chừa một dải dưới các nút cho chữ "Làm thử" – không đè nút Xong */
+  .is-preview .test-screen .footbar { padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 30px); }
+  .preview-banner { bottom: max(6px, env(safe-area-inset-bottom)); }
+  /* câu 13 kệ nước: 4 bậc vừa một hàng, thẻ nhỏ lại, chữ xuống dòng */
+  .stage .c20-shelf .order-row { gap: 6px; }
+  .stage .c20-shelf .order-cell { min-width: 0; flex: 1 1 0; }
+  .stage .c20-shelf .order-drop { min-width: 0; width: 100%; }
+  .stage .c20-shelf .order-drop .chip { font-size: .62em; white-space: normal; text-align: center; flex-direction: column; padding: .2em .15em; }
+  .stage .c20-cupbox { width: calc(2.6em * var(--s)); height: calc(2.6em * var(--s)); }
+
+  /* màn khen: tiêu đề một dòng */
+  .s-done-c .praise-card h1 { font-size: clamp(38px, 11.5vw, 54px); white-space: nowrap; }
 }

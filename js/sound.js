@@ -1,42 +1,34 @@
-/* Trạm Kiểm Tra Không Gian – ÂM THANH màn con (🎨 #23, D44b). Chỉ màn con; màn cô không có âm thanh.
+/* Trạm Kiểm Tra Không Gian – ÂM THANH màn con (🎨 #23, D44b · 🎨 #36, D51). Chỉ màn con; màn cô không có âm thanh.
    Tự soạn 100% bằng Web Audio (không tệp nhạc, không nhạc có bản quyền, không thư viện).
-   Chọn "đầu xa" thay vì kiểu quen (chuông sine, arpeggio Đô trưởng, chiptune 8-bit):
-     · nhạc nền nhịp 12/8 (lắc lư kiểu châu Phi: mõ gỗ gõ "standard bell" x.x.xx.x.x.x), giọng Rê Lydian (nốt Sol# – nghe "lơ lửng không gian"),
-       đàn kalimba tổng hợp FM + bass "bóp bong bóng" + lắc cát rất nhẹ + nền hơi thở; 2 đoạn A/B ≈ 42 giây rồi lặp.
+     · nhạc nền = bản B "Lò cò Mặt Trăng" (Minh chọn D51): marimba nhịp 3-3-2 + bass gảy + chuông glockenspiel + vỗ tay nhỏ, Sol Mixolydian, 112 nhịp/phút, ≈ 34 giây rồi lặp.
      · tiếng chạm = giọt nước ngược (vút lên) · Xong = 3 nốt quãng 4 chồng (La–Rê–Sol#) · 3-2-1 = tiếng sóng ra-đa có tiếng vọng
        · vào bài = gió vút + hợp âm · khen = thác kalimba Lydian đi lên + lấp lánh.
-   Âm lượng nhỏ (nhạc nền ~ -32 dB, tiếng ~ -18 dB). Chỉ kêu sau cú chạm đầu tiên (luật tự phát của trình duyệt).
-   Tắt/bật: Sound.button() – nút tròn góc trên phải; nhớ theo máy (localStorage "apptest.sound.muted").
+   D51: NHẠC NỀN MẶC ĐỊNH TẮT – chỉ chạy khi bé chạm nút nhạc (góc trên phải); máy nhớ lựa chọn trong phiên (sessionStorage "apptest.music.on").
+        TIẾNG HIỆU ỨNG (chạm, Xong, 3-2-1, vào bài, khen, bạn mới vào phòng) LUÔN BẬT. Nút góc phải chỉ bật/tắt nhạc nền.
+   Âm lượng nhỏ (nhạc nền ≈ −37,5 dB RMS – nhỏ hơn mẫu ~2 dB; tiếng ~ −18 dB). Chỉ kêu sau cú chạm đầu tiên (luật tự phát của trình duyệt).
 
-   API: Sound.unlock() · Sound.music(true|false) · Sound.tap() · Sound.done() · Sound.count(3|2|1) · Sound.go() · Sound.praise(stars)
-        Sound.setMuted(b) · Sound.isMuted() · Sound.button() → <button> · Sound.render(script, giây) → Promise<AudioBuffer> (nghe thử / kiểm) */
+   API: Sound.unlock() · Sound.music(true|false) (trang muốn có nhạc nền ở đây) · Sound.setMusic(b) · Sound.isMusicOn()
+        Sound.tap() · Sound.done() · Sound.count(3|2|1) · Sound.go() · Sound.praise(stars) · Sound.pop()
+        Sound.setMuted(b) · Sound.isMuted() (tắt hết – chỉ cho kiểm thử, không có nút) · Sound.button() → <button> nút nhạc · Sound.render(script, giây) → Promise<AudioBuffer> */
 (function () {
   "use strict";
-  var KEY = "apptest.sound.muted";
+  var MKEY = "apptest.music.on";                 // D51: nhớ trong phiên (tab) – mặc định tắt
   var AC = window.AudioContext || window.webkitAudioContext;
-  var muted = false;
-  try { muted = localStorage.getItem(KEY) === "1"; } catch (e) {}
+  var muted = false, musicOn = false;
+  try { musicOn = sessionStorage.getItem(MKEY) === "1"; } catch (e) {}
+  try { localStorage.removeItem("apptest.sound.muted"); } catch (e) {}   // nút cũ (tắt hết tiếng, #23) – bỏ, để tiếng hiệu ứng luôn bật
 
-  /* ---------- nhạc lý ---------- */
-  var MUS = 0.2, DUCK = 0.08;                                            // mức nhạc nền / lúc khen
-  var BEAT = 60 / 92, STEP = BEAT / 3, BAR = STEP * 12, BARS = 8;          // 12/8, nhịp chấm đen = 92
+  /* ---------- nhạc nền: bản B "Lò cò Mặt Trăng" (🎨 #36, Minh chọn D51) ----------
+     Vui, nảy: marimba nhịp 3-3-2, bass gảy dây, chuông glockenspiel hỏi–đáp, vỗ tay nhỏ, Sol Mixolydian, 112 nhịp/phút, 8 ô nhịp × 2 lượt ≈ 34 giây rồi lặp.
+     Nguồn mẫu: thiet-ke/m20/nhac/nhac-moi.js (bản nghe thử B-lo-co-mat-trang.m4a ≈ −35,5 dB RMS). Ở đây nhỏ hơn mẫu thêm ~2 dB (Minh: "nhỏ hơn chút"). */
+  var MUS = 0.15, DUCK = 0.05;                                            // mức nhạc nền (mẫu 0.19) / lúc khen
+  var BPM = 112, STEP = 60 / BPM / 4, BARS = 8;                            // 16 bước / ô nhịp
+  var BCH = [[67, 71, 74, 79], [67, 72, 76, 79], [65, 69, 72, 77], [67, 72, 76, 79], [67, 71, 74, 79], [67, 72, 76, 79], [65, 69, 72, 77], [67, 69, 72, 74]];
+  var BBASS = [43, 48, 41, 48, 43, 48, 41, 38];
+  var BMEL = [[[0, 86], [3, 88], [6, 86], [8, 83], [12, 79]], [[0, 84], [3, 88], [6, 91], [10, 88]], [[0, 89], [3, 88], [6, 84], [8, 81], [11, 84], [14, 86]], [[0, 84], [8, 79]],
+    [[0, 86], [2, 86], [3, 88], [6, 91], [8, 89], [12, 86]], [[0, 88], [3, 84], [6, 79], [8, 84]], [[0, 89], [3, 91], [6, 93], [10, 89], [12, 84]], [[0, 86], [4, 84], [8, 81], [12, 79]]];
+  var BARP = [0, 3, 6, 8, 11, 14], BPLK = { 0: 0, 4: 12, 6: 7, 10: 0, 12: 12, 14: 7 };
   function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-  // Rê Lydian: D E F# G# A B C#. Hợp âm 8 ô nhịp: Dmaj7 | E/D | Dmaj7 | E/D | Bm7 | C#m7 | Dmaj9 | E
-  var BASS = [38, 38, 38, 38, 35, 37, 38, 40];
-  var PAD = [[62, 66, 69, 73], [64, 68, 71, 74], [62, 66, 69, 73], [64, 68, 71, 74], [59, 62, 66, 69], [61, 64, 68, 71], [62, 66, 69, 76], [64, 68, 71, 76]];
-  // giai điệu đoạn A: [bước 0..11, nốt]
-  var MEL = [
-    [[0, 81], [2, 78], [4, 81], [7, 85], [9, 81]],
-    [[0, 80], [2, 83], [4, 80], [5, 76], [9, 83], [11, 80]],
-    [[0, 78], [2, 81], [4, 86], [7, 85], [9, 81], [11, 78]],
-    [[0, 80], [3, 78], [6, 76], [9, 71]],
-    [[0, 86], [2, 83], [4, 78], [7, 81], [9, 83]],
-    [[0, 85], [2, 80], [4, 76], [7, 80], [9, 83]],
-    [[0, 81], [2, 85], [4, 88], [5, 86], [7, 81], [9, 78]],
-    [[0, 80], [4, 83], [6, 88]]
-  ];
-  var BELL = [0, 2, 4, 5, 7, 9, 11];                                   // mõ gỗ 12/8
-  var BELL_SET = {}; BELL.forEach(function (s) { BELL_SET[s] = 1; });
 
   /* ---------- máy ---------- */
   function Engine(ctx) {
@@ -53,6 +45,9 @@
     for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = rnd() * Math.pow(1 - i / len, 3.2); }
     verb.buffer = ir;
     var verbIn = ctx.createGain(); verbIn.gain.value = 0.22; verbIn.connect(verb); verb.connect(master);
+    // phòng vang riêng của nhạc nền: đi QUA kênh music (tắt nhạc / hạ nhạc lúc khen thì tiếng vang cũng hạ theo)
+    var mverb = ctx.createConvolver(); mverb.buffer = ir;
+    var mvIn = ctx.createGain(), mvOut = ctx.createGain(); mvOut.gain.value = 0.3; mvIn.connect(mverb); mverb.connect(mvOut); mvOut.connect(music);
     // tiếng ồn trắng dùng chung
     var nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = nb.getChannelData(0);
     for (var k = 0; k < nd.length; k++) nd[k] = rnd();
@@ -74,34 +69,30 @@
       env(g, t, 0.004, vel, D); car.connect(g); g.connect(out || music);
       var s = ctx.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(verbIn);
     };
-    /* bass "bóp bong bóng": sine trượt từ quãng 8 xuống */
-    E.bass = function (t, m, vel) {
-      var f = hz(m), o = osc("sine", f * 2, t, t + 0.6), g = ctx.createGain();
-      o.frequency.exponentialRampToValueAtTime(f, t + 0.045);
-      env(g, t, 0.008, vel, 0.42); o.connect(g); g.connect(music);
+    /* nhạc cụ của bản B (cùng cách tổng hợp như mẫu nhac-moi.js) – tất cả vào kênh music */
+    function partials(t, f, list, vel, send) {   // [[tỉ lệ, mức, tắt]]
+      var g = ctx.createGain(); g.connect(music); if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(mvIn); }
+      list.forEach(function (p) { var o = osc("sine", f * p[0], t, t + p[2] + 0.05), pg = ctx.createGain(); env(pg, t, 0.003, vel * p[1], p[2]); o.connect(pg); pg.connect(g); });
+    }
+    E.marimba = function (t, m, vel) { partials(t, hz(m), [[1, 1, 0.42], [3.93, 0.35, 0.06], [9.2, 0.12, 0.025]], vel, 0.15); };
+    E.glock = function (t, m, vel) { partials(t, hz(m), [[1, 1, 0.9], [2.76, 0.25, 0.25], [5.4, 0.1, 0.1]], vel, 0.35); };
+    E.pluck = function (t, m, vel, dec, bright) {   // bass / hợp âm gảy dây: răng cưa qua lọc thấp đóng nhanh
+      var f = hz(m), o = osc("sawtooth", f, t, t + dec + 0.1), o2 = osc("triangle", f * 2, t, t + dec + 0.1), lp = ctx.createBiquadFilter(), g = ctx.createGain(), g2 = ctx.createGain();
+      lp.type = "lowpass"; lp.Q.value = 2; lp.frequency.setValueAtTime(f * (bright || 6), t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + dec * 0.5);
+      g2.gain.value = 0.25; o2.connect(g2); g2.connect(lp); o.connect(lp);
+      env(g, t, 0.003, vel, dec); lp.connect(g); g.connect(music); var sg = ctx.createGain(); sg.gain.value = 0.3; g.connect(sg); sg.connect(mvIn);
     };
     E.kick = function (t, vel) {
-      var o = osc("sine", 120, t, t + 0.4), g = ctx.createGain();
-      o.frequency.exponentialRampToValueAtTime(46, t + 0.12); env(g, t, 0.004, vel, 0.28); o.connect(g); g.connect(music);
+      var o = osc("sine", 105, t, t + 0.4), g = ctx.createGain();
+      o.frequency.exponentialRampToValueAtTime(44, t + 0.13); env(g, t, 0.004, vel, 0.3); o.connect(g); g.connect(music);
     };
-    E.shaker = function (t, vel) {
-      var s = ctx.createBufferSource(); s.buffer = nb; var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 7200; bp.Q.value = 0.9;
-      var g = ctx.createGain(); env(g, t, 0.003, vel, 0.055); s.connect(bp); bp.connect(g); g.connect(music); s.start(t, Math.random() * 0.5); s.stop(t + 0.1);
-    };
-    E.tok = function (t, vel, p) {   // mõ gỗ nhỏ
-      var o = osc("triangle", p || 1760, t, t + 0.1), g = ctx.createGain();
-      o.frequency.exponentialRampToValueAtTime((p || 1760) * 0.9, t + 0.05); env(g, t, 0.002, vel, 0.05); o.connect(g); g.connect(music);
-    };
-    E.pad = function (t, notes, dur, vel) {
-      notes.forEach(function (m) {
-        [-7, 7].forEach(function (cents) {
-          var o = osc("triangle", hz(m - 12) * Math.pow(2, cents / 1200), t, t + dur + 1.2), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-          lp.type = "lowpass"; lp.frequency.value = 1000;
-          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel, t + 0.7); g.gain.setValueAtTime(vel, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 1.1);
-          o.connect(lp); lp.connect(g); g.connect(music);
-        });
-      });
-    };
+    function noiseHit(t, freq, q, vel, dec, send) {
+      var s = ctx.createBufferSource(); s.buffer = nb; var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = freq; bp.Q.value = q;
+      var g = ctx.createGain(); env(g, t, 0.002, vel, dec); s.connect(bp); bp.connect(g); g.connect(music); s.start(t, Math.random() * 0.5); s.stop(t + dec + 0.05);
+      if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(mvIn); }
+    }
+    E.shaker = function (t, vel) { noiseHit(t, 6800, 0.9, vel, 0.05); };
+    E.clap = function (t, vel) { [0, 0.011, 0.023].forEach(function (d, i) { noiseHit(t + d, 1400, 1.1, vel * (i === 2 ? 1 : 0.6), i === 2 ? 0.12 : 0.012, 0.35); }); };
     E.noiseSweep = function (t, f0, f1, dur, vel) {
       var s = ctx.createBufferSource(); s.buffer = nb; var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 2.5;
       bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -109,18 +100,16 @@
       s.connect(bp); bp.connect(g); g.connect(sfx); s.start(t); s.stop(t + dur + 0.05);
     };
 
-    /* một bước nhạc (bước = 1 móc đơn 12/8). cycle chẵn = đoạn A (giai điệu), lẻ = đoạn B (rải hợp âm thấp, thưa hơn) */
+    /* một bước nhạc (16 bước / ô nhịp). Lượt chẵn: chuông hát đủ giai điệu; lượt lẻ: chỉ ô nhịp lẻ (hỏi – đáp) */
     E.step = function (t, n) {
-      var bar = Math.floor(n / 12) % BARS, s = n % 12, cyc = Math.floor(n / (12 * BARS)), B = cyc % 2 === 1;
-      if (s === 0) { E.kick(t, 0.5); E.pad(t, PAD[bar], BAR - 0.3, 0.012); }
-      if (s === 6 || (s === 10 && bar % 2)) E.kick(t, 0.28);
-      if (s === 0) E.bass(t, BASS[bar], 0.42);
-      if (s === 5) E.bass(t, BASS[bar] + 7, 0.26);
-      if (s === 9) E.bass(t, BASS[bar] + 12, 0.22);
-      E.shaker(t, s % 3 === 0 ? 0.05 : 0.022);
-      if (BELL_SET[s]) E.tok(t, s === 0 ? 0.05 : 0.032, s === 5 || s === 11 ? 1568 : 1760);
-      if (!B) MEL[bar].forEach(function (p) { if (p[0] === s) E.kalimba(t, p[1], 0.17, null, 1.1); });
-      else if (BELL_SET[s] && s !== 4 && s !== 9) { var ch = PAD[bar]; E.kalimba(t, ch[(s * 3 + bar) % 4], 0.1, null, 0.8); }
+      var bar = Math.floor(n / 16) % BARS, s = n % 16, cyc = Math.floor(n / (16 * BARS)), ch = BCH[bar], r = BBASS[bar];
+      var ai = BARP.indexOf(s); if (ai >= 0) E.marimba(t, ch[(ai + bar) % 4], ai === 0 ? 0.16 : 0.11);
+      if (BPLK[s] !== undefined) E.pluck(t, r + BPLK[s], s === 0 ? 0.2 : 0.13, 0.26, 5);
+      if (s === 0 || s === 8 || (s === 11 && bar % 2)) E.kick(t, s === 11 ? 0.16 : 0.3);
+      if (s === 4 || s === 12) E.clap(t, 0.09);
+      E.shaker(t, s % 4 === 2 ? 0.04 : 0.018);
+      if (s === 2 || s === 10) ch.forEach(function (m, i) { E.pluck(t + i * 0.014, m - 12, 0.035, 0.18, 4); });
+      if (cyc % 2 === 0 || bar % 2 === 1) BMEL[bar].forEach(function (p) { if (p[0] === s) E.glock(t, p[1], 0.085); });
     };
     return E;
   }
@@ -137,15 +126,19 @@
     if (!E || !playing) return;
     while (nextT < ctx.currentTime + 0.15) { E.step(nextT, nextN); nextN++; nextT += STEP; }
   }
+  function musicWanted() { return wantMusic && musicOn && !muted; }
   function startMusic() {
-    if (playing || muted || !ready() || !ctx || ctx.state !== "running") return;
+    if (playing || !musicWanted() || !ready() || !ctx || ctx.state !== "running") return;
     playing = true; nextN = 0; nextT = ctx.currentTime + 0.08;
-    E.music.gain.cancelScheduledValues(ctx.currentTime); E.music.gain.setValueAtTime(MUS, ctx.currentTime);
+    var g = E.music.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(MUS, t + 0.6);   // vào nhẹ
     pump(); timer = setInterval(pump, 40);
   }
-  function stopMusic() { playing = false; if (timer) clearInterval(timer); timer = null; }
+  function stopMusic() {
+    playing = false; if (timer) clearInterval(timer); timer = null;
+    if (E && ctx) { var g = E.music.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.0001, t + 0.25); }   // tắt êm, không cụt
+  }
   function sfxOk() { return !muted && ready() && ctx.state === "running"; }
-  function duck(sec) { if (!E) return; var g = E.music.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(DUCK, t + 0.1); g.setValueAtTime(DUCK, t + sec); g.linearRampToValueAtTime(MUS, t + sec + 0.8); }
+  function duck(sec) { if (!E || !playing) return; var g = E.music.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(DUCK, t + 0.1); g.setValueAtTime(DUCK, t + sec); g.linearRampToValueAtTime(MUS, t + sec + 0.8); }
 
   /* tiếng (dùng chung cho trực tiếp và kết xuất) */
   var FX = {
@@ -207,30 +200,35 @@
   /* ---------- mở khoá bằng cú chạm đầu tiên ---------- */
   function unlock() {
     if (!ready()) return;
-    if (ctx.state !== "running") { try { ctx.resume().then(function () { if (wantMusic) startMusic(); }); } catch (e) {} }
-    else if (wantMusic) startMusic();
+    if (ctx.state !== "running") { try { ctx.resume().then(function () { startMusic(); }); } catch (e) {} }
+    else startMusic();
   }
   ["pointerdown", "keydown", "touchend"].forEach(function (ev) { document.addEventListener(ev, unlock, { capture: true, passive: true }); });
   document.addEventListener("visibilitychange", function () {
     if (!ctx) return;
-    if (document.hidden) { stopMusic(); try { ctx.suspend(); } catch (e) {} }
-    else { try { ctx.resume().then(function () { if (wantMusic) startMusic(); }); } catch (e) {} }
+    if (document.hidden) { playing = false; if (timer) clearInterval(timer); timer = null; try { ctx.suspend(); } catch (e) {} }
+    else { try { ctx.resume().then(function () { startMusic(); }); } catch (e) {} }
   });
 
-  /* ---------- nút tắt tiếng ---------- */
+  /* ---------- nút NHẠC (góc trên phải) – D51: chỉ bật/tắt nhạc nền; tiếng hiệu ứng không đổi ---------- */
   var ICON_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6.2l10-2.2v11.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.6" cy="17.6" r="2.6" fill="currentColor"/><circle cx="16.6" cy="15.4" r="2.6" fill="currentColor"/></svg>';
   var ICON_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6.2l10-2.2v11.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/><circle cx="6.6" cy="17.6" r="2.6" fill="currentColor" opacity=".45"/><circle cx="16.6" cy="15.4" r="2.6" fill="currentColor" opacity=".45"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
   var buttons = [];
-  function paintBtn(b) { b.innerHTML = muted ? ICON_OFF : ICON_ON; b.setAttribute("aria-pressed", muted ? "true" : "false"); b.setAttribute("aria-label", muted ? "Bật tiếng" : "Tắt tiếng"); b.classList.toggle("off", muted); }
-  function setMuted(v) {
-    muted = !!v; try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch (e) {}
+  function paintBtn(b) { b.innerHTML = musicOn ? ICON_ON : ICON_OFF; b.setAttribute("aria-pressed", musicOn ? "true" : "false"); b.setAttribute("aria-label", musicOn ? "Tắt nhạc" : "Bật nhạc"); b.classList.toggle("off", !musicOn); }
+  function paintAll() { buttons = buttons.filter(function (b) { return b.isConnected || b === buttons[buttons.length - 1]; }); buttons.forEach(paintBtn); }
+  function setMusic(v) {
+    musicOn = !!v; try { sessionStorage.setItem(MKEY, musicOn ? "1" : "0"); } catch (e) {}
+    if (musicOn) unlock(); else stopMusic();
+    paintAll();
+  }
+  function setMuted(v) {   // tắt HẾT (kiểm thử / sau này) – không có nút trên màn
+    muted = !!v;
     if (E) { var t = ctx.currentTime; E.master.gain.cancelScheduledValues(t); E.master.gain.setValueAtTime(E.master.gain.value, t); E.master.gain.linearRampToValueAtTime(muted ? 0 : 1, t + 0.15); }
-    if (muted) stopMusic(); else if (wantMusic) { unlock(); startMusic(); }
-    buttons = buttons.filter(function (b) { return b.isConnected || b === buttons[buttons.length - 1]; }); buttons.forEach(paintBtn);
+    if (muted) stopMusic(); else unlock();
   }
   function button(cls) {
     var b = document.createElement("button"); b.type = "button"; b.className = "snd-btn" + (cls ? " " + cls : "");
-    b.addEventListener("click", function (e) { e.stopPropagation(); setMuted(!muted); if (!muted) fx("tap"); });
+    b.addEventListener("click", function (e) { e.stopPropagation(); setMusic(!musicOn); });
     paintBtn(b); buttons.push(b); return b;
   }
 
@@ -258,6 +256,7 @@
   window.Sound = {
     unlock: unlock,
     music: function (on) { wantMusic = !!on; if (on) { if (sfxOk()) startMusic(); } else stopMusic(); },
+    setMusic: setMusic, isMusicOn: function () { return musicOn; }, isPlaying: function () { return playing; },
     tap: function () { var n = Date.now(); if (n - lastTap < 45) return; lastTap = n; fx("tap"); },
     done: function () { fx("done"); },
     pop: function () { var n = Date.now(); if (n - lastPop < 250) return; lastPop = n; fx("pop"); },   // không chồng tiếng khi nhiều bạn vào cùng lúc
@@ -265,6 +264,6 @@
     go: function () { fx("go"); },
     praise: function (stars) { if (sfxOk()) duck(2.6); fx("praise", stars); },
     setMuted: setMuted, isMuted: function () { return muted; }, button: button, render: render,
-    _loopSeconds: BAR * BARS * 2
+    _loopSeconds: STEP * 16 * BARS * 2, _level: MUS
   };
 })();

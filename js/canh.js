@@ -47,7 +47,7 @@
     var self = { box: box, svg: box.firstChild, W: W, H: H, relayout: [] };
     self.at = function (node, x, y, cls2) {   // đặt node tại (x,y) toạ độ cảnh (tâm node)
       var a = el("div.c20-anchor" + (cls2 ? "." + cls2.split(" ").join(".") : ""), node);
-      a.style.left = (x / W * 100) + "%"; a.style.top = (y / H * 100) + "%";
+      a.style.left = (x / W * 100) + "%"; a.style.top = (y / H * 100) + "%"; a._x = x / W; a._y = y / H;
       box.appendChild(a); return a;
     };
     self.fit = function (host) {   // vừa khung cha, giữ tỉ lệ W:H; cỡ chữ neo theo tỉ lệ
@@ -56,6 +56,13 @@
       box.style.width = w + "px"; box.style.height = h + "px";
       box.style.setProperty("--k", (w / W).toFixed(4));
       box.style.fontSize = Math.max(16, Math.min(30, 30 * w / W * 1.15)) + "px";
+      /* #36: cảnh nhỏ (điện thoại dọc) mà chữ không nhỏ hơn 16px → ô trả lời / nút neo trong cảnh có thể lòi ra mép: kéo vào trong khung */
+      Array.prototype.forEach.call(box.querySelectorAll(":scope > .c20-anchor:not(.tool-corner)"), function (a) {
+        if (a._x == null) return;
+        var aw = a.offsetWidth, ah = a.offsetHeight, cx = a._x * w, cy = a._y * h;
+        a.style.left = (aw && cx < aw / 2 + 2 ? aw / 2 + 2 + "px" : aw && cx > w - aw / 2 - 2 ? w - aw / 2 - 2 + "px" : a._x * 100 + "%");
+        a.style.top = (ah && cy < ah / 2 + 2 ? ah / 2 + 2 + "px" : ah && cy > h - ah / 2 - 2 ? h - ah / 2 - 2 + "px" : a._y * 100 + "%");
+      });
       self.relayout.forEach(function (f) { f(); });
     };
     return self;
@@ -294,6 +301,25 @@
         fs.appendChild(g);
       });
     });
+    /* #36 (D50e): sau Xong CHỈ hai khối xoay (mỗi khối quay quanh trục đứng của nó), chữ tên khối và khung đứng yên.
+       Gom các mặt/cạnh/đèn đỉnh của từng khối vào 1 nhóm theo vị trí ngang (khoảng trống lớn nhất giữa 2 khối). */
+    (function groupSolids() {
+      var parts = Array.prototype.filter.call(fs.children, function (n) { return /^(polygon|line|path|rect|g)$/i.test(n.tagName) && !(n.tagName.toLowerCase() === "g" && !n.classList.contains("c20-vtx")); });
+      function xOf(n) {
+        var t = n.tagName.toLowerCase();
+        if (t === "line") return (+n.getAttribute("x1") + +n.getAttribute("x2")) / 2;
+        if (t === "polygon") { var ps = n.getAttribute("points").trim().split(/[\s,]+/).map(Number), sx = 0, k = 0; for (var i = 0; i < ps.length; i += 2) { sx += ps[i]; k++; } return sx / k; }
+        if (t === "g") { var m = /translate\(([-\d.]+)/.exec(n.getAttribute("transform") || ""); return m ? +m[1] : 0; }
+        try { var b = n.getBBox(); return b.x + b.width / 2; } catch (e) { return 0; }
+      }
+      var xs = parts.map(xOf).slice().sort(function (a, b) { return a - b; }), cut = null, gap = 0;
+      for (var i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] > gap) { gap = xs[i] - xs[i - 1]; cut = (xs[i] + xs[i - 1]) / 2; }
+      if (cut == null || gap < 30) return;
+      var gA = document.createElementNS(NS, "g"), gB = document.createElementNS(NS, "g");
+      gA.setAttribute("class", "c20-solid s1"); gB.setAttribute("class", "c20-solid s2");
+      fs.insertBefore(gA, fs.firstChild); fs.insertBefore(gB, gA.nextSibling);
+      parts.forEach(function (n) { (xOf(n) < cut ? gA : gB).appendChild(n); });
+    })();
     var h = holder("c20-wide"); fitInto(ctx, h, B);
     return { scene: el("div.c20-row2", h, cards), side: null, inst: inst };
   } };
@@ -318,9 +344,13 @@
 
   SC["L3HK1-12"] = { number: true, fig: true, make: function (ctx, A) {   // sao chổi đuôi dài
     var W = 720, H = 250, k = 540 / 560, fx = 20, fy = 46;
-    var com = function (x, y, c) { return '<g class="comet" transform="translate(' + x + " " + y + ')"><g class="comet-in"><path class="' + c + ' comet-tail" opacity=".55" d="M0 -14 L-150 -3 L-150 3 L0 14 Z"/><circle r="17" class="' + c + '"/><circle r="17" class="s-white" fill="none" stroke-width="4"/><circle cx="-5" cy="-5" r="5" class="k-white" opacity=".6"/></g></g>'; };
+    /* #36 (D50e): sao chổi vẽ lại – đầu sáng có quầng, đuôi 3 dải thon. Sau Xong mỗi sao chổi bay MỘT VÒNG nhào lộn rồi về đúng đầu dây
+       (đuôi luôn ở phía sau hướng bay; không bay ra khỏi khung). */
+    var com = function (x, y, c, d, dn) { return '<g class="comet' + (dn ? " down" : "") + '" transform="translate(' + x + " " + y + ')"><g class="comet-in" style="--d:' + d + 'ms">' +
+      '<g class="comet-tail"><path class="' + c + '" opacity=".35" d="M-6 -15 Q-70 -16 -132 -2 Q-70 16 -6 15 Z"/><path class="' + c + '" opacity=".55" d="M-6 -10 Q-56 -9 -104 0 Q-56 9 -6 10 Z"/><path class="k-white" opacity=".55" d="M-6 -4 Q-40 -3 -70 0 Q-40 3 -6 4 Z"/></g>' +
+      '<circle r="23" class="' + c + ' comet-glow" opacity=".3"/><circle r="16" class="' + c + '"/><circle r="16" class="s-white" fill="none" stroke-width="4"/><circle cx="-5" cy="-5" r="5" class="k-white" opacity=".7"/></g></g>'; };
     var B = Box(ctx, sky(W, H) + panel(8, 24, 566, 200) + nestFig(ctx.q.figure.svg, fx, fy, 540, 164, "ropes") +
-      com(fx + 548 * k, fy + 50 * k, "k-yel") + com(fx + 236 * k, fy + 130 * k, "k-coral") + post(648, 120, 90), W, H, "c20-sc12");
+      com(fx + 548 * k, fy + 50 * k, "k-yel", 0, true) + com(fx + 236 * k, fy + 130 * k, "k-coral", 180, false) + post(648, 120, 90), W, H, "c20-sc12");
     B.at(A.blank, 648, 112, "on-sign stack");
     var h = holder(); fitInto(ctx, h, B); return { scene: h, side: A.pad };
   } };
@@ -351,9 +381,14 @@
     host.querySelectorAll(".card-opt svg").forEach(function (s) {
       var a = s.querySelector('.pt[data-name="A"]'), b = s.querySelector('.pt[data-name="B"]'); if (!a || !b) return;
       var g = document.createElementNS(NS, "g"); g.setAttribute("class", "c20-train");
-      g.style.setProperty("--ax", a.getAttribute("cx") + "px"); g.style.setProperty("--ay", (+a.getAttribute("cy") - 13) + "px");
-      g.style.setProperty("--bx", b.getAttribute("cx") + "px"); g.style.setProperty("--by", (+b.getAttribute("cy") - 13) + "px");
-      g.innerHTML = '<rect class="k-coral" x="-16" y="-10" width="32" height="18" rx="6"/><rect class="k-cyan" x="-10" y="-6" width="9" height="7" rx="2"/><rect class="k-cyan" x="2" y="-6" width="9" height="7" rx="2"/><circle class="k-night" cx="-8" cy="9" r="4"/><circle class="k-night" cx="8" cy="9" r="4"/>';
+      g.style.setProperty("--ax", a.getAttribute("cx") + "px"); g.style.setProperty("--ay", (+a.getAttribute("cy") - 14) + "px");
+      g.style.setProperty("--bx", b.getAttribute("cx") + "px"); g.style.setProperty("--by", (+b.getAttribute("cy") - 14) + "px");
+      /* #36 (D50e): tàu vẽ lại (đầu máy có ống khói, khói phụt, bánh quay) và CHỈ HIỆN SAU KHI XONG – trước đó không che điểm A, M, B */
+      g.innerHTML = '<g class="tr-smoke"><circle class="k-white" cx="10" cy="-24" r="4"/><circle class="k-white" cx="4" cy="-32" r="5"/></g>' +
+        '<rect class="k-line3" x="6" y="-22" width="7" height="10" rx="2"/><rect class="k-coral" x="-20" y="-13" width="40" height="19" rx="6"/><rect class="k-corald" x="-20" y="-20" width="16" height="12" rx="3"/>' +
+        '<rect class="k-cyan" x="-17" y="-17" width="10" height="7" rx="2"/><path class="k-yel" d="M20 -5 l6 5 l-6 5 z"/>' +
+        '<g class="tr-wheel" transform="translate(-10 8)"><circle class="k-night" r="5"/><path class="s-white" stroke-width="1.6" d="M-3.5 0 h7 M0 -3.5 v7"/></g>' +
+        '<g class="tr-wheel" transform="translate(10 8)"><circle class="k-night" r="5"/><path class="s-white" stroke-width="1.6" d="M-3.5 0 h7 M0 -3.5 v7"/></g>';
       s.appendChild(g);
     });
     return { scene: host, side: null, inst: inst };
@@ -381,8 +416,18 @@
       '<g class="chest"><rect class="k-yeld" x="70" y="150" width="130" height="82" rx="10"/><path class="k-yel" d="M70 168 Q135 116 200 168 Z"/><rect class="k-yel" x="70" y="164" width="130" height="14"/><rect class="k-panel" x="125" y="178" width="20" height="24" rx="4"/>' +
       '<circle class="k-yel coin" cx="100" cy="146" r="9"/><circle class="k-yel coin" cx="122" cy="138" r="9"/><circle class="k-yel coin" cx="160" cy="142" r="9"/></g>' +
       sign(135, 88, 96, 52) + txt(135, 99, "40", 34) +
-      '<g class="parrot" transform="translate(250 176)"><g class="parrot-in"><circle class="k-yel" cx="22" cy="28" r="8"/><circle class="k-yel" cx="30" cy="20" r="8"/><ellipse class="k-green" cx="0" cy="10" rx="22" ry="32"/><circle class="k-green" cx="0" cy="-26" r="18"/><path class="k-yel" d="M14 -30 q14 4 6 16 l-10 -6 z"/><circle class="k-paper" cx="5" cy="-30" r="6"/><circle class="k-night" cx="6" cy="-30" r="3"/><path class="k-coral" d="M-16 30 l-12 22 l18 -10 z"/></g></g>' +
-      '<rect class="k-paper" x="222" y="104" width="56" height="44" rx="12"/>' + txt(250, 136, "1/5", 26) +
+      /* #36 (D50e): thẻ "1/5" treo CAO HƠN đầu vẹt (không che) · vẹt vẽ lại (đuôi dài, cánh, chân) – sau Xong vẹt vỗ cánh bay sang rương,
+         ngậm 1 đồng vàng rồi bay VỀ CHỖ CŨ: cả con vẹt (cả đuôi) luôn ở trong khung, không bay mất. Vẽ thẻ trước để vẹt bay qua phía trước thẻ. */
+      '<g class="tag15"><rect class="k-paper" x="222" y="74" width="56" height="42" rx="12"/><path class="k-paper" d="M243 115 h14 l-7 9 z"/>' + txt(250, 104, "1/5", 26) + '</g>' +
+      '<g class="parrot" transform="translate(250 176)"><g class="parrot-in"><g class="parrot-body">' +
+        '<path class="k-cyan" d="M-6 30 L-26 86 L-12 82 L-2 36 Z"/><path class="k-coral" d="M2 32 L-8 90 L4 84 L10 34 Z"/>' +                     // đuôi dài 2 màu
+        '<path class="s-yeld" fill="none" d="M-6 37 v10 M6 37 v10" stroke-width="4" stroke-linecap="round"/>' +                          // chân
+        '<ellipse class="k-green" cx="0" cy="8" rx="21" ry="30"/><ellipse class="k-yel" cx="6" cy="14" rx="10" ry="16" opacity=".85"/>' +            // thân + bụng
+        '<g class="parrot-wing"><path class="k-greend" d="M-4 -6 Q-32 2 -24 38 Q-8 30 -2 6 Z"/></g>' +                                               // cánh
+        '<circle class="k-green" cx="2" cy="-26" r="17"/><path class="k-coral" d="M-12 -38 q6 -12 16 -8 q-8 2 -10 10 z"/>' +                         // đầu + mào
+        '<path class="k-yel" d="M15 -31 q15 3 8 17 l-11 -6 z"/><circle class="k-paper" cx="7" cy="-30" r="6"/><circle class="k-night" cx="8.5" cy="-30" r="3"/>' +
+        '<g class="parrot-coin"><circle class="k-yel" cx="25" cy="-16" r="7"/><circle class="s-yeld" fill="none" stroke-width="2" cx="25" cy="-16" r="4"/></g>' +
+      '</g></g></g>' +
       '<g class="bag"><path class="k-yeld" d="M440 230 q-30 -70 34 -88 h32 q64 18 34 88 z"/><path class="s-corald" fill="none" stroke-width="6" d="M474 144 l16 -14 l16 14"/></g>' +
       post(470, 80, 56);
   }, 640, 340, 470, 70, "c20-sc16") };
@@ -403,16 +448,28 @@
     return { scene: el("div.c20-stack", h, el("div.c20-ansline", A.blank)), side: A.pad };
   } };
 
+  /* câu 20 – #36 (D50e): sau Xong mỗi lọ bi NGHIÊNG ĐỔ về phía giỏ (xoay quanh góc đáy phải), bi trượt ra miệng lọ rồi rơi vào giỏ.
+     Bi KHÔNG bay xuyên qua thành lọ. Toạ độ: lọ rộng 96, miệng ở y 146, đáy ở y 264; bi chạy theo biến CSS do hàm này tính sẵn. */
   SC["L3HK1-20"] = { need: ["52 viên bi"], number: true, make: numberScene(function () {
-    function jar(x, cls) {
-      var m = ""; [[-26, 60, "k-cyan"], [0, 66, "k-coral"], [26, 60, "k-green"], [-13, 40, "k-yel"], [13, 42, "k-cyan"], [0, 20, "k-coral"]].forEach(function (b, j) {
-        var dx = 495 - 60 + j * 24 - (x + b[0]), dy = 212 + (j % 2) * 14 - (170 + b[1]);   // bay vào chậu
-        m += '<circle class="' + b[2] + ' marble" style="--dx:' + dx + 'px;--dy:' + dy + 'px;--d:' + (j * 60 + (x > 200 ? 30 : 0)) + 'ms" cx="' + (x + b[0]) + '" cy="' + (170 + b[1]) + '" r="12"/>';
+    var BALLS = [[-26, 60, "k-cyan"], [0, 66, "k-coral"], [26, 60, "k-green"], [-13, 40, "k-yel"], [13, 42, "k-cyan"], [0, 20, "k-coral"]];
+    function rot(px, py, x, y, deg) { var r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), dx = x - px, dy = y - py; return [px + dx * c - dy * sn, py + dx * sn + dy * c]; }
+    function jar(x, cls, deg, k0) {
+      var P = [x + 48, 264], body = "M" + (x - 48) + " 150 h96 v94 q0 20 -20 20 h-56 q-20 0 -20 -20 z";
+      var m = "", mouth = rot(P[0], P[1], x, 146, deg);
+      function local(ax, ay, bx, by) { var q = rot(P[0], P[1], ax, ay, -deg); return "" + (q[0] - bx).toFixed(1) + "px," + (q[1] - by).toFixed(1) + "px"; }   // điểm tuyệt đối → độ dời trong lọ đã nghiêng
+      BALLS.forEach(function (b, j) {
+        var bx = x + b[0], by = 170 + b[1];
+        var mx = mouth[0] + (j % 3 - 1) * 8, my = mouth[1] + 6;                                                       // trượt ra miệng lọ
+        var tx = 428 + ((j * 2 + k0) % 12) * 13, ty = 184 - ((j + k0) % 2) * 15;                                      // chỗ nằm trong giỏ (đống bi nhô trên miệng giỏ)
+        var px2 = (mx + tx) / 2, py2 = Math.min(my, ty) - 16 - (j % 2) * 10;                                            // đỉnh đường rơi
+        var m1 = local(mx, my, bx, by).split(","), p1 = local(px2, py2, bx, by).split(","), t1 = local(tx, ty, bx, by).split(",");
+        m += '<circle class="' + b[2] + ' marble" style="--mx:' + m1[0] + ';--my:' + m1[1] + ';--px:' + p1[0] + ';--py:' + p1[1] + ';--tx:' + t1[0] + ';--ty:' + t1[1] +
+          ';--d:' + (650 + j * 50 + (k0 ? 120 : 0)) + 'ms" cx="' + bx + '" cy="' + by + '" r="12"/>';
       });
-      return '<g class="jar ' + cls + '"><path class="k-sky" opacity=".75" d="M' + (x - 48) + ' 150 h96 v94 q0 20 -20 20 h-56 q-20 0 -20 -20 z"/>' + m +
-        '<path class="s-dim" fill="none" stroke-width="5" d="M' + (x - 48) + ' 150 h96 v94 q0 20 -20 20 h-56 q-20 0 -20 -20 z"/><rect class="k-line3" x="' + (x - 54) + '" y="138" width="108" height="16" rx="8"/></g>';
+      return '<g class="jar ' + cls + '" style="--r:' + deg + 'deg;--ox:' + P[0] + 'px;--oy:' + P[1] + 'px"><path class="k-sky" opacity=".75" d="' + body + '"/>' + m +
+        '<path class="s-dim" fill="none" stroke-width="5" d="' + body + '"/><rect class="k-line3" x="' + (x - 54) + '" y="138" width="108" height="16" rx="8"/></g>';
     }
-    return sky(640, 340) + jar(110, "jar-b") + jar(260, "jar-a") +
+    return sky(640, 340) + jar(110, "jar-b", 38, 1) + jar(260, "jar-a", 78, 0) +
       '<rect class="k-paper" x="62" y="70" width="96" height="56" rx="14"/>' + txt(110, 96, "Bình", 22) + txt(110, 120, "52", 24) +
       '<rect class="k-paper" x="212" y="84" width="96" height="40" rx="14"/>' + txt(260, 112, "An", 24) +
       '<g class="basket"><path class="k-coral" d="M380 196 h230 l-24 92 h-182 z"/><path class="s-corald" fill="none" stroke-width="5" d="M396 222 h198 M404 252 h182"/><rect class="k-corald" x="372" y="186" width="246" height="18" rx="9"/></g>' +

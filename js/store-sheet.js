@@ -30,6 +30,7 @@
      thành công → NHỚ trên máy (localStorage "apptest.login.v4", chung mọi trang cùng địa chỉ: trang đăng nhập, student.html, teacher.html).
      Store.savedLogin() · Store.forgetLogin() · Store.logout(token?) · me · myHome · joinByCode(token, code) · joinHomework(token, key)
      (tự gửi deviceId; token phòng trả về dùng cho getSession/saveAnswer/poll/finish/startMine như bản 3 – hàng đợi giữ theo bạn + phòng).
+   Bản 4.2 (#38, D50): roomProgress (tiến độ nhẹ, {v} → {same:true}) · answerKey / answerKeyUrl (PDF đáp án chỉ cho cô/thầy/admin) · praise.nCorrect.
    Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
      thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
 (function (root) {
@@ -457,6 +458,18 @@
       endAll: function (token, code, o) { return call("endAll", [token, code, o || {}], { tries: 3 }); },
       extend: function (token, code, minutes) { return call("extend", [token, code, minutes], { tries: 3, onlyBusy: true }); },
       roomStatus: function (token, code) { return call("roomStatus", [token, code], { tries: 2, timeout: 15000 }); },
+      /* 4.2 (#38): tiến độ nhẹ – màn cô hỏi mỗi APP_CONFIG.pollProgressMs (4 s), gửi lại {v} lần trước → {same:true} khi không gì đổi */
+      roomProgress: function (token, code, o) { return call("roomProgress", [token, code, o || {}], { tries: 1, timeout: 12000 }); },
+      /* 4.2 (#38): PDF đáp án – chỉ cô/thầy/admin đã đăng nhập (học sinh: NOT_ALLOWED; chưa nạp: NO_PDF). ref = testId | {testId} | {code} */
+      answerKey: function (token, ref) { return call("answerKey", [token, ref], { tries: 2, timeout: 30000 }); },
+      answerKeyUrl: function (token, ref) {
+        return call("answerKey", [token, ref], { tries: 2, timeout: 30000 }).then(function (r) {
+          if (r.url) return r.url;
+          var bin = atob(r.base64), n = bin.length, u8 = new Uint8Array(n);
+          for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+          return URL.createObjectURL(new Blob([u8], { type: r.mime || "application/pdf" }));
+        });
+      },
       questionStats: staff("questionStats"),
       getQuestion: staff("getQuestion"),
       studentAnswers: staff("studentAnswers"),

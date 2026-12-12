@@ -147,9 +147,13 @@
 @keyframes c20spin { to { transform: rotate(360deg); } }
 .c20-anchor.on-mach .blank-txt { display: none; }
 .c20-anchor.on-mach .blank-box { min-height: 1.7em; }
-/* câu 7: hai khối xoay 3D */
-.played .c20-sc7 .c20-svg { animation: c20spin3d 1.4s ease-in-out; }
-@keyframes c20spin3d { from { transform: perspective(900px) rotateY(0); } to { transform: perspective(900px) rotateY(360deg); } }
+/* #36 (D50e): ô cần điền trên máy biến số có dấu "?" (mất khi gõ số) */
+.c20-anchor.on-mach .blank-box.empty::before { content: "?"; width: auto; height: auto; background: none; animation: none; color: var(--accent); font-weight: 800; font-size: 1.1em; line-height: 1; }
+/* câu 7 (#36, D50e): CHỈ hai khối xoay quanh trục đứng của mình (khung, chữ tên khối đứng yên) */
+.c20-solid { transform-box: fill-box; transform-origin: center; }
+.played .c20-solid { animation: c20turn 1.5s ease-in-out; }
+.played .c20-solid.s2 { animation-delay: .15s; }
+@keyframes c20turn { 0% { transform: scaleX(1); } 25% { transform: scaleX(.06); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(.06); } 100% { transform: scaleX(1); } }
 /* câu 9: hành tinh trôi vào màn đêm */
 .c20-q9 .card-opt, .c20-q9 .opt-text { transition: background .5s, border-color .5s, box-shadow .5s, opacity .4s; }
 .played.c20-q9 .card-opt { background: transparent; border-color: transparent; box-shadow: none; }
@@ -167,12 +171,23 @@
 .candy { opacity: 0; }
 .played .candy { animation: c20drop .9s cubic-bezier(.5, 0, 1, 1) forwards; }
 @keyframes c20drop { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 1; transform: translateY(var(--dy)) rotate(200deg); } }
-/* câu 12: sao chổi vụt qua */
-.comet-tail { opacity: 0; transition: opacity .3s; }
-.played .comet-tail { opacity: .55; }
-.played .rope { opacity: 0; transition: opacity .3s; }
-.played .comet-in { animation: c20zoom 1.4s cubic-bezier(.6, 0, .9, .5) forwards; }
-@keyframes c20zoom { 100% { transform: translate(560px, -60px); opacity: 0; } }
+/* câu 12 (#36, D50e): sao chổi bay một vòng nhào lộn rồi về đúng đầu dây – đuôi luôn ở sau, không ra khỏi khung */
+.comet-tail { opacity: 0; transition: opacity .25s; }
+.played .comet-tail { opacity: 1; }
+.comet-glow { transform-box: fill-box; transform-origin: center; }
+.comet .comet-in { transform-box: view-box; transform-origin: 0 0; }
+.played .comet-in { animation: c20loopU 1.6s cubic-bezier(.45, .05, .55, .95) var(--d, 0ms) both; }
+.played .comet.down .comet-in { animation-name: c20loopD; }        /* sao chổi trên cao vòng XUỐNG, sao chổi dưới vòng LÊN → đuôi không chạm mép khung */
+.comet-tail { transform-box: view-box; transform-origin: 0 0; transition: opacity .25s, transform .4s; }
+.played .comet-tail { transform: scaleX(.6); }
+.played .comet-glow { animation: c20glow .4s ease-in-out 4 alternate; }
+@keyframes c20loopU { 0% { transform: translate(0, 0) rotate(0deg); } 12.5% { transform: translate(20px, -8px) rotate(-45deg); } 25% { transform: translate(28px, -28px) rotate(-90deg); }
+  37.5% { transform: translate(20px, -48px) rotate(-135deg); } 50% { transform: translate(0, -56px) rotate(-180deg); } 62.5% { transform: translate(-20px, -48px) rotate(-225deg); }
+  75% { transform: translate(-28px, -28px) rotate(-270deg); } 87.5% { transform: translate(-20px, -8px) rotate(-315deg); } 100% { transform: translate(0, 0) rotate(-360deg); } }
+@keyframes c20loopD { 0% { transform: translate(0, 0) rotate(0deg); } 12.5% { transform: translate(20px, 8px) rotate(45deg); } 25% { transform: translate(28px, 28px) rotate(90deg); }
+  37.5% { transform: translate(20px, 48px) rotate(135deg); } 50% { transform: translate(0, 56px) rotate(180deg); } 62.5% { transform: translate(-20px, 48px) rotate(225deg); }
+  75% { transform: translate(-28px, 28px) rotate(270deg); } 87.5% { transform: translate(-20px, 8px) rotate(315deg); } 100% { transform: translate(0, 0) rotate(360deg); } }
+@keyframes c20glow { to { transform: scale(1.35); opacity: .55; } }
 /* câu 13: kệ bậc thang, cốc to dần */
 .c20-shelf .order-wrap { width: 100%; }
 .c20-shelf .order-row { align-items: flex-end; gap: clamp(8px, 1.6vw, 22px); }
@@ -185,26 +200,61 @@
 .c20-water { transform-box: fill-box; transform-origin: center bottom; }
 .played .c20-water { animation: c20slosh .3s ease-in-out 5 alternate; }
 @keyframes c20slosh { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-/* câu 14: tàu chạy A → B */
-.c20-train { transform: translate(var(--ax), var(--ay)); }
-.played .c20-train { animation: c20ride 1.5s ease-in-out forwards; }
-@keyframes c20ride { from { transform: translate(var(--ax), var(--ay)); } to { transform: translate(var(--bx), var(--by)); } }
+/* câu 14 (#36, D50e): tàu CHỈ HIỆN SAU KHI XONG – hiện ở A, chạy sang B (bánh quay, khói phụt), giống nhau ở cả 4 hình */
+.c20-train { transform: translate(var(--ax), var(--ay)); opacity: 0; pointer-events: none; }
+.played .c20-train { animation: c20ride 1.7s ease-in-out forwards; }
+@keyframes c20ride { 0% { transform: translate(var(--ax), var(--ay)); opacity: 0; } 12% { transform: translate(var(--ax), var(--ay)); opacity: 1; } 100% { transform: translate(var(--bx), var(--by)); opacity: 1; } }
+.tr-wheel > * { transform-box: fill-box; transform-origin: center; }
+.played .tr-wheel > * { animation: c20spin .45s linear 4; }
+.tr-smoke circle { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.played .tr-smoke circle { animation: c20puff .55s ease-out 3; }
+.played .tr-smoke circle:nth-child(2) { animation-delay: .25s; }
+@keyframes c20puff { 0% { opacity: .9; transform: translate(0, 4px) scale(.4); } 100% { opacity: 0; transform: translate(-8px, -10px) scale(1.5); } }
 /* câu 15: cửa mở hẳn, khoá mờ đi */
 .door-l, .door-r, .lock { transition: transform 1.1s ease-in-out, opacity .5s; }
 .played .lock { opacity: 0; }
-/* câu 16: vẹt cắp vàng bay đi */
-.played .parrot-in { animation: c20flyaway 1.5s ease-in forwards; }
-@keyframes c20flyaway { 25% { transform: translate(-6px, 8px); } 100% { transform: translate(320px, -230px) rotate(-14deg); } }
+/* câu 16 (#36, D50e): vẹt vỗ cánh bay sang rương, ngậm 1 đồng vàng rồi bay VỀ CHỖ CŨ – cả con (cả đuôi) luôn trong khung */
+.parrot .parrot-in { transform-box: view-box; transform-origin: 0 0; }
+.played .parrot-in { animation: c20parrot 2s ease-in-out forwards; }
+@keyframes c20parrot {
+  0% { transform: translate(0, 0) scaleX(1) rotate(0deg); }
+  8% { transform: translate(0, 5px) scaleX(1) rotate(0deg); }
+  14% { transform: translate(-4px, -10px) scaleX(-1) rotate(0deg); }
+  26% { transform: translate(-30px, -78px) scaleX(-1) rotate(-6deg); }
+  40% { transform: translate(-60px, -63px) scaleX(-1) rotate(0deg); }
+  47% { transform: translate(-60px, -60px) scaleX(-1) rotate(16deg); }
+  54% { transform: translate(-60px, -63px) scaleX(-1) rotate(0deg); }
+  62% { transform: translate(-58px, -70px) scaleX(1) rotate(0deg); }
+  78% { transform: translate(-26px, -80px) scaleX(1) rotate(-6deg); }
+  92% { transform: translate(0, 4px) scaleX(1) rotate(0deg); }
+  100% { transform: translate(0, 0) scaleX(1) rotate(0deg); }
+}
+.parrot-wing { transform-box: view-box; transform-origin: -4px -6px; }
+.played .parrot-wing { animation: c20flap .14s ease-in-out 14 alternate; }
+@keyframes c20flap { to { transform: rotate(-38deg); } }
+.parrot-coin { opacity: 0; }
+.played .parrot-coin { animation: c20coin 2s step-end forwards; }
+@keyframes c20coin { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
 /* câu 17: bí nảy, cân vẫn thăng bằng */
 .played .c20-pumpkin { animation: c20hop .45s ease-out 3; }
 /* câu 18: cả hình loé sáng */
 .played .c20-sc18 .c20-svg { animation: c20flash 1s ease-in-out; }
 @keyframes c20flash { 40% { filter: brightness(1.15) drop-shadow(0 0 14px var(--c-yel)); } }
-/* câu 20: bi đổ vào chậu */
-.played .marble { animation: c20pour 1.1s cubic-bezier(.4, 0, .6, 1) forwards; animation-delay: var(--d); }
-@keyframes c20pour { 55% { transform: translate(calc(var(--dx) * .55), calc(var(--dy) * .55 - 70px)); } 100% { transform: translate(var(--dx), var(--dy)); } }
+/* câu 20 (#36, D50e): lọ nghiêng đổ (xoay quanh góc đáy phải) → bi trượt ra miệng lọ → rơi vào giỏ. Lọ nằm nghiêng lại, bi nằm trong giỏ. */
+.jar { transform-box: view-box; transform-origin: var(--ox) var(--oy); }
+.played .jar { animation: c20tip .62s cubic-bezier(.4, 0, .3, 1.15) forwards; }
+.played .jar-b { animation-delay: .12s; }
+@keyframes c20tip { to { transform: rotate(var(--r)); } }
+.marble { transform-box: view-box; transform-origin: 0 0; }   /* bi nằm TRONG nhóm lọ: nghiêng cùng lọ; đường đổ tính sẵn theo toạ độ lọ đã nghiêng */
+.played .marble { animation: c20spill 1.05s linear var(--d) both; }
+@keyframes c20spill {
+  0% { transform: translate(0, 0); animation-timing-function: ease-in; }
+  28% { transform: translate(var(--mx), var(--my)); animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  58% { transform: translate(var(--px), var(--py)); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  100% { transform: translate(var(--tx), var(--ty)); }
+}
 /* câu 1, 2, 5, 8 */
-.lion-in, .robot-in, .parrot-in, .comet-in, .candy { transform-box: fill-box; }
+.lion-in, .robot-in, .candy { transform-box: fill-box; }
 .played .lion-in { transform-origin: center bottom; animation: c20dance .3s ease-in-out 6 alternate; }
 .played .lion-con .lion-in { animation-delay: .15s; }
 @keyframes c20dance { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-18px) rotate(7deg); } }

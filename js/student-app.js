@@ -28,16 +28,18 @@
     endedAt: null, timing: null, skew: 0, finished: false, ended: false, praise: null, late: false, joinedAt: null, submittedAt: null, fsAsked: false };
   var pollTimer = null, tickTimer = null, cdTimer = null, game = null, qShownAt = null, curQid = null, warmTimer = null;
 
-  /* ---------- lời khen (giọng Hành Trình Vũ Trụ; theo nỗ lực, không số câu đúng – D11). {t} = tên, {n} = số trạm đã làm ---------- */
+  /* ---------- lời khen THEO SAO (🎨 #36, D50b + D51: Minh duyệt cả 10 câu). {t} = tên. KHÔNG hiện số câu đúng, không câu nào sai. ----------
+     Sao theo SỐ CÂU ĐÚNG (praise.nCorrect của hợp đồng 4.2) – ngưỡng P1 cho đề 20 câu: 0–5 ★ · 6–12 ★★ · 13–20 ★★★;
+     đề cỡ khác tính theo tỉ lệ: ≥ 13/20 (65%) → 3 sao, ≥ 6/20 (30%) → 2 sao, còn lại 1 sao (luôn ít nhất 1 sao). */
   var PRAISE = {
-    all: { title: "Tuyệt vời!", lines: ["Phi hành gia {t} đã bay qua đủ {n} trạm!", "Tàu của {t} đã cập bến đích.", "{t} đi hết hành trình rồi. Cả dải ngân hà vỗ tay!",
-      "Không bỏ sót trạm nào – {t} thật kiên trì!", "{t} đã thắp sáng mọi hành tinh trên đường bay!", "Hành trình trọn vẹn! {t} là phi hành gia dũng cảm."] },
-    most: { title: "Giỏi lắm!", lines: ["{t} đã bay qua {n} trạm – chặng bay thật dài!", "Tàu của {t} đã gần chạm đích.", "{t} chăm chỉ như một phi hành gia thật.",
-      "Bao nhiêu hành tinh đã sáng lên nhờ {t}!", "{t} giữ vững tay lái suốt chặng bay!"] },
-    some: { title: "Cố gắng lắm!", lines: ["{t} đã bay qua {n} trạm. Chặng sau sẽ còn xa hơn!", "Mỗi trạm {t} ghé là một ngôi sao mới!", "{t} đã cố gắng – tàu vẫn đang tăng tốc!", "Bước đầu vững vàng, {t} ơi!"] },
-    few: { title: "Cất cánh rồi!", lines: ["{t} đã cất cánh – đó là bước khó nhất!", "Chuyến bay nào cũng bắt đầu từ một trạm. Cố lên {t}!", "Tàu của {t} đã rời bệ phóng. Lần sau bay xa hơn nhé!",
-      "{t} dũng cảm thử sức!", "Hành trình mới chỉ bắt đầu, {t} ơi!"] }
+    3: { title: "Tuyệt vời!", lines: ["{t} làm bài chắc tay quá!", "Bài hôm nay {t} làm rất tốt!", "{t} giỏi lắm! Giữ phong độ này nhé.", "Tuyệt quá, {t} ơi! Bài làm rất cẩn thận."] },
+    2: { title: "Giỏi lắm!", lines: ["{t} làm tốt lắm! Lần sau mình làm chắc hơn nữa nhé.", "{t} đã làm hết sức mình. Giỏi quá!", "Mỗi lần làm bài, {t} lại tiến bộ thêm một chút."] },
+    1: { title: "Cố gắng lắm!", lines: ["Cảm ơn {t} đã làm bài thật chăm chỉ!", "{t} đã cố gắng rất nhiều. Thầy cô rất vui!", "Lần sau {t} sẽ làm tốt hơn nữa. Cố lên nhé!"] }
   };
+  function starsFor(nCorrect, nQ) {   // số nguyên, không sai số làm tròn: 13/20 ↔ 20·n ≥ 13·nQ
+    if (!(nQ > 0) || typeof nCorrect !== "number") return null;
+    return 20 * nCorrect >= 13 * nQ ? 3 : 20 * nCorrect >= 6 * nQ ? 2 : 1;
+  }
 
   /* ---------- lưu trên máy (theo link) ---------- */
   function sKey() { return "apptest.s3." + KEY; }
@@ -50,7 +52,7 @@
   function saveSession() { SS.setItem(sKey(), JSON.stringify({ token: S.token, user: S.user })); SS.setItem(CUR, JSON.stringify({ key: KEY, home: HOME })); }
   function dropSession() { SS.removeItem(sKey()); SS.removeItem(CUR); S.token = null; }
   function readSession() { try { return JSON.parse(SS.getItem(sKey()) || "null"); } catch (e) { return null; } }
-  function saveLocal() { if (!S.user) return; LS.setItem(pKey(), JSON.stringify({ answers: S.answers, times: S.times, idx: S.idx, maxIdx: S.maxIdx, finished: S.finished, submittedAt: S.submittedAt })); }
+  function saveLocal() { if (!S.user) return; LS.setItem(pKey(), JSON.stringify({ answers: S.answers, times: S.times, idx: S.idx, maxIdx: S.maxIdx, finished: S.finished, submittedAt: S.submittedAt, reachedEnd: !!S.reachedEnd })); }
 
   /* ---------- giờ máy chủ ---------- */
   function serverNow() { return Store.serverNow ? Store.serverNow() : Date.now() + S.skew; }
@@ -91,17 +93,18 @@
     if (!hasAv(id)) return UI.mascot("happy", mascotCls || cls);
     var n = el("span.av." + cls); n.innerHTML = avSvg(id, S.user && S.user.name); return n;
   }
-  /* ---------- #23 (D44b) ÂM THANH: js/sound.js (tự soạn, Web Audio). Chỉ kêu sau cú chạm đầu; nút tắt tiếng góc trên phải, máy nhớ. ---------- */
+  /* ---------- ÂM THANH: js/sound.js (tự soạn, Web Audio). #23 (D44b) · #36 (D51): nhạc nền MẶC ĐỊNH TẮT, chỉ bật khi bé chạm nút nhạc
+     góc trên phải (nhớ trong phiên); tiếng hiệu ứng (chạm, Xong, 3-2-1, vào bài, khen) luôn bật. ---------- */
   var SND = window.Sound || null;
   function snd(name, a) { try { if (SND) SND[name](a); } catch (e) {} }
-  function sndCorner() {      // nút góc trên phải cho mọi màn (màn làm bài dùng nút trong thanh trên – CSS ẩn nút này)
+  function sndCorner() {      // nút nhạc góc trên phải cho mọi màn (màn làm bài dùng nút trong thanh trên – CSS ẩn nút này)
     if (!SND || document.querySelector(".snd-fixed")) return;
     document.body.appendChild(el("div.snd-fixed", SND.button()));
   }
-  // tiếng chạm nhỏ cho mọi nút/thẻ bấm được (trừ Xong – có tiếng riêng – và chính nút tắt tiếng)
+  // tiếng chạm nhỏ cho mọi nút/thẻ bấm được (trừ Xong – có tiếng riêng –, nút nhạc và trò toán – trò tự kêu)
   document.addEventListener("pointerdown", function (e) {
-    var t = e.target && e.target.closest ? e.target.closest("button, [role=button], .bubble") : null;
-    if (!t || t.disabled || t.closest(".snd-btn") || t.classList.contains("xong")) return;
+    var t = e.target && e.target.closest ? e.target.closest("button, [role=button]") : null;
+    if (!t || t.disabled || t.closest(".snd-btn") || t.closest(".mg") || t.classList.contains("xong")) return;
     snd("tap");
   }, { capture: true, passive: true });
   function hills() {
@@ -225,11 +228,15 @@
   }
 
   /* ---------- #28 (D45) · TRANG CỦA BẠN: "Nhập mã phòng" (6 chữ số) + "Bài về nhà" ---------- */
-  function lastRoom() { try { return JSON.parse(LS.getItem(LAST) || "null"); } catch (e) { return null; } }
-  function forgetLast() { try { LS.removeItem(LAST); } catch (e) {} }
+  /* "máy này vừa vào phòng nào" là trí nhớ của MÁY. Bài kiểm nhiều "máy" trong 1 trình duyệt (?may=<tên>, như store-mock) → nhớ theo tab,
+     để 2 tab "khác máy" không lẫn nhau (ở máy thật mỗi máy có localStorage riêng nên không đổi gì). */
+  var DEV = !PREVIEW && /[?&]may=/.test(location.search) ? window.sessionStorage : LS;
+  function lastRoom() { try { return JSON.parse(DEV.getItem(LAST) || "null"); } catch (e) { return null; } }
+  function forgetLast() { try { DEV.removeItem(LAST); } catch (e) {} }
   function resetRoom() {
     S.token = null; S.test = null; S.answers = {}; S.times = {}; S.idx = 0; S.maxIdx = 0; S.phase = null; S.startsAt = null; S.endsAt = null; S.endedAt = null;
     S.timing = null; S.finished = false; S.ended = false; S.praise = null; S.late = false; S.submittedAt = null; S.fsAsked = false; S.crew = null; KEY = ""; HOME = false;
+    S.reachedEnd = false; S.fromCheck = false; S.praiseGaveUp = false;
   }
   function homeBtn() { return el("button.btn.yellow.big#to-hub", { type: "button", on: { click: function () { dropSession(); resetRoom(); showHub(); } } }, UI.svg(ICO.home, "ico"), "Trang của bạn"); }
   function logout() { var a = acc(); dropSession(); forgetLast(); resetRoom(); Promise.resolve(Store.logout ? Store.logout(a && a.token) : null).catch(function () {}); showLogin(); }
@@ -256,21 +263,47 @@
     var boxes = el("div.code-boxes#code-boxes", { "aria-live": "polite" });
     for (var i = 0; i < 6; i++) boxes.appendChild(el("span.code-box"));
     var errP = el("p.err-line.hidden#code-err", { role: "alert" });
+    var joining = el("p.code-joining.hidden#code-joining", { "aria-live": "polite" }, el("span.spin"), "Đang vào phòng…");
     var codeSec = el("section.hub-code",
       h.openRoomHint ? el("span.room-hint", el("i"), "Phòng của lớp đang mở") : null,
-      el("h1", "Nhập mã phòng"), boxes, errP, UI.keypad(onKey));
+      el("h1", "Nhập mã phòng"), boxes, errP, joining, UI.keypad(onKey));
     function paint() {
       Array.prototype.forEach.call(boxes.children, function (b, i) { b.textContent = digits[i] || ""; b.classList.toggle("on", i === digits.length && !busy); b.classList.toggle("full", i < digits.length); });
-      boxes.classList.toggle("busy", busy);
+      boxes.classList.toggle("busy", busy); joining.classList.toggle("hidden", !busy);
     }
+    /* #36 (D50e): đủ 6 số là VÀO NGAY trên mọi máy (điện thoại, iPad, laptop) – không cần Enter.
+       Nhận cả số gõ bàn phím thật (kể cả bộ gõ tiếng Việt / bàn phím số – đọc e.code), dán cả mã (Ctrl/⌘+V). */
     function onKey(k) {
       if (busy) return;
       if (k === "del") digits = digits.slice(0, -1);
       else if (/^\d$/.test(k) && digits.length < 6) digits += k;
+      else if (k === "enter" && digits.length === 6) { /* gõ lại Enter sau lỗi mạng: vào lại */ }
       else return;
       errP.classList.add("hidden"); paint();
       if (digits.length === 6) { busy = true; paint(); joinCode(digits, fail); }
     }
+    function keyOf(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return null;
+      if (/^[0-9]$/.test(e.key)) return e.key;
+      var m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || ""); if (m) return m[1];
+      if (e.key === "Backspace" || e.key === "Delete") return "del";
+      if (e.key === "Enter" || e.key === "NumpadEnter") return "enter";
+      return null;
+    }
+    function onKeyDown(e) {
+      if (!boxes.isConnected) return unbindKeys();
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      var k = keyOf(e); if (!k) return;
+      if (k === "enter" && e.target && e.target.closest && e.target.closest("button")) return;   // Enter trên nút (Đăng xuất, bài về nhà) giữ nguyên
+      e.preventDefault(); onKey(k);
+    }
+    function onPaste(e) {
+      if (!boxes.isConnected) return unbindKeys();
+      var t = ((e.clipboardData || window.clipboardData || { getData: function () { return ""; } }).getData("text") || "").replace(/\D/g, "");
+      if (!t || busy) return;
+      e.preventDefault(); digits = ""; t.slice(0, 6).split("").forEach(function (d) { if (!busy) onKey(d); });
+    }
+    function unbindKeys() { document.removeEventListener("keydown", onKeyDown); document.removeEventListener("paste", onPaste); }
     function fail(e) {
       busy = false; digits = "";
       var c = UI.errCode(e);
@@ -295,7 +328,7 @@
     screen("s-hub", el("div.hub", top, el("div.hub-body", codeSec, el("section.hub-hw", el("h2", "Bài về nhà"), list))));
     if (h.resume && !lastRoom()) codeSec.insertBefore(el("button.btn.primary.big.resume-room#resume-room", { type: "button", on: { click: function () { this.disabled = true; joinCode(h.resume.code, function (e) { UI.toast(UI.errText(e), "warn"); showHub(); }); } } },
       UI.icon("play"), "Vào lại · " + (h.resume.testTitle || "")), codeSec.firstChild);
-    var unbind = UI.bindKeys(function (k) { if (!boxes.isConnected) return unbind(); onKey(k); });
+    document.addEventListener("keydown", onKeyDown); document.addEventListener("paste", onPaste);
   }
   /* vào phòng trên lớp bằng mã (fail = null → lỗi thì về trang của bạn) */
   function joinCode(code, fail, auto) {
@@ -331,7 +364,7 @@
     S.token = r.token; S.user = { id: r.user.id, name: r.user.name, avatar: r.user.avatar || myAv() }; S.late = !!r.late;
     S.crew = r.classmates ? { list: r.classmates, nJoined: r.nJoined, nStudents: r.nStudents } : null;   // 4.1: các bạn đã vào phòng
     saveSession(); setTiming(Object.assign({ now: r.now }, r.room));
-    if (!home) try { LS.setItem(LAST, JSON.stringify({ code: String(r.room.code), userId: r.user.id, at: Date.now() })); } catch (e) {}
+    if (!home) try { DEV.setItem(LAST, JSON.stringify({ code: String(r.room.code), userId: r.user.id, at: Date.now() })); } catch (e) {}
     enter();
   }
 
@@ -345,7 +378,7 @@
       S.times = Object.assign({}, local.times || {}, prog.times || {});
       Object.keys(local.times || {}).forEach(function (k) { S.times[k] = Math.max(S.times[k] || 0, local.times[k]); });
       S.finished = !!prog.finished || !!prog.submitted || !!local.finished;
-      S.submittedAt = local.submittedAt || null;
+      S.submittedAt = local.submittedAt || null; S.reachedEnd = !!local.reachedEnd;
       S.praise = prog.praise || null; S.late = !!prog.late || S.late;
       S.idx = typeof local.idx === "number" ? local.idx : (prog.current || 0);
       S.idx = Math.max(0, Math.min(S.idx, S.test.questions.length - 1));
@@ -403,6 +436,13 @@
     paintCrew(true);
     startPoll(waitPollMs());
     if (!S.crew) pollOnce();     // tải lại trang lúc chờ → lấy danh sách ngay, không đợi 4 giây
+    preload();
+  }
+  /* #36 (D50e) vào bài nhanh: đề đã tải lúc vào phòng (getSession); lúc chờ dựng sẵn câu 1 ngoài màn hình (cảnh, hình, phông chữ)
+     để khi hết 3-2-1 câu 1 hiện ngay, không khựng. */
+  function preload() {
+    try { if (document.fonts && document.fonts.load) ["700 24px Nunito", "800 24px Nunito"].forEach(function (f) { document.fonts.load(f).catch(function () {}); }); } catch (e) {}
+    prewarm(S.idx || 0, 600);
   }
   /* 4.1 (D47b): các bạn đã vào phòng – icon + tên gọi, vào trước đứng trước, bạn mới nảy nhẹ lên (+ "pụp" rất nhỏ nếu đang bật tiếng).
      Không id, không điểm. Danh sách đến từ joinByCode / poll (lúc chờ + 3-2-1). Máy chủ cũ không gửi → không hiện phần này. */
@@ -437,9 +477,7 @@
     var left = S.startsAt - serverNow();
     if (left <= 0) { stopCount(); return showQuestion(); }     // vào muộn / nhận startsAt trễ / máy vừa thức → vào luôn
     if (b.contains("s-count")) return;                         // đang đếm – step() tự lo
-    if (left <= 3000) { stopCount(); return showCount(); }
-    if (cdTimer) clearTimeout(cdTimer);
-    cdTimer = setTimeout(function () { cdTimer = null; schedule(); }, left - 3000);
+    stopCount(); return showCount();                           // #36: thầy cô vừa Start → đếm ngược NGAY theo giờ máy chủ (…5-4-3-2-1), không chờ tới 3 giây cuối
   }
   function stopCount() { if (cdTimer) { clearTimeout(cdTimer); clearInterval(cdTimer); } cdTimer = null; }
   function showCount() {
@@ -452,14 +490,15 @@
     function step() {
       var left = S.startsAt - serverNow();
       if (left <= 0) { stopCount(); snd("go"); return showQuestion(); }
-      var d = Math.max(1, Math.min(3, Math.ceil(left / 1000)));
+      var d = Math.max(1, Math.min(9, Math.ceil(left / 1000)));
       if (d !== shown) {
-        shown = d; snd("count", d); numEl.textContent = String(d); numEl.classList.remove("pop"); void numEl.offsetWidth; numEl.classList.add("pop");
+        shown = d; if (d <= 3) snd("count", d); numEl.textContent = String(d); numEl.classList.remove("pop"); void numEl.offsetWidth; numEl.classList.add("pop");
         a.classList.remove("run"); void a.getBoundingClientRect(); a.style.animationDuration = Math.min(1000, left - (d - 1) * 1000) + "ms"; a.classList.add("run");
         Array.prototype.forEach.call(dots.children, function (n, i) { n.classList.toggle("on", i < 4 - d); });
       }
     }
     step(); cdTimer = setInterval(step, 50);
+    prewarm(S.idx || 0, 200);
   }
 
   /* ---------- bài về nhà: nút Bắt đầu (đồng hồ riêng) ---------- */
@@ -531,10 +570,13 @@
       if (cur) b.appendChild(UI.mascot("happy", "rider"));
       box.appendChild(b);
     });
-    box.appendChild(el("span.station.finish", { "aria-hidden": "true" }, UI.icon("star")));
+    /* #36 (D50e): đã về đích một lần → ngôi sao đích là nút "Về đích" (xem trạm chưa làm + Nộp bài) */
+    if (S.reachedEnd) box.appendChild(el("button.station.finish.can#to-finish", { type: "button", "aria-label": "Về đích", on: { click: toFinish } }, UI.icon("star")));
+    else box.appendChild(el("span.station.finish", { "aria-hidden": "true" }, UI.icon("star")));
     return box;
   }
-  function go(i) { if (S.ended || S.finished) return; leaveQuestion(); S.idx = i; S.maxIdx = Math.max(S.maxIdx, i); saveLocal(); showQuestion(); }
+  function go(i, fromCheck) { if (S.ended || S.finished) return; leaveQuestion(); S.fromCheck = !!fromCheck; S.idx = i; S.maxIdx = Math.max(S.maxIdx, i); saveLocal(); showQuestion(); }
+  function toFinish() { if (S.ended || S.finished) return; leaveQuestion(); S.fromCheck = false; saveLocal(); showFinishCheck(); }
 
   /* thời gian ở mỗi câu (cộng dồn, chỉ lúc câu đang hiện và trang đang mở) */
   function leaveQuestion() {
@@ -572,9 +614,11 @@
     var xong = el("button.btn.primary.big.xong", { type: "button" }, "Xong ", UI.icon("check"));
     var later = el("button.btn.ghost.later", { type: "button", on: { click: function () { next(); } } }, "Để sau ", UI.icon("next"));
     var back = el("button.btn.back", { type: "button", disabled: S.idx === 0, "aria-label": "Trạm trước", on: { click: function () { go(S.idx - 1); } } }, UI.icon("back"));
+    /* #36 (D50e): đã về đích một lần → luôn có nút "Về đích" để quay lại màn Nộp bài (đi từ đó sang thì Xong / Để sau cũng tự quay về) */
+    var toEnd = S.reachedEnd ? el("button.btn.ghost.to-end#to-end", { type: "button", "aria-label": "Về đích", on: { click: toFinish } }, UI.icon("flag"), el("span.to-end-t", "Về đích")) : null;
     var speakSlot = el("span.speak-slot");
     var top = el("header.topbar", el("div.journey-wrap", journey()), clockNode("top"), speakSlot, SND ? SND.button("in-bar") : null);
-    var foot = el("footer.footbar", back, el("div.foot-right", later, xong));
+    var foot = el("footer.footbar" + (S.fromCheck ? ".from-check" : ""), back, toEnd, el("div.foot-right", later, xong));
     screen("s-test in-test", el("div.test-screen", top, el("main.stage", stageInner), foot, el("div#net.net.hidden", "Đang chờ mạng…")));
     curQid = q.id; qShownAt = document.hidden ? null : Date.now();
     function fillSpeak() {
@@ -607,12 +651,14 @@
   }
   function next() {
     var n = S.test.questions.length;
+    if (S.fromCheck) return toFinish();                   // đi từ màn "Gần tới đích" sang làm 1 trạm → xong là quay lại đó
     if (S.idx < n - 1) go(S.idx + 1);
     else { leaveQuestion(); showFinishCheck(); }
   }
   /* Tải trước câu tiếp theo lúc máy rảnh (kiểu MSB): dựng thử ngoài màn hình rồi bỏ → lần mở thật nhanh, nút không khựng. */
-  function prewarm(i) {
+  function prewarm(i, delay) {
     var q = S.test && S.test.questions[i]; if (!q) return;
+    if (warmTimer) clearTimeout(warmTimer);
     warmTimer = setTimeout(function () {
       warmTimer = null;
       var run = function () {
@@ -623,7 +669,7 @@
         setTimeout(function () { try { if (w && w.destroy) w.destroy(); } catch (e) {} host.remove(); }, 400);
       };
       if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1500 }); else run();
-    }, 2600);
+    }, delay == null ? 2600 : delay);
   }
 
   /* ---------- lỡ thoát toàn màn hình → "Tiếp tục làm bài" ---------- */
@@ -644,21 +690,26 @@
   document.addEventListener("webkitfullscreenchange", onFsChange);
 
   /* ---------- C7 · về đích ---------- */
+  /* #36 (D50e): "Gần tới đích" rõ ràng – mỗi trạm chưa làm là một nút có số; chạm → làm trạm đó → Xong (hoặc Để sau) là TỰ QUAY LẠI đây.
+     Từ lúc tới đây một lần, mọi câu đều có nút "Về đích" (cờ) + ngôi sao đích trên đường trạm bấm được → về lại màn này để Nộp bài. */
   function showFinishCheck() {
     var qs = S.test.questions, missing = [];
     qs.forEach(function (q, i) { if (S.answers[q.id] === undefined) missing.push(i); });
+    if (!S.reachedEnd || S.maxIdx < qs.length - 1) { S.reachedEnd = true; S.maxIdx = qs.length - 1; saveLocal(); }   // mọi trạm mở để quay lại
+    S.fromCheck = false;
     var many = missing.length > 6;   // nhiều trạm chưa làm → nút số tròn gọn, nút Nộp bài luôn trong màn hình
     var list = el("div.missing" + (many ? ".many" : ""));
-    missing.forEach(function (i) { list.appendChild(el("button.btn.yellow", { type: "button", "aria-label": "Trạm " + (i + 1), on: { click: function () { go(i); } } }, many ? String(i + 1) : "Trạm " + (i + 1))); });
+    missing.forEach(function (i) { list.appendChild(el("button.btn.yellow.miss-st", { type: "button", "aria-label": "Trạm " + (i + 1), on: { click: function () { go(i, true); } } }, many ? String(i + 1) : "Trạm " + (i + 1))); });
     screen("s-check in-test", el("div.center-screen",
       clockNode("corner"),
       el("div.wait-card.check-card",
         UI.mascot(missing.length ? "happy" : "wow", "bob big"),
         el("h1", missing.length ? "Gần tới đích rồi!" : "Về đích rồi!"),
-        missing.length ? el("p.check-sub", "Các trạm chưa làm") : null,
+        missing.length ? el("p.check-sub", missing.length === 1 ? "Còn 1 trạm chưa làm – chạm để làm nhé" : "Còn " + missing.length + " trạm chưa làm – chạm số để làm nhé") : null,
         missing.length ? list : null,
+        missing.length ? el("p.check-back", UI.icon("flag"), "Làm xong sẽ quay lại đây để nộp bài") : null,
         el("div.row-btns",
-          el("button.btn", { type: "button", on: { click: function () { go(missing.length ? missing[0] : 0); } } }, UI.icon("back"), "Xem lại"),
+          el("button.btn.review", { type: "button", on: { click: function () { go(missing.length ? missing[0] : 0, !!missing.length); } } }, UI.icon("back"), missing.length ? "Làm tiếp" : "Xem lại"),
           el("button.btn.coral.big.submit", { type: "button", on: { click: submit } }, UI.icon("flag"), "Nộp bài"))),
       el("div#net.net.hidden", "Đang chờ mạng…")));
     if (pendingN()) netBadge(true);
@@ -671,55 +722,139 @@
     }
   }
 
-  /* ---------- C8 · đã nộp – chờ cô kết thúc, bong bóng (bấm mới chơi; không điểm, không lưu) ---------- */
+  /* ---------- C8 · đã nộp – chờ thầy cô kết thúc + 2 TRÒ TOÁN NHỎ (🎨 #36, D50c + D51: cả hai, 2 nút) ----------
+     Thay trò bong bóng. Chạm là chơi; không điểm, không giờ, không lưu, không gửi gì. Chạy bằng chạm trên điện thoại (dọc hay ngang).
+       · "Ghép đôi bằng 10": chạm 2 ngôi sao cộng lại bằng 10 → hai sao nhập làm một "a + b = 10", rồi mọc cặp mới.
+       · "Tàu theo dãy số": dãy 4 hành tinh cách đều (+1, +2, +5, +10, +3, +4, −1, −2, −10) → chạm số tiếp theo, tàu bay sang hành tinh mới. */
   function showSubmitted() {
-    var field = el("div.bubble-field", { "aria-hidden": "true" });
-    var playBtn = el("button.btn.yellow.big.play-btn", { type: "button", on: { click: function () { startGame(); } } }, "Thổi bong bóng");
+    var field = el("div.mg-field");
+    var p1 = el("button.btn.yellow.big.play-btn.mg-go#mg-pairs", { type: "button", on: { click: function () { startGame("pairs"); } } }, UI.svg(MG_ICON.pairs, "ico"), "Ghép đôi bằng 10");
+    var p2 = el("button.btn.big.play-btn.mg-go.cyan#mg-seq", { type: "button", on: { click: function () { startGame("seq"); } } }, UI.svg(MG_ICON.seq, "ico"), "Tàu theo dãy số");
     var stopBtn = el("button.btn.stop-btn", { type: "button", on: { click: function () { stopGame(); paint(); } } }, UI.icon("close"), "Dừng");
-    var card = el("div.wait-card.sub-card", UI.mascot("happy", "bob big"), el("h1", "Bạn đã nộp bài!"), playBtn);
+    var card = el("div.wait-card.sub-card", UI.mascot("happy", "bob big"), el("h1", "Bạn đã nộp bài!"), el("div.mg-btns", p1, p2));
     var bar = el("div.game-bar", stopBtn);
     screen("s-sub in-test", el("div.center-screen.sub-screen", hills(), field, card, bar, clockNode("corner")));
     function paint() { var on = !!game; card.classList.toggle("hidden", on); bar.classList.toggle("hidden", !on); document.body.classList.toggle("playing", on); }
-    function startGame() { stopGame(); game = Bubbles(field); paint(); }
+    function startGame(kind) { stopGame(); game = MiniGame[kind](field); paint(); }
     paint();
     startPoll(APP_CONFIG.pollStudentMs); startTick();
   }
   function stopGame() { if (game) { game.stop(); game = null; } document.body.classList.remove("playing"); }
-  function Bubbles(host) {
-    var COLORS = ["var(--c-green)", "var(--c-yel)", "var(--c-coral)", "var(--c-cyan)"];
-    var timer = setInterval(spawn, 750), alive = true;
-    spawn(); spawn();
-    function spawn() {
-      if (!alive || host.querySelectorAll(".bubble:not(.pop)").length >= 12) return;
-      var size = 54 + Math.round(Math.random() * 46), dur = 7 + Math.random() * 5;
-      var b = el("span.bubble", { role: "presentation" });
-      b.style.width = b.style.height = size + "px";
-      b.style.left = (4 + Math.random() * 88) + "%";
-      b.style.setProperty("--c", COLORS[Math.floor(Math.random() * COLORS.length)]);
-      b.style.setProperty("--sway", (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 30) + "px");
-      b.style.animationDuration = dur + "s, " + (2 + Math.random() * 2) + "s";
-      b.addEventListener("pointerdown", function (e) { e.preventDefault(); pop(b); });
-      b.addEventListener("animationend", function (e) { if (e.animationName === "rise") b.remove(); });
-      host.appendChild(b);
-    }
-    function pop(b) {
-      if (b.classList.contains("pop")) return;
-      var r = b.getBoundingClientRect(), hr = host.getBoundingClientRect();
-      var cx = r.left - hr.left + r.width / 2, cy = r.top - hr.top + r.height / 2;
-      b.classList.add("pop");
-      for (var i = 0; i < 6; i++) {
-        var s = el("span.spark", "★"), a = i * Math.PI / 3;
-        s.style.left = cx + "px"; s.style.top = cy + "px"; s.style.color = b.style.getPropertyValue("--c");
-        s.style.setProperty("--dx", Math.cos(a) * 46 + "px"); s.style.setProperty("--dy", Math.sin(a) * 46 + "px");
-        host.appendChild(s);
-        setTimeout(function (n) { n.remove(); }.bind(null, s), 650);
-      }
-      setTimeout(function () { b.remove(); }, 300);
-    }
-    return { stop: function () { alive = false; clearInterval(timer); UI.clear(host); } };
-  }
+  var MG_ICON = {
+    pairs: '<svg viewBox="0 0 24 24"><path d="M8 3.2l1.6 3.4 3.7.4-2.8 2.5.8 3.6L8 11.3l-3.3 1.8.8-3.6L2.7 7l3.7-.4z" fill="currentColor"/><path d="M16 10.2l1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.8-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="currentColor"/></svg>',
+    seq: '<svg viewBox="0 0 24 24"><circle cx="4" cy="15" r="2.6" fill="currentColor"/><circle cx="11" cy="15" r="2.6" fill="currentColor"/><circle cx="18" cy="15" r="2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.4 1.8"/><path d="M11 3.5c2 1.6 2.8 3.6 2.8 6l-1.2 1.6h-3.2l-1.2-1.6c0-2.4.8-4.4 2.8-6z" fill="currentColor"/></svg>'
+  };
+  var MiniGame = (function () {
+    function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+    function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    var COLORS = ["var(--c-yel)", "var(--c-green)", "var(--c-cyan)", "var(--c-coral)"];
 
-  /* ---------- C9 · kết thúc: lời khen theo nỗ lực + sao + thời gian (không số câu đúng – D11) ---------- */
+    /* Ghép đôi bằng 10 */
+    function pairs(host) {
+      var TARGET = 10, N = 8, alive = true, sel = null, busy = false, timers = [];
+      var wrap = h("div", "mg mg-pairs");
+      wrap.appendChild(h("p", "mg-tip", "Chạm 2 ngôi sao cộng lại bằng " + TARGET));
+      var grid = h("div", "mg-grid"); wrap.appendChild(grid);
+      host.appendChild(wrap);
+      var vals = [];
+      for (var k = 0; k < N / 2; k++) { var a = rnd(1, TARGET - 1); vals.push(a, TARGET - a); }
+      shuffle(vals).forEach(function (v, i) {
+        var b = h("button", "mg-star"); b.type = "button"; b.setAttribute("aria-label", "Ngôi sao " + v);
+        b.innerHTML = ICO.star; b.appendChild(h("span", "mg-num", String(v)));
+        b.style.setProperty("--c", COLORS[i % COLORS.length]); b.style.setProperty("--d", (Math.random() * 3).toFixed(2) + "s");
+        b.dataset.v = v;
+        b.addEventListener("click", function () { pick(b); });
+        grid.appendChild(b);
+      });
+      function later(f, ms) { timers.push(setTimeout(function () { if (alive) f(); }, ms)); }
+      function pick(b) {
+        if (!alive || busy) return;
+        if (!sel) { sel = b; b.classList.add("on"); snd("tap"); return; }
+        if (sel === b) { b.classList.remove("on"); sel = null; return; }
+        var a = sel, sum = +a.dataset.v + +b.dataset.v; sel = null;
+        if (sum === TARGET) {
+          busy = true; b.classList.add("on"); snd("done");
+          var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+          var mx = (ra.left + rb.left) / 2 + ra.width / 2 - wr.left, my = (ra.top + rb.top) / 2 + ra.height / 2 - wr.top;
+          [a, b].forEach(function (c) { var r = c.getBoundingClientRect(); c.style.setProperty("--tx", (mx - (r.left - wr.left + r.width / 2)) + "px"); c.style.setProperty("--ty", (my - (r.top - wr.top + r.height / 2)) + "px"); c.classList.add("merge"); });
+          var burst = h("div", "mg-burst", a.dataset.v + " + " + b.dataset.v + " = " + TARGET); burst.style.left = mx + "px"; burst.style.top = my + "px"; wrap.appendChild(burst);
+          later(function () {
+            burst.remove();
+            var x = rnd(1, TARGET - 1), nv = shuffle([x, TARGET - x]);    // 2 sao thành 1 cặp mới → luôn còn cặp để ghép
+            [a, b].forEach(function (c, k) { c.classList.remove("merge", "on"); c.dataset.v = nv[k]; c.setAttribute("aria-label", "Ngôi sao " + nv[k]); c.querySelector(".mg-num").textContent = nv[k]; c.classList.add("pop-in"); });
+            later(function () { a.classList.remove("pop-in"); b.classList.remove("pop-in"); }, 500);
+            shuffle([].slice.call(grid.children)).forEach(function (c) { grid.appendChild(c); });   // xáo chỗ để cặp mới không đứng cạnh nhau
+            busy = false;
+          }, 900);
+        } else {
+          b.classList.add("on"); snd("tap");
+          [a, b].forEach(function (c) { c.classList.add("nope"); });
+          later(function () { [a, b].forEach(function (c) { c.classList.remove("nope", "on"); }); }, 520);
+        }
+      }
+      return { stop: function () { alive = false; timers.forEach(clearTimeout); wrap.remove(); } };
+    }
+
+    /* Tàu theo dãy số */
+    var RULES = [1, 2, 5, 10, 3, 4, -1, -2, -10];
+    function seq(host) {
+      var alive = true, busy = false, timers = [], planets = [], ans = null;
+      var wrap = h("div", "mg mg-seq");
+      wrap.appendChild(h("p", "mg-tip", "Chạm số tiếp theo"));
+      var track = h("div", "mg-track"), ship = h("div", "mg-ship"), pickRow = h("div", "mg-pick");
+      ship.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4c9 8 13 19 13 31l-6 9H25l-6-9C19 23 23 12 32 4z" fill="var(--c-white)"/><circle cx="32" cy="26" r="6" fill="var(--c-cyan)" stroke="var(--c-night)" stroke-width="3"/><path d="M19 35l-9 11 11 1zM45 35l9 11-11 1z" fill="var(--c-coral)"/><path d="M26 46h12l-6 13z" fill="var(--c-yel)" class="flame"/></svg>';
+      wrap.appendChild(track); wrap.appendChild(pickRow); track.appendChild(ship);
+      host.appendChild(wrap);
+      function round() {
+        if (!alive) return;
+        busy = false;
+        var step = RULES[rnd(0, RULES.length - 1)], start;
+        if (step > 0) start = step >= 10 ? rnd(0, 4) * 10 : rnd(1, 20);
+        else start = step <= -10 ? rnd(5, 9) * 10 : rnd(Math.abs(step) * 4 + 1, 30);      // dãy lùi: số cuối vẫn ≥ 0
+        var nums = [0, 1, 2, 3, 4].map(function (i) { return start + i * step; });
+        ans = nums[4];
+        [].slice.call(track.querySelectorAll(".mg-planet")).forEach(function (p) { p.remove(); });
+        planets = nums.map(function (n, i) {
+          var p = h("div", "mg-planet" + (i === 4 ? " q" : ""), i === 4 ? "?" : String(n));
+          p.style.setProperty("--c", COLORS[i % COLORS.length]); p.style.setProperty("--i", i);
+          track.appendChild(p); return p;
+        });
+        placeShip(3, false);
+        var opts = [ans];
+        [ans + step, ans - 1, ans + 1, ans - step * 2, ans + 2, nums[3]].forEach(function (c) { if (opts.length < 3 && c >= 0 && opts.indexOf(c) < 0) opts.push(c); });
+        while (opts.length < 3) { var z = ans + rnd(-5, 5); if (z >= 0 && opts.indexOf(z) < 0) opts.push(z); }
+        UI.clear(pickRow);
+        shuffle(opts).forEach(function (v, i) {
+          var b = h("button", "mg-opt", String(v)); b.type = "button"; b.style.setProperty("--c", COLORS[(i + 1) % COLORS.length]);
+          b.addEventListener("click", function () { choose(b, v); }); pickRow.appendChild(b);
+        });
+      }
+      function placeShip(i, anim) {
+        var p = planets[i]; if (!p) return;
+        ship.classList.toggle("fly", !!anim);
+        ship.style.left = (p.offsetLeft + p.offsetWidth / 2) + "px";
+        ship.style.top = (p.offsetTop - 6) + "px";
+      }
+      function choose(b, v) {
+        if (!alive || busy || b.classList.contains("dim")) return;
+        if (v === ans) {
+          busy = true; snd("done"); b.classList.add("right");
+          var q = planets[4]; q.textContent = String(ans); q.classList.remove("q"); q.classList.add("lit");
+          placeShip(4, true);
+          timers.push(setTimeout(round, 1500));
+        } else { snd("tap"); b.classList.add("nope", "dim"); timers.push(setTimeout(function () { b.classList.remove("nope"); }, 500)); }
+      }
+      round();
+      var ro = window.ResizeObserver ? new ResizeObserver(function () { if (!busy) placeShip(3, false); }) : null; if (ro) ro.observe(track);
+      return { stop: function () { alive = false; timers.forEach(clearTimeout); if (ro) ro.disconnect(); wrap.remove(); } };
+    }
+    return { pairs: pairs, seq: seq };
+  })();
+
+  /* ---------- C9 · kết thúc: SAO THEO SỐ CÂU ĐÚNG + lời khen theo sao + thời gian (🎨 #36, D50b + D51) ----------
+     Số câu đúng chỉ dùng để chọn 1/2/3 sao – KHÔNG hiện con số, không câu nào đúng/sai. Máy chủ trả praise.nCorrect (finish / getSession, hợp đồng 4.2).
+     Chưa có số (đang chờ máy chủ) → sao mờ chờ một chút; mất mạng / máy chủ cũ / Làm thử (không có đáp án) → sao theo nỗ lực như cũ. */
   function localPraise() {
     var qs = S.test ? S.test.questions : [], nq = qs.length, na = 0;
     qs.forEach(function (q) { var v = S.answers[q.id]; if (v != null && v !== "" && !(Array.isArray(v) && !v.length)) na++; });
@@ -729,19 +864,33 @@
       timeUsedMs: Math.max(0, Math.min(to - from, S.endsAt && from ? S.endsAt - from : Infinity)) };
   }
   function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+  var praiseTimer = null, praiseSung = false;
+  function praiseStars(p) {   // → {stars, final}
+    var nq = (p && p.nQuestions) || (S.test ? S.test.questions.length : 0);
+    var byCorrect = p ? starsFor(p.nCorrect, nq) : null;
+    if (byCorrect) return { stars: byCorrect, final: true };
+    var waiting = !PREVIEW && S.token && !S.praiseGaveUp && !(p && S.praise);   // máy chủ đã trả praise mà không có nCorrect = máy chủ cũ → khỏi chờ
+    if (waiting) return { stars: 0, final: false };
+    return { stars: Math.max(1, Math.min(3, (p && p.stars) || localPraise().stars)), final: true };
+  }
   function paintPraise() {
     var card = $(".praise-card"); if (!card) return;
-    var p = S.praise || localPraise(), set = PRAISE[p.effort] || PRAISE.some, name = S.user ? S.user.name : "";
-    var line = set.lines[hash(KEY + "|" + name) % set.lines.length].replace("{n}", p.nAnswered).split("{t}");
+    var p = S.praise || localPraise(), r = praiseStars(S.praise), name = S.user ? S.user.name : "";
     var stars = card.querySelector(".praise-stars");
     UI.clear(stars);
-    for (var i = 0; i < 3; i++) stars.appendChild(UI.svg(ICO.star, "pstar" + (i < p.stars ? " on" : "")));
-    card.querySelector("h1").textContent = set.title;
+    for (var i = 0; i < 3; i++) stars.appendChild(UI.svg(ICO.star, "pstar" + (i < r.stars ? " on" : "")));
+    card.classList.toggle("pending", !r.final);
     var lp = card.querySelector(".praise-line"); UI.clear(lp);
-    line.forEach(function (part, k) { if (k) lp.appendChild(el("b", name)); lp.appendChild(document.createTextNode(part)); });
+    if (r.final) {
+      var set = PRAISE[r.stars] || PRAISE[1];
+      card.querySelector("h1").textContent = set.title;
+      set.lines[hash(KEY + "|" + name) % set.lines.length].split("{t}").forEach(function (part, k) { if (k) lp.appendChild(el("b", name)); lp.appendChild(document.createTextNode(part)); });
+      if (praiseTimer) { clearTimeout(praiseTimer); praiseTimer = null; }
+      if (!praiseSung) { praiseSung = true; snd("praise", r.stars); }
+    } else card.querySelector("h1").textContent = "";
     var mins = Math.max(1, Math.round((p.timeUsedMs || 0) / 60000));
     card.querySelector(".time-num").textContent = mins + " phút";
-    card.dataset.effort = p.effort; card.dataset.stars = p.stars;
+    card.dataset.stars = r.final ? r.stars : "";
   }
   function showEnd() {
     S.ended = S.ended || S.phase === "ended";
@@ -749,9 +898,18 @@
     screen("s-done", el("div.center-screen.s-done-c", land(),
       el("div.wait-card.praise-card", el("div.praise-stars"), el("h1"), el("p.praise-line"), el("span.time-chip", ring, el("span.time-num")),
         PREVIEW ? null : el("div.end-actions", homeBtn()))));
+    praiseSung = false;
+    if (praiseTimer) clearTimeout(praiseTimer);
+    praiseTimer = setTimeout(function () { praiseTimer = null; if (!S.praise || starsFor(S.praise.nCorrect, S.praise.nQuestions || 1) == null) { S.praiseGaveUp = true; paintPraise(); } }, 9000);
     paintPraise();
-    var pc = $(".praise-card"); snd("praise", pc ? +pc.dataset.stars || 3 : 3);
-    if (!S.praise && S.token) UI.call("getSession", S.token).then(function (s) { if (s && s.progress && s.progress.praise) { S.praise = s.progress.praise; paintPraise(); } }, function () {});
+    function ask(again) {
+      if (!S.token || (S.praise && S.praise.nCorrect != null)) return;
+      UI.call("getSession", S.token).then(function (s) {
+        if (s && s.progress && s.progress.praise) { S.praise = s.progress.praise; paintPraise(); }
+        else if (again) setTimeout(function () { if ($(".praise-card")) ask(false); }, 3000);   // finish còn đang gửi → hỏi lại 1 lần
+      }, function () {});
+    }
+    if (!PREVIEW && (!S.praise || S.praise.nCorrect == null)) ask(true);
     if (S.token && pendingN() && Store.flush) Store.flush();
     if (UI.fullscreen.is()) setTimeout(function () { UI.fullscreen.exit(); }, 2500);
   }
@@ -789,7 +947,7 @@
     };
   }
   function bootPreview() {
-    document.title = "Làm thử · " + APP_NAME;
+    document.title = "Làm thử · " + APP_NAME; document.documentElement.classList.add("is-preview");
     app.parentNode.insertBefore(el("div.preview-banner", { role: "status" }, UI.icon("play"), "Làm thử"), app.nextSibling);
     showLoading();
     loadPreviewTest(PREVIEW).then(function (t) {

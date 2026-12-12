@@ -3,9 +3,10 @@ window.APP_CONFIG = Object.assign({
   store: "mock",            // "mock" (thử trong trình duyệt) | "sheet" (Google Apps Script, 💻 #3)
   sheetUrl: "",             // URL web app Apps Script khi store = "sheet"
   pollStudentMs: 5000,      // màn con hỏi trạng thái phòng khi đang làm (hợp đồng: 5 giây)
-  pollWaitMs: 4000,         // màn con lúc chờ cô / 3-2-1 (hợp đồng bản 3: ≤ 4 giây để kịp đếm)
+  pollWaitMs: 2500,         // màn con lúc chờ cô / 3-2-1 – 4.2 (#38): 2,5 giây (trước 4) vì Start nay +7 giây; poll lúc chờ không đọc Sheet
   studentUrl: "",           // link của buổi = studentUrl + "?p=<linkKey>" (trống = student.html cùng thư mục)
   pollTeacherMs: 10000,     // màn cô làm mới lưới (hợp đồng: 10–15 giây)
+  pollProgressMs: 4000,     // 4.2 (#38): màn cô – bảng tiến độ lúc đang làm bài gọi roomProgress (nhẹ, {v}) mỗi 4 giây
   onlineWindowMs: 20000,    // quá thời gian này không thấy con → chấm xám
   brand: "Fun Academy",
   appName: "Trạm Kiểm Tra Không Gian",  // #23 (D44a): tên app trên màn con (thay "App Test")
