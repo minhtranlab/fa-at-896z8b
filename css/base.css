@@ -125,13 +125,14 @@ button:disabled { cursor: default; }
 .col-grid .dcell.carry { width: calc(var(--cw) * .56); height: calc(var(--cw) * .56); font-size: calc(var(--cw) * .36); border: 2px dashed var(--line-2); border-radius: 50%; color: var(--warn); background: transparent; }
 .col-grid .dcell.carry.active { border: 3px solid var(--accent); }
 .col-hint { display: none; }
-.div-layout { display: flex; align-items: flex-start; font-weight: 800; }
+/* #43 (D52, DAC-TA luật chung 8): khung chia LUÔN NỐI LIỀN – 2 cột: số bị chia có viền PHẢI chạy suốt chiều cao (cột trái giãn theo cột phải),
+   số chia có viền DƯỚI bắt đầu ngay tại viền phải đó → không khe, không chồng, ở mọi cỡ chữ / mọi máy (thay cách lùi -15px của #23). */
+.div-layout { display: flex; align-items: stretch; font-weight: 800; }
 .div-layout .dg { font-size: calc(var(--cw) * .62); width: calc(var(--cw) * .8); text-align: center; display: inline-block; line-height: var(--cw); }
-.div-a { padding-right: 10px; }
-.div-right { border-left: 5px solid var(--text); padding-left: 10px; }
-/* #23 (D44f): gạch ngang chạy tới tận gạch đứng (lùi trái 15px = 10px đệm + 5px gạch) → 2 đường khít ở mọi cỡ */
-.div-b { border-bottom: 5px solid var(--text); padding-bottom: 2px; margin-bottom: 8px; min-width: calc(var(--cw) * 2.4); margin-left: -15px; padding-left: 15px; }
-.div-q { display: flex; gap: 6px; }
+.div-a { padding-right: 10px; border-right: 5px solid var(--text); }
+.div-right { padding-left: 0; }
+.div-b { border-bottom: 5px solid var(--text); padding: 0 0 2px 10px; margin-bottom: 8px; min-width: calc(var(--cw) * 2.4); }
+.div-q { display: flex; gap: 6px; padding-left: 10px; }
 .div-rest { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-weight: 800; }
 
 /* thẻ chọn (choice, tap): thẻ sáng kiểu sticker – hình bên trong đọc rõ */

@@ -33,30 +33,30 @@
 
   /* ---------- lỗi ---------- */
   UI.ERR = {
-    ROOM_NOT_FOUND: "Mã phòng chưa đúng.",
-    USER_NOT_FOUND: "Không thấy tên đăng nhập này.",
-    NOT_IN_CLASS: "Phòng này không phải của lớp bạn.",
-    WRONG_PASSWORD: "Sai mật khẩu.",
-    BAD_TOKEN: "Phiên đăng nhập đã hết. Đăng nhập lại nhé.",
-    ROOM_ENDED: "Phòng đã kết thúc.",
-    NOT_ALLOWED: "Tài khoản này không được làm việc này.",
-    NETWORK: "Mất mạng một chút – máy sẽ tự gửi lại.",
-    TIMEOUT: "Mạng chậm quá – máy sẽ tự gửi lại.",
-    NOT_STARTED: "Bài chưa bắt đầu.",
+    ROOM_NOT_FOUND: "Mã phòng chưa đúng. Bạn kiểm tra lại nhé.",
+    USER_NOT_FOUND: "Tên đăng nhập chưa đúng.",
+    NOT_IN_CLASS: "Đây không phải phòng của lớp bạn.",
+    WRONG_PASSWORD: "Mật khẩu chưa đúng.",
+    BAD_TOKEN: "Phiên đăng nhập đã hết hạn. Bạn đăng nhập lại nhé.",
+    ROOM_ENDED: "Bài đã hết giờ.",
+    NOT_ALLOWED: "Tài khoản này không được phép thực hiện thao tác này.",
+    NETWORK: "Mạng hơi yếu. Bài làm của bạn vẫn được giữ và máy sẽ tự gửi lại.",
+    TIMEOUT: "Mạng chậm quá. Máy sẽ tự gửi lại nhé.",
+    NOT_STARTED: "Bài chưa bắt đầu. Bạn đợi một chút nhé.",
     SUBMITTED: "Bạn đã nộp bài rồi.",
-    LOCKED: "Tài khoản tạm khoá vì nhập sai nhiều lần. Đợi một lúc nhé.",
-    BAD_TEST: "Không thấy bài kiểm tra này.",
-    BAD_QUESTION: "Không thấy câu hỏi này.",
+    LOCKED: "Bạn đã nhập sai nhiều lần. Hãy đợi một lát rồi thử lại nhé.",
+    BAD_TEST: "Không tìm thấy bài kiểm tra này.",
+    BAD_QUESTION: "Không tìm thấy câu hỏi này.",
     TOO_BIG: "Câu trả lời quá dài.",
-    BUSY: "Máy chủ đang bận – thử lại sau ít giây.",
+    BUSY: "Máy chủ đang bận. Bạn thử lại sau ít giây nhé.",
     LINK_NOT_FOUND: "Link chưa đúng.",
-    ROOM_CLOSED: "Phòng đã đóng.",
-    KICKED: "Tài khoản này vừa vào phòng trên máy khác.",
+    ROOM_CLOSED: "Phòng đã đóng rồi.",
+    KICKED: "Tài khoản của bạn vừa được dùng để vào bài trên máy khác.",
     NO_USERNAME: "Bạn gõ tên đăng nhập nhé.",
-    NO_PASSWORD: "Tài khoản chưa có mật khẩu – hỏi thầy cô nhé.",
-    DISABLED: "Tài khoản này đã tắt.",
+    NO_PASSWORD: "Tài khoản chưa có mật khẩu. Bạn hỏi thầy cô nhé.",
+    DISABLED: "Tài khoản này đang tạm ngừng hoạt động. Bạn hỏi thầy cô nhé.",
     ROOM_OPEN: "Lớp này đang có phòng mở.",
-    ERROR: "Có lỗi nhỏ. Thử lại nhé."
+    ERROR: "Có trục trặc nhỏ. Bạn thử lại nhé."
   };
   UI.errCode = function (e) { return (e && (e.code || e.error)) || "ERROR"; };
   UI.errText = function (e) { var c = UI.errCode(e); return UI.ERR[c] || (UI.ERR.ERROR + " (" + c + ")"); };
@@ -120,7 +120,7 @@
       '<circle class="ring-pie" cx="50" cy="50" r="' + R + '" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + C + ' ' + C + '" transform="rotate(-90 50 50)"/>' +
       '<circle class="orb-body" cx="50" cy="50" r="21"/><circle class="orb-crater" cx="43" cy="44" r="5"/><circle class="orb-crater" cx="57" cy="57" r="3.5"/><circle class="orb-crater" cx="58" cy="42" r="2.2"/>' +
       '<circle class="orb-moon" cx="50" cy="10" r="7.5" stroke-width="2.5"/></svg>', "tclock" + (cls ? " " + cls : ""));
-    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Đồng hồ");
+    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Thời gian làm bài");
     var pie = box.querySelector(".ring-pie"), moon = box.querySelector(".orb-moon");
     box._set = function (f) {
       f = Math.max(0, Math.min(1, f));

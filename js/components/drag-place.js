@@ -7,7 +7,7 @@
       var root = el("div.pp.pp-place");
       var slotsBox = el("div.pp-slots.n" + (q.slots || []).length + (q.figure ? ".with-fig" : "")), pool = el("div.pp-poolbox");
       var slots = (q.slots || []).map(function (s) {
-        var drop = el("span.drop", { "aria-label": "Ô thả" });
+        var drop = el("span.drop", { "aria-label": "Chỗ đặt thẻ" });
         // "…" trong câu → ô thả nằm ngay chỗ đó (vd "Điểm O là … của hình tròn.")
         var parts = String(s.label || "").split(/…|\.\.\./);
         var line = parts.length > 1

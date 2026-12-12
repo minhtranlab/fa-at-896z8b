@@ -119,6 +119,7 @@ body { background: var(--bg-grad), var(--bg); background-attachment: fixed; }
 
 /* ---------- nộp sớm → màn chờ + 2 TRÒ TOÁN NHỎ (🎨 #36, D50c + D51: Ghép đôi bằng 10 · Tàu theo dãy số; thay bong bóng) ---------- */
 .sub-screen { overflow: hidden; }
+.mg-lead { margin: -6px 0 2px; font-weight: 800; font-size: 20px; opacity: .85; }   /* #41 N-game */
 .mg-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 4px; }
 .mg-btns .mg-go { gap: 10px; }
 .mg-btns .mg-go .ico svg { width: 30px; height: 30px; }
@@ -266,6 +267,8 @@ body:not(.playing) .sub-screen > .mg-field { display: none; }   /* khung trò ch
 
 /* C4 · chờ cô (không trò chơi) */
 .wait-card .me { font-size: clamp(38px, 8vh, 64px); font-weight: 800; color: var(--text); line-height: 1; margin: 0; }
+.wait-hint { margin: 6px 0 0; font-weight: 700; font-size: 18px; opacity: .8; text-align: center; }   /* #41 C-wait */
+.wait-room.has-crew .wait-hint { font-size: 15px; }
 .in-ok { display: inline-flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 800; font-size: 22px; }
 .in-ok .ico { width: 34px; height: 34px; border-radius: 50%; background: var(--ok); color: var(--c-night); }
 .orbit-wait { position: relative; width: clamp(120px, 26vh, 200px); height: clamp(120px, 26vh, 200px); }

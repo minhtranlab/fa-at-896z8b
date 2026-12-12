@@ -1,0 +1,72 @@
+/* App Test – CÂU "RA GAME" (🎨 #43, D52). Đi cùng js/components/play.js + js/play/<kind>.js. Màn con + màn cô chữa bài.
+   Màu: token theme C; tranh trong cảnh dùng thêm bảng --p-* dưới đây (màu tranh mẫu Minh đã duyệt, mau-tro-choi.html bản 5). */
+.c20-play {
+  --p-ink: #361D46; --p-paper: var(--c-paper); --p-shelf: #DCD8F0; --p-hint: #8a86ad;
+  --p-wood: #a0663a; --p-wood-d: #7a4a28; --p-pole: #7a5233; --p-sea: #6FD3FF; --p-air: #e6f6ff; --p-skin: #F6C99B; --p-hair: #5a3a22;
+  --p-metal: #7a7093; --p-metal-d: #5c5472; --p-pan: #cfc9ea; --p-pan-d: #9c95c6;
+  --p-pump: #E8752A; --p-pump-l: #F39A3D;
+  --p-gold: #FCB515; --p-gold-d: #D99A06; --p-gold-l: #ffe08a;
+  --p-bag: #c58bf0; --p-bag-d: #8e55c4; --p-jar: #e6f6ff; --p-jar-d: #7fc4e6; --p-blush: #ff9fb5; --p-floor: #eef0fb;
+  --p-ruler: #FFF4D6; --p-ruler-d: #FCB515; --p-ruler-t: #8a6a20;
+  --p-pencil: #F28C38; --p-pencil-l: #f6a35f; --p-eraser: #F7B7C8; --p-band: #c9c3e6; --p-wood-tip: #F5D6A8;
+}
+
+/* #45A (D53): KHÔNG dòng hướng dẫn – chỉ có đề. Nút ↻ nằm TRONG khung cảnh, góc trên trái (mọi cảnh chừa trống góc này). */
+
+/* cảnh: khung giấy sáng, bo góc, viền trắng (như các hình trong đề) */
+.play-box { border-radius: 22px; overflow: hidden; background: var(--c-paper); border: 4px solid var(--c-white); box-shadow: var(--stk-shadow-sm); box-sizing: border-box; }
+.play-box .play-svg { overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.play-box .pl-txt { font-family: var(--f-kid); pointer-events: none; }
+.play-box > .play-tools { position: absolute; top: 4px; left: 4px; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+.play-tools .c20-tool { width: 44px; height: 44px; font-size: 16px; padding: .5em; }
+.play-tools .play-redo { background: var(--c-panel); color: var(--c-white); }
+.play-tools .c20-tool[aria-pressed="true"] { background: var(--c-cyan); color: var(--c-night); box-shadow: 0 0 0 5px var(--glow-cyan), var(--stk-shadow-sm); }
+
+/* vật kéo được: không cuộn trang khi chạm, sáng viền khi chọn (chạm–chạm) */
+.pl-drag { cursor: grab; touch-action: none; }
+.pl-dragging { cursor: grabbing; }
+.pl-sel { filter: drop-shadow(0 0 5px var(--c-yel)) drop-shadow(0 0 2px var(--c-yel)); }
+.pl-fly { transition: transform 1.2s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .pl-fly { transition: none; } }
+
+/* bố cục: số → cảnh + dòng ô trả lời, bàn phím bên cạnh / bên dưới (như cảnh 20-cau) */
+.c20-play .play-stack { gap: .35em; }
+.c20-play .play-hold { min-height: 120px; }
+/* đặt tính chia: cảnh to ở trên · bảng đặt tính + bàn phím một hàng ở dưới */
+.c20-play .c20-body.col { flex-direction: column; align-items: stretch; gap: .5em; }
+.c20-play .c20-body.col > .play-hold { flex: 1 1 auto; min-height: 0; }
+.play-colrow { flex: none; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 3vw, 40px); }
+.play-colrow > .play-console { flex: 0 0 auto; }
+.play-row { display: flex; align-items: center; gap: clamp(10px, 2vw, 26px); height: 100%; min-height: 0; }
+.play-row > .play-hold { flex: 1 1 60%; height: 100%; }
+.play-row > .play-ans { flex: 0 1 auto; min-width: 0; }
+
+@media (orientation: portrait) and (max-width: 600px) {
+  /* cảnh rộng hết bề ngang, cao theo tỉ lệ W:H của kind (play.js đặt aspect-ratio) – không ép chiều cao, trang cuộn nếu cần, không chồng lên bàn phím */
+  .stage .c20-play .c20-body.col, .stage .c20-play .c20-body.row { flex: none; }
+  .stage .c20-play .c20-body.col > .play-hold, .stage .play-row > .play-hold { flex: none; width: 100%; height: auto; min-height: 0; }
+  .stage .play-colrow { flex-direction: column; gap: .35em; }
+  /* đặt tính: cảnh thấp hơn chút + khung gọn để bàn phím (cả 2 hàng) nằm trong màn, không phải cuộn */
+  .stage .c20-play.qtype-column { gap: .3em; }
+  .stage .c20-play .c20-body.col { gap: .35em; }
+  .stage .c20-play .c20-body.col > .play-hold { max-height: 26vh; }   /* #45A: hết hàng hint → cảnh cao hơn */
+  .stage .play-colrow > .play-console { padding: .25em 1em .35em; }
+  .stage .play-colrow .div-rest { margin-top: 4px; }
+  .stage .play-row { flex-direction: column; align-items: stretch; height: auto; }
+}
+/* màn ngang cao (iPad, laptop): cảnh TO bên trái · ô trả lời + bàn phím bên phải (khác cảnh 20-cau: kéo thả cần cảnh to – góp ý B) */
+@media (orientation: landscape) and (min-height: 600px) {
+  .c20-play .c20-body.num { flex-direction: row; align-items: stretch; gap: clamp(16px, 3vw, 36px); }
+  .c20-play .c20-body.num > .play-stack { flex: 1 1 auto; }
+  .c20-play .c20-body.num > .ans-pad { align-self: center; }
+  .c20-play .c20-body.col { flex-direction: row; align-items: stretch; gap: clamp(16px, 3vw, 36px); }
+  .c20-play .c20-body.col > .play-hold { flex: 1 1 auto; height: auto; }
+  .c20-play .play-colrow { flex-direction: column; gap: 14px; }
+}
+@media (max-height: 520px) {   /* đt ngang: cảnh | bảng đặt tính | bàn phím một hàng */
+  /* cảnh rất nhỏ (~200 px): khung chừa dải trống bên trái cho ↻ → nút vẫn TRONG khung, góc trên trái, không đè hình (luật 8) */
+  .play-box { padding-left: 46px; }
+  .play-box > .play-tools { top: 2px; left: 0; }
+  .c20-play .c20-body.col { flex-direction: row; }
+  .c20-play .c20-body.col > .play-hold { flex: 1 1 50%; height: 100%; }
+}

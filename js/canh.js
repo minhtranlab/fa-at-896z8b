@@ -52,8 +52,9 @@
     };
     self.fit = function (host) {   // vừa khung cha, giữ tỉ lệ W:H; cỡ chữ neo theo tỉ lệ
       var r = host.getBoundingClientRect(); if (!r.width || !r.height) return;
-      var w = Math.min(r.width, r.height * W / H), h = w * H / W;
-      box.style.width = w + "px"; box.style.height = h + "px";
+      var padL = parseFloat(getComputedStyle(box).paddingLeft) || 0;   // #45A: khung cảnh game ở màn thấp chừa dải trái cho nút ↻ (css/play.css) – cảnh 20-cau: 0
+      var w = Math.min(r.width - padL, r.height * W / H), h = w * H / W;
+      box.style.width = (w + padL) + "px"; box.style.height = h + "px";
       box.style.setProperty("--k", (w / W).toFixed(4));
       box.style.fontSize = Math.max(16, Math.min(30, 30 * w / W * 1.15)) + "px";
       /* #36: cảnh nhỏ (điện thoại dọc) mà chữ không nhỏ hơn 16px → ô trả lời / nút neo trong cảnh có thể lòi ra mép: kéo vào trong khung */
@@ -486,8 +487,15 @@
   }
   function mount(q, host, saved, opts) {
     opts = opts || {};
+    if (opts.readOnly) return null;
+    /* #43 (🎲 #40, D52): câu có trường `play` → cảnh GAME (js/components/play.js + js/play/<kind>.js) thay cho cảnh 20-cau.
+       Không có `play` (hoặc play.js chưa nạp / lỗi) → như cũ. */
+    if (q && q.play && q.play.kind && !opts.noPlay && window.Play && QTypes[q.type]) {
+      var pv = null; try { pv = Play.mount(q, host, saved, opts, KIT); } catch (e) { if (window.console) console.warn("Play: bỏ cảnh game " + q.id + " – " + e.message); }
+      if (pv) return pv;
+    }
     var S = SC[q && q.id];
-    if (opts.readOnly || !usable(q, S)) return null;
+    if (!usable(q, S)) return null;
     var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
     function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
     var view, inst;
@@ -538,5 +546,7 @@
     }
   }
 
-  window.Canh = { mount: mount, reward: reward, has: function (q) { return usable(q, SC[q && q.id]); } };
+  /* bộ dựng cảnh dùng chung cho play.js (#43) */
+  var KIT = { Box: Box, fitInto: fitInto, holder: holder, numberAns: numberAns, typeAns: typeAns, figParts: figParts, nestFig: nestFig, panel: panel, ART: ART, txt: txt, esc: esc };
+  window.Canh = { mount: mount, reward: reward, kit: KIT, has: function (q) { return !!(q && q.play && q.play.kind && window.Play) || usable(q, SC[q && q.id]); } };
 })();

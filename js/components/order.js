@@ -8,7 +8,7 @@
       var root = el("div.pp.pp-order"), row = el("div.order-row"), pool = el("div.pp-poolbox");
       var slots = [], value = {};
       for (var i = 0; i < n; i++) {
-        var drop = el("span.drop.order-drop", { "aria-label": "Ô số " + (i + 1) });
+        var drop = el("span.drop.order-drop", { "aria-label": "Chỗ đặt thẻ " + (i + 1) });
         var cell = el("div.order-cell", drop, el("span.order-num", String(i + 1)));
         if (i > 0) row.appendChild(el("span.order-arrow", "→"));
         row.appendChild(cell);

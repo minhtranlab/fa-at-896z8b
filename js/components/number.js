@@ -9,7 +9,7 @@
     blanks.forEach(function (b) {
       var grp = el("span.blank");
       if (b.before) grp.appendChild(el("span.blank-txt", b.before));
-      var box = el("span.blank-box", { "aria-label": "Ô trống" + (b.label ? " " + b.label : "") });
+      var box = el("span.blank-box", { "aria-label": "Ô điền số" + (b.label ? " " + b.label : "") });
       box.style.minWidth = (Math.max(2, b.width || 3) * 0.75 + 0.9) + "em";
       grp.appendChild(box);
       if (b.label) grp.appendChild(el("span.blank-txt", b.label));

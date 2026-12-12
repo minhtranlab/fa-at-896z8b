@@ -1,0 +1,106 @@
+/* 🎨 #43A → #45A · kind "balance" – câu 17 CÂN THĂNG BẰNG (DAC-TA bản 7 "Câu 17"; mẫu mau-tro-choi.html Q17, Minh OK 12/12).
+   play: {kind:"balance", item:{name, g, side:"L"|"R"}, weights:[1000, 500, 200]}
+   · quả bí nằm sẵn trên đĩa (side), KHÔNG kéo được; 3 quả cân nằm trên MẶT ĐẤT dưới cân (lệch khỏi chân cân), to nhỏ theo khối lượng.
+     KHÔNG có chữ "Kệ quả cân" (Minh 15:39) – trong cảnh chỉ có chữ trên quả cân.
+   · kéo (hoặc chạm quả cân → chạm đĩa) lên đĩa trái/phải, chuyển đĩa; thả chỗ khác (không phải đĩa) → quả cân TRƯỢT về chỗ của nó trên đất.
+     Mọi di chuyển trượt mượt (không nhảy). Nhiều quả trên 1 đĩa: xếp ngang, thu nhỏ cho vừa đĩa.
+   · bên nặng hạ xuống, nghiêng CỐ ĐỊNH ±9° (không theo độ chênh – không đoán số); bằng nhau → ngang, trục xanh. Đĩa luôn treo thẳng.
+   · ↻ = về hình ban đầu: chỉ quả bí trên cân, 3 quả cân trượt về đất, cân về nghiêng như lúc đầu.
+   · hình không đè nhau (luật 8): dây treo đĩa là khung "mái nhà" + 2 dây đứng ở mép đĩa → không cắt qua vật / chữ trên đĩa. */
+(function () {
+  "use strict";
+  function label(g) { return g >= 1000 && g % 1000 === 0 ? g / 1000 + " kg" : g + " g"; }
+  var RIM = 100, ON = 85;   // vành đĩa thấp hơn điểm treo RIM; vật trên đĩa nằm trong ±ON (dây đứng ở ±92)
+  Play.register("balance", {
+    W: 600, H: 450,
+    build: function (K) {
+      var P = K.play, svg = K.svg, el = K.el;
+      var item = P.item || { name: "bí", g: 800, side: "L" }, side0 = item.side === "R" ? "R" : "L";
+      var ws = (P.weights || [1000, 500, 200]).slice(0, 5).sort(function (a, b) { return b - a; });
+      el("rect", { x: 0, y: 0, width: 600, height: 450, fill: "--p-paper", "data-bg": 1 }, svg);
+      el("rect", { x: 40, y: 398, width: 520, height: 14, rx: 7, fill: "--p-shelf", "data-bg": 1 }, svg);   // mặt đất
+      el("polygon", { points: "300,330 262,372 338,372", fill: "--p-ink" }, svg);
+      el("rect", { x: 294, y: 150, width: 12, height: 185, rx: 4, fill: "--p-ink" }, svg);
+      var beam = el("rect", { x: 100, y: 144, width: 400, height: 12, rx: 6, fill: "--p-ink" }, svg);
+      var pivot = el("circle", { cx: 300, cy: 150, r: 12, fill: "--c-yel" }, svg);
+      var pans = {};
+      ["L", "R"].forEach(function (s) {
+        var g = el("g", {}, svg);
+        el("path", { d: "M0 0 V12 M-92 " + RIM + " V30 L0 12 L92 30 V" + RIM, fill: "none", stroke: "--p-ink", "stroke-width": 3, "stroke-linejoin": "round" }, g);
+        el("path", { d: "M-96 " + RIM + " H96 Q84 " + (RIM + 26) + " 0 " + (RIM + 26) + " Q-84 " + (RIM + 26) + " -96 " + RIM + "Z", fill: "--p-pan", stroke: "--p-pan-d", "stroke-width": 2 }, g);
+        pans[s] = g;
+      });
+      /* quả bí (cố định trên đĩa) */
+      var pk = el("g", { "class": "pl-item", "data-ov": "qua-bi" }, svg);
+      el("ellipse", { cx: -26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk); el("ellipse", { cx: 26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk);
+      el("ellipse", { cx: 0, cy: -35, rx: 28, ry: 36, fill: "--p-pump-l" }, pk); el("rect", { x: -5, y: -80, width: 10, height: 16, rx: 3, fill: "--c-green" }, pk);
+      var items = { pk: { g: pk, w: 112, m: item.g } }, ids = [];
+      /* quả cân: to nhỏ theo khối lượng */
+      var sizeOf = function (m) { var t = Math.min(1, Math.max(0, Math.sqrt(m / 1000))); return { w: Math.round(52 + 34 * t), h: Math.round(38 + 28 * t) }; };
+      ws.forEach(function (m, i) {
+        var id = "w" + i, sz = sizeOf(m), g = el("g", { "class": "pl-weight", "data-id": id }, svg), vis = el("g", { "data-ov": "qua-can-" + label(m).replace(" ", "") }, g);
+        el("rect", { x: -9, y: -sz.h - 12, width: 18, height: 14, rx: 4, fill: "--p-metal-d" }, vis);
+        el("path", { d: "M" + (-sz.w / 2) + " 0 L" + (sz.w / 2) + " 0 L" + (sz.w * 0.38) + " " + (-sz.h) + " L" + (-sz.w * 0.38) + " " + (-sz.h) + "Z", fill: "--p-metal" }, vis);
+        var hw = Math.max(sz.w + 10, 84), hh = Math.max(sz.h + 22, 80);
+        el("rect", { x: -hw / 2, y: -hh + 4, width: hw, height: hh, fill: "transparent", "class": "pl-hit" }, g);   // vùng chạm to (đt dọc ≈ 50×47 px)
+        K.text(vis, 0, -sz.h * 0.34, label(m), { "font-size": sz.w > 70 ? 19 : 16, fill: "--c-white" });
+        items[id] = { g: g, w: sz.w, m: m }; ids.push(id);
+        K.drag(g, {
+          start: function () { K.select(null); drag = id; },
+          move: function (p) { dp = p; },
+          drop: function (p) { loc[id] = where(p); drag = null; dp = null; },
+          tap: function () { if (K.sel === id) K.select(null); else K.select(id, g); }
+        });
+      });
+      /* chỗ trên mặt đất: hai bên chân cân, lệch khỏi chân cân và không nằm dưới đĩa */
+      var slots = {}, XS = [115, 205, 480, 395, 550];
+      ids.forEach(function (id, i) { slots[id] = XS[i % XS.length]; });
+      var loc = {}, drag = null, dp = null, ang = -9, cp = {}, panPos = { L: { x: 100, y: 150 }, R: { x: 500, y: 150 } };
+      function where(p) {
+        var d = function (s) { return Math.hypot(p.x - panPos[s].x, p.y - (panPos[s].y + RIM - 30)); };
+        var dl = d("L"), dr = d("R");
+        if (Math.min(dl, dr) < 130) return dl < dr ? "L" : "R";
+        return "S";   // không phải đĩa → trượt về đất
+      }
+      K.onPlace(function (id, p) { loc[id] = where(p); });
+      function sum(s) { return ids.filter(function (k) { return loc[k] === s; }).reduce(function (a, k) { return a + items[k].m; }, 0) + (s === side0 ? item.g : 0); }
+      function put(k, c) { items[k].g.setAttribute("transform", "translate(" + c[0].toFixed(2) + " " + c[1].toFixed(2) + ") scale(" + c[2].toFixed(3) + ")"); }
+      function step(dt, snap) {
+        var L = sum("L"), R = sum("R"), tg = L === R ? 0 : (R > L ? 9 : -9), f = Math.min(1, 0.12 * dt / 16);
+        ang = K.reduced || snap ? tg : ang + (tg - ang) * f;
+        if (Math.abs(tg - ang) < 0.01) ang = tg;
+        var a = ang * Math.PI / 180;
+        beam.setAttribute("transform", "rotate(" + ang.toFixed(3) + " 300 150)");
+        pivot.style.fill = L === R ? "var(--c-green)" : "var(--c-yel)";
+        panPos = { L: { x: 300 - 200 * Math.cos(a), y: 150 - 200 * Math.sin(a) }, R: { x: 300 + 200 * Math.cos(a), y: 150 + 200 * Math.sin(a) } };
+        /* chỗ đích của từng vật (đĩa hoặc đất) → vật trượt tới đó mượt */
+        var T = {};
+        ["L", "R"].forEach(function (s) {
+          pans[s].setAttribute("transform", "translate(" + panPos[s].x.toFixed(2) + " " + panPos[s].y.toFixed(2) + ")");
+          var on = (s === side0 ? ["pk"] : []).concat(ids.filter(function (k) { return loc[k] === s && drag !== k; }));
+          var tot = on.reduce(function (acc, k) { return acc + items[k].w + 4; }, -4), sc = Math.min(1, ON * 2 / Math.max(tot, 1)), x = panPos[s].x - tot * sc / 2;
+          on.forEach(function (k) { var w = items[k].w * sc; T[k] = [x + w / 2, panPos[s].y + RIM + 1, sc]; x += w + 4 * sc; });
+        });
+        ids.forEach(function (k) { if (loc[k] === "S" && drag !== k) T[k] = [slots[k], 398, 1]; });
+        put("pk", T.pk);
+        var g2 = Math.min(1, 0.22 * dt / 16);
+        ids.forEach(function (k) {
+          if (drag === k && dp) { cp[k] = [dp.x, dp.y + 30, 1]; K.top(items[k].g); }
+          else if (!cp[k] || K.reduced || snap) cp[k] = T[k].slice();
+          else for (var i = 0; i < 3; i++) { cp[k][i] += (T[k][i] - cp[k][i]) * g2; if (Math.abs(T[k][i] - cp[k][i]) < 0.05) cp[k][i] = T[k][i]; }
+          put(k, cp[k]);
+        });
+      }
+      K.frame(step);
+      var first = true;
+      return {
+        /* ↻: về hình ban đầu – lần đầu đặt ngay; các lần sau quả cân trượt về đất, cân nghiêng về như lúc đầu (mượt) */
+        reset: function () { ids.forEach(function (k) { loc[k] = "S"; }); drag = null; dp = null; K.select(null); if (first) { ang = -9; step(16, true); first = false; } },
+        state: function () {
+          var pos = {}; ids.forEach(function (k) { pos[k] = cp[k] ? [Math.round(cp[k][0]), Math.round(cp[k][1])] : null; });
+          return { L: sum("L"), R: sum("R"), loc: Object.assign({}, loc), ang: ang, pos: pos, home: Object.assign({}, slots) };
+        }
+      };
+    }
+  });
+})();
