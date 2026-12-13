@@ -159,7 +159,8 @@
     G.token = r.token; G.user = r.user; if (!V4) LS.setItem("apptest.gv", JSON.stringify(G)); return true;
   }
   function onFail(box) { return function (e) { if (UI.errCode(e) === "BAD_TOKEN") return logout(); if (box) { UI.clear(box); box.appendChild(el("p.err", errText(e))); } else toastErr(e); }; }
-  function canAct() { return G.user && G.user.role !== "admin"; }
+  function canAct() { return G.user && G.user.role !== "admin"; }            // host phòng thi live: cô / thầy phụ trách (admin: không)
+  function canAssign() { return !!G.user; }                                     // #66 (D72, Code.gs 4.6): giao bài về nhà – cả admin
 
   /* ---------- T1 đăng nhập ---------- */
   function showLogin() {
@@ -276,13 +277,12 @@
       UI.clear(head);
       if (c.openRoom) head.appendChild(rejoinBand(c));
       var btns = el("div.titlerow");
-      if (canAct()) {
+      if (canAct())
         btns.appendChild(el("button.gb.primary.big", { type: "button", disabled: c.canHost === false && !c.openRoom ? null : null, on: { click: function () {
           if (c.openRoom) return go("#/phong/" + c.openRoom.code);
           go("#/lop/" + cid + "/de");
         } } }, ic("play"), "Làm test trên lớp"));
-        btns.appendChild(el("a.gb.big", { href: "#/lop/" + cid + "/nha" }, ic("home"), "Giao bài về nhà"));
-      }
+      if (canAssign() && c.canAssign !== false) btns.appendChild(el("a.gb.big", { href: "#/lop/" + cid + "/nha" }, ic("home"), "Giao bài về nhà"));
       if (QL) { QL.classButtons(X, cid).forEach(function (b) { btns.appendChild(b); }); QL.classPanel(X, cid, mg); }
       head.appendChild(el("div.classhead", el("div", el("h1", c.name), el("p.sub", (c.teacherName ? c.teacherName + " · " : "") + kids.length + " bạn")), el("div.sp"), btns));
       // Bài đã thi (+ bài về nhà)
@@ -727,7 +727,7 @@
         var stt = !joined ? el("span.mut", "vắng") : s.submitted ? el("span.st.nop", "Đã nộp") : el("span.pill.late", "chưa làm tới " + nr + " câu");
         tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), el("td", stt), el("td", joined ? dotsOf(s.marks) : ""),
           el("td.r", joined ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(mx))] : el("span.mut", "–")), el("td.r.mut", joined ? mins(s.timeMs) : "–"),
-          el("td.r", joined ? el("a.lnk", { href: "#/bai/" + code + "/" + s.id }, "Xem bài") : canAct() ? el("a.lnk", { href: "#/lop/" + rs.classId + "/nha?ban=" + s.id }, "Giao bài về nhà") : null)));
+          el("td.r", joined ? el("a.lnk", { href: "#/bai/" + code + "/" + s.id }, "Xem bài") : canAssign() ? el("a.lnk", { href: "#/lop/" + rs.classId + "/nha?ban=" + s.id }, "Giao bài về nhà") : null)));
       });
       var side = el("aside.side", el("h2", "Câu cần xem lại"));
       if (stats) {
