@@ -65,10 +65,14 @@
   };
 
   /* ---------- Chọn – đặt (kéo thả hoặc chạm–chạm) cho drag_place, order ---------- */
+  var REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   function PickPlace(root, cfg) {
-    // cfg: { items:[{id,text,svg}], slots:[{id, node(drop zone), capacity}], pool(node), value:{slotId:[ids]}, readOnly, onChange }
+    // cfg: { items:[{id,text,svg}], slots:[{id, node(drop zone), capacity}], pool(node), value:{slotId:[ids]}, readOnly, onChange,
+    //        tapFill (#48, D54 – chỉ "order"): CHẠM thẻ ở dưới → bay vào ô trống KẾ TIẾP; chạm thẻ trong ô → về chỗ cũ ở dưới (thẻ khác không dồn);
+    //                 ô trống kế tiếp có lớp .next (viền sáng nhẹ). Kéo–thả giữ như cũ. }
     var self = this;
     this.cfg = cfg; this.sel = null; this.chips = {}; this.where = {};
+    this.rank = {}; cfg.items.forEach(function (it, i) { self.rank[it.id] = i; });
     cfg.items.forEach(function (it) {
       var chip = el("button.chip", { type: "button", "data-id": it.id, "aria-label": it.text || it.id });
       if (it.svg) chip.appendChild(UI.svg(it.svg, "chip-pic"));
@@ -99,7 +103,27 @@
   PickPlace.prototype.inSlot = function (sid) { var w = this.where; return Object.keys(w).filter(function (id) { return w[id] === sid; }); };
   PickPlace.prototype.move = function (id, sid) {
     this.where[id] = sid;
+    if (!sid && this.cfg.tapFill) {   // về đúng chỗ cũ ở dưới (theo thứ tự thẻ ban đầu), không xếp cuối hàng
+      var self = this, r = this.rank[id], after = null;
+      Array.prototype.some.call(this.cfg.pool.querySelectorAll(".chip"), function (c) { if (self.rank[c.dataset.id] > r) { after = c; return true; } return false; });
+      this.cfg.pool.insertBefore(this.chips[id], after);
+      return;
+    }
     (sid ? this.slotMap[sid].node : this.cfg.pool).appendChild(this.chips[id]);
+  };
+  /* ô trống kế tiếp (theo thứ tự ô 1 → n) */
+  PickPlace.prototype.nextEmpty = function () {
+    var self = this, s = this.cfg.slots.filter(function (s) { return self.inSlot(s.id).length < self.cap(s.id); })[0];
+    return s ? s.id : null;
+  };
+  /* bay ngắn (≤ 220 ms, kiểu FLIP): đo chỗ cũ → đổi DOM → trượt từ chỗ cũ về chỗ mới. Máy bật giảm chuyển động → không bay. */
+  PickPlace.prototype.fly = function (id, fn) {
+    var c = this.chips[id], ok = !REDUCED && c && typeof c.animate === "function", b = ok && c.getBoundingClientRect();
+    fn();
+    if (!ok) return;
+    var a = c.getBoundingClientRect(), dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+    if (Math.abs(dx) + Math.abs(dy) < 2) return;
+    try { c.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "translate(0,0)" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" }); } catch (e) {}
   };
   PickPlace.prototype.select = function (id) {
     if (this.sel && this.chips[this.sel]) this.chips[this.sel].classList.remove("picked");
@@ -123,7 +147,11 @@
   };
   PickPlace.prototype.refresh = function () {
     var self = this;
-    Object.keys(this.slotMap).forEach(function (sid) { self.slotMap[sid].node.classList.toggle("filled", self.inSlot(sid).length > 0); });
+    var nx = this.cfg.tapFill && !this.cfg.readOnly ? this.nextEmpty() : null;
+    Object.keys(this.slotMap).forEach(function (sid) {
+      self.slotMap[sid].node.classList.toggle("filled", self.inSlot(sid).length > 0);
+      self.slotMap[sid].node.classList.toggle("next", sid === nx);   // ô thẻ sẽ vào khi chạm
+    });
     this.cfg.pool.classList.toggle("empty", Object.keys(this.where).every(function (id) { return self.where[id]; }));
   };
   PickPlace.prototype.value = function () {
@@ -136,6 +164,10 @@
   };
   PickPlace.prototype.bindChip = function (chip, id) {
     var self = this, st = null;
+    /* #48: iPhone Safari / trình duyệt trong Zalo (WebKit) – chạm thẻ rồi kéo hay bị hiểu thành CUỘN TRANG → pointercancel giữa chừng, thẻ "nhảy".
+       Chặn cuộn ngay từ touchstart trên thẻ (như K.drag của play.js); touch-action:none (css) vẫn giữ. Thẻ là <button> → bàn phím vẫn bấm được. */
+    chip.addEventListener("touchstart", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    chip.addEventListener("touchmove", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
     chip.addEventListener("pointerdown", function (e) {
       if (e.button > 0) return;
       st = { x: e.clientX, y: e.clientY, drag: false, ghost: null, pid: e.pointerId };
@@ -173,7 +205,9 @@
       } else if (!cancel) self.tap(id);
     }
     chip.addEventListener("pointerup", function (e) { end(e, false); });
+    /* bị huỷ (máy giành cử chỉ / mất bắt pointer): thẻ đứng yên chỗ cũ, bỏ bóng, không đặt, không coi là chạm */
     chip.addEventListener("pointercancel", function (e) { end(e, true); });
+    chip.addEventListener("lostpointercapture", function (e) { if (st && e.pointerId === st.pid) end(e, true); });
     chip.addEventListener("click", function (e) { if (e.detail === 0) self.tap(id); }); // bàn phím (Enter/Space)
     function dropAt(x, y) {
       var n = document.elementFromPoint(x, y);
@@ -183,7 +217,16 @@
     }
   };
   PickPlace.prototype.tap = function (id) {
-    var w = this.where[id];
+    var w = this.where[id], self = this;
+    if (this.cfg.tapFill) {   // #48 (D54): chạm là đi – không chọn, không chạm–chạm
+      this.select(null);
+      var to = w ? null : this.nextEmpty();
+      if (!w && !to) return;
+      this.fly(id, function () { self.move(id, to); });
+      this.refresh();
+      if (this.cfg.onChange) this.cfg.onChange();
+      return;
+    }
     if (this.sel && this.sel !== id) {
       if (w) { this.place(this.sel, w); return; }          // chạm thẻ trong ô → đặt thẻ đang cầm vào ô đó
     }

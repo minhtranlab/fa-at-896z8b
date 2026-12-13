@@ -1,4 +1,5 @@
-/* Loại câu "order": xếp thẻ theo thứ tự vào các ô 1..n (kéo hoặc chạm–chạm). value: ["i3","i1","i2","i4"] */
+/* Loại câu "order": xếp thẻ theo thứ tự vào các ô 1..n. value: ["i3","i1","i2","i4"]
+   #48 (D54, góp ý cô Nhung): CHẠM thẻ ở dưới → thẻ bay vào ô trống kế tiếp (ô đó sáng viền); chạm thẻ trong ô → về chỗ cũ ở dưới. Kéo–thả vẫn được. */
 (function () {
   var el = UI.el;
   QTypes.order = {
@@ -19,7 +20,7 @@
       root.appendChild(el("div.order-wrap", row, hint));
       root.appendChild(el("div.pp-poolwrap", el("span.pp-pool-label", opts.readOnly ? "" : "Thẻ:"), pool));
       host.appendChild(root);
-      var pp = new QTypes._PickPlace(root, { root: root, items: items, slots: slots, pool: pool, value: value, readOnly: opts.readOnly, onChange: opts.onChange });
+      var pp = new QTypes._PickPlace(root, { root: root, items: items, slots: slots, pool: pool, value: value, readOnly: opts.readOnly, onChange: opts.onChange, tapFill: true });
       return {
         getValue: function () { var v = pp.value(); return slots.map(function (s) { return (v[s.id] || [])[0] || ""; }); },
         isComplete: function () { var v = pp.value(); return slots.every(function (s) { return (v[s.id] || []).length > 0; }); },

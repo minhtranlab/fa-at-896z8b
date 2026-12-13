@@ -169,6 +169,10 @@ button:disabled { cursor: default; }
 }
 .has-pick .drop:not(.filled), .drop.over, .pp-pool.over { border-style: solid; background: var(--glow-yel); }
 .drop.filled { border-color: transparent; }
+/* #48 (D54): câu xếp thứ tự – ô trống KẾ TIẾP (thẻ chạm sẽ bay vào đây) có viền sáng nhẹ */
+.drop.next:not(.filled) { border-style: solid; box-shadow: 0 0 0 5px var(--glow-yel); animation: drop-next 1.6s ease-in-out infinite alternate; }
+@keyframes drop-next { from { box-shadow: 0 0 0 3px var(--glow-yel); } to { box-shadow: 0 0 0 8px var(--glow-yel); } }
+@media (prefers-reduced-motion: reduce) { .drop.next:not(.filled) { animation: none; } }
 .drop.shake { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .pp-poolwrap { display: flex; align-items: center; gap: .5em; border-top: 2px solid var(--line); padding-top: .4em; }

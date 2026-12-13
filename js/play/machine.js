@@ -2,7 +2,7 @@
    play: {kind:"machine", card:"35"}            (câu 6)   · {kind:"machine", card:"?", out:"60"} (câu 19)
          ops: ["giảm 5 đơn vị","giảm 3 lần"] (không bắt buộc – mặc định đọc text.op trong `figure` cũ của 📝)
    · 2 máy, mỗi máy một màu (máy 1 cam, máy 2 xanh lá), biển tên to bên ngoài nối bằng cột vào máy: "Máy <phép>".
-   · ô "số đưa vào" trống, ô "số ra" trống; thẻ nằm dưới ô "số đưa vào", mũi tên chỉ vào ô.
+   · ô "số đưa vào" trống; ô "số ra" trống (câu 6) hoặc hiện sẵn `out` (câu 19, #48); thẻ nằm dưới ô "số đưa vào", mũi tên chỉ vào ô.
    · kéo thẻ vào ô "số đưa vào" (hoặc chạm thẻ → chạm ô) → máy chạy, bánh răng quay; thẻ đi qua máy 1 ra thành "?" (KHÔNG hiện số giữa),
      qua máy 2 vẫn "?" (câu 6) hoặc thành `out` (câu 19 – số đề đã cho); dừng ở ô "số ra". ↻ làm lại. */
 (function () {
@@ -38,7 +38,9 @@
       for (var i = 0; i < 9; i++) m += '<circle class="k-line3" cx="' + (134 + i * 41.5).toFixed(1) + '" cy="233" r="4"/>';
       m += "</g>";
       [[IN, "số đưa vào", "o-vao"], [OUT, "số ra", "o-ra"]].forEach(function (a) {
-        m += '<g data-ov="' + a[2] + '"><rect class="mc-slot" x="' + (a[0] - 40) + '" y="' + (BY - 35) + '" width="80" height="70" rx="14"/>' + T(a[0], BY - 46, a[1], 17, "mc-dim") + "</g>";
+        /* #48 (D54, cô Nhung): câu 19 cho sẵn số ra (`out`) → hiện "60" trong ô "số ra" NGAY TỪ ĐẦU (trước chỉ hiện khi thẻ chạy tới) */
+        var given = a[2] === "o-ra" && out != null ? T(a[0], BY + 10, out, 30, "mc-ink mc-out") : "";
+        m += '<g data-ov="' + a[2] + '"><rect class="mc-slot" x="' + (a[0] - 40) + '" y="' + (BY - 35) + '" width="80" height="70" rx="14"/>' + T(a[0], BY - 46, a[1], 17, "mc-dim") + given + "</g>";
       });
       [["coral", "corald"], ["green", "greend"]].forEach(function (c, k) {
         var x = MX[k], op = ops[k];
@@ -63,6 +65,7 @@
       var card = el("g", { "class": "mc-card" }, svg);
       card.innerHTML = '<rect class="pl-hit" x="-44" y="-36" width="88" height="72" fill="transparent"/><rect data-ov="the" class="mc-face" x="-34" y="-27" width="68" height="54" rx="12"/>' + T(0, 11, card0, 28);
       var face = card.querySelector(".mc-face"), ct = card.querySelector("text"), st = "wait", t = 0, pos = { x: HX, y: HY };
+      var given = bg.querySelector(".mc-out");   // số ra đề cho (câu 19): thẻ chạy tới nơi thì thẻ "là" số đó → ẩn số in sẵn (không 2 số chồng nhau)
       function place() { card.setAttribute("transform", "translate(" + pos.x + " " + pos.y + ")"); }
       function inSlot(p) { return Math.hypot(p.x - IN, p.y - BY) < 85; }
       function run() { K.select(null); face.removeAttribute("data-ov"); st = "run"; t = 0; pos = { x: IN, y: BY }; place(); }
@@ -74,7 +77,7 @@
         if (out != null && x - IN > 375) ct.textContent = out;
         card.style.opacity = MX.some(function (g) { return Math.abs(x - g) < 58; }) ? 0 : 1;
         for (var i = 0; i < gears.length; i++) gears[i].setAttribute("transform", "rotate(" + (t * 720).toFixed(1) + ")");
-        if (t >= 1) { st = "end"; card.style.opacity = 1; }
+        if (t >= 1) { st = "end"; card.style.opacity = 1; if (given) given.style.visibility = "hidden"; }
       });
       K.drag(card, {
         start: function () { if (st === "wait") { K.select(null); K.top(card); } },
@@ -85,7 +88,7 @@
       K.onPlace(function (id, p) { if (id === "card" && st === "wait" && inSlot(p)) run(); });
       return {
         reset: function () {
-          st = "wait"; t = 0; card.style.opacity = 1; face.setAttribute("data-ov", "the"); ct.textContent = card0; pos = { x: HX, y: HY }; place();
+          st = "wait"; t = 0; card.style.opacity = 1; if (given) given.style.visibility = ""; face.setAttribute("data-ov", "the"); ct.textContent = card0; pos = { x: HX, y: HY }; place();
           for (var i = 0; i < gears.length; i++) gears[i].removeAttribute("transform");
         },
         state: function () { return st; }   // chỉ cho máy kiểm

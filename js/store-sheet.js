@@ -31,6 +31,7 @@
      Store.savedLogin() · Store.forgetLogin() · Store.logout(token?) · me · myHome · joinByCode(token, code) · joinHomework(token, key)
      (tự gửi deviceId; token phòng trả về dùng cho getSession/saveAnswer/poll/finish/startMine như bản 3 – hàng đợi giữ theo bạn + phòng).
    Bản 4.2 (#38, D50): roomProgress (tiến độ nhẹ, {v} → {same:true}) · answerKey / answerKeyUrl (PDF đáp án chỉ cho cô/thầy/admin) · praise.nCorrect.
+   Bản 4.3 (#49, D55): manageOverview · manageClass (mật khẩu học sinh) · saveStudent · saveTeacher · saveClass – admin + thầy phụ trách.
    Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
      thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
 (function (root) {
@@ -475,6 +476,14 @@
       studentAnswers: staff("studentAnswers"),
       exportRoom: function (token, code) { return call("exportRoom", [token, code], { tries: 3, timeout: 60000 }); },
       getTest: staff("getTest"),
+
+      /* 4.3 (#49, D55): admin + thầy phụ trách quản lý lớp, thầy cô, học sinh (cô: NOT_ALLOWED). Đọc: thử lại an toàn.
+         Ghi: chỉ thử lại khi chắc máy chủ CHƯA làm (BUSY) – khỏi thêm 2 lần. Mật khẩu học sinh CHỈ có trong manageClass – store không lưu gì xuống máy. */
+      manageOverview: function (token) { return call("manageOverview", [token], { tries: 3, timeout: 20000 }); },
+      manageClass: function (token, classId) { return call("manageClass", [token, classId], { tries: 3, timeout: 20000 }); },
+      saveStudent: function (token, p) { return call("saveStudent", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
+      saveTeacher: function (token, p) { return call("saveTeacher", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
+      saveClass: function (token, p) { return call("saveClass", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
 
       /* 3.2: làm nóng máy chủ – 1 lần mỗi khoá ({}, {linkKey}, {code}). Chạy nền, lỗi bỏ qua (máy chủ 3.1 chưa có warmUp). */
       warmUp: function (o) {
