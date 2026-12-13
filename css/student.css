@@ -321,6 +321,10 @@ body:not(.playing) .sub-screen > .mg-field { display: none; }   /* khung trò ch
 .time-chip .tclock { width: 30px; height: 30px; }
 .land { left: 0; right: 0; bottom: 0; height: clamp(120px, 26vh, 240px); pointer-events: none; z-index: 0; }
 .land svg { width: 100%; height: 100%; display: block; }
+/* #63 (M26): mặt cười + cờ tách khỏi hình mặt trăng (không bị cắt trên màn rộng). Vành trăng (đỉnh elip, y = 130/260 của hình "slice")
+   cách đáy = 130 × max(rộng/1024, cao/260) = max(12.695vw, 50%) · hình .land-me (160×120) có vành ở y = 80 → đáy hình thấp hơn vành 1/4 bề rộng */
+.land .land-me { --me: clamp(92px, 15vh, 150px); position: absolute; left: 50%; width: var(--me); height: calc(var(--me) * .75);
+  bottom: calc(max(12.695vw, 50%) - var(--me) * .25); transform: translateX(-45%); overflow: visible; }
 .land .l-body { fill: var(--c-panel); } .land .l-rim { fill: none; stroke: var(--c-line); stroke-width: 6; } .land .l-crater { fill: var(--c-deep); }
 .land .l-pole { stroke: var(--c-white); stroke-width: 5; stroke-linecap: round; } .land .l-flag { fill: var(--c-yel); }
 @media (prefers-reduced-motion: reduce) { .praise-stars .pstar.on, .count-num.pop, .inapp-arw .arw, .inapp-zalo::after, .orbit-wait .moon { animation: none !important; } }

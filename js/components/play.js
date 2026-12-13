@@ -378,6 +378,27 @@
       }
       K = makeKit(q, W, H, B, ctx.off);
       K.saved = saved; K.changed = ctx.changed; K.h = el; K.view = view; K.L1 = true; K.host = html ? B.box : null;
+      /* #63 (M26 "to hơn, dùng hết chỗ"): K.fit(node, {max, min}) – kind HTML vẽ ở cỡ gốc (cỡ đt), lõi PHÓNG/CO cả khối (CSS zoom) cho vừa
+         chỗ lõi chia cho cảnh (K.host): to nhất có thể nhưng không quá `max` lần, không nhỏ hơn `min` lần; tự tính lại khi khung đổi cỡ.
+         node nên rộng theo nội dung (width: max-content) để đo đúng bề ngang. Không bao giờ tràn khung → không đè, không cuộn (D53). */
+      K.fit = function (node, o) {
+        o = o || {}; var max = o.max || 2, min = o.min || 0.6, raf = 0;
+        function run() {
+          raf = 0; if (!node.isConnected || !K.host) return;
+          node.style.zoom = "";
+          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = node.offsetHeight, cw = node.offsetWidth;
+          if (hh < 40 || ww < 40 || !ch || !cw) return;
+          var z = Math.max(min, Math.min(max, (hh - 6) / ch, (ww - 8) / cw));
+          if (Math.abs(z - 1) > 0.01) node.style.zoom = z.toFixed(3);
+          node._fitZ = z;
+        }
+        function later() { if (!raf) raf = requestAnimationFrame(run); }
+        if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.host); ctx.off.push(function () { ro.disconnect(); }); }
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+        ctx.off.push(function () { if (raf) cancelAnimationFrame(raf); });
+        run();
+        return run;
+      };
       if (own) {
         ans = el("div.play-panel"); K.panel = ans;
         inst = { getValue: function () { try { return api && api.getValue ? api.getValue() : saved; } catch (e) { return saved; } },

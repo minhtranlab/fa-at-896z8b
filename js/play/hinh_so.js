@@ -14,27 +14,18 @@
   };
   var CSS =
     ".play-hinh-so .hs-wrap{display:flex;flex-direction:column;align-items:center;gap:0;width:100%}" +
-    ".play-hinh-so .hs-card{background:var(--c-paper,#FBFAFF);color:var(--c-night,#0b1035);border:4px solid var(--c-white,#fff);border-radius:20px;padding:10px 22px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--stk-shadow-sm,0 5px 0 rgba(11,16,53,.45))}" +
-    ".play-hinh-so .hs-eq{display:grid;grid-template-columns:52px 30px 52px 30px 56px;align-items:center;justify-items:center;font:800 34px/1 var(--f-kid,inherit)}" +
-    ".play-hinh-so .hs-ic{position:relative;width:48px;height:48px;display:inline-block}" +
+    ".play-hinh-so .hs-card{background:var(--c-paper,#FBFAFF);color:var(--c-night,#0b1035);border:4px solid var(--c-white,#fff);border-radius:20px;padding:12px 26px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--stk-shadow-sm,0 5px 0 rgba(11,16,53,.45))}" +
+    ".play-hinh-so .hs-eq{display:grid;grid-template-columns:66px 38px 66px 38px 74px;align-items:center;justify-items:center;font:800 44px/1 var(--f-kid,inherit)}" +
+    ".play-hinh-so .hs-ic{position:relative;width:62px;height:62px;display:inline-block}" +
     ".play-hinh-so .hs-ic svg{position:absolute;inset:0;width:100%;height:100%}" +
-    ".play-hinh-so .hs-ic b{position:absolute;inset:0;display:grid;place-items:center;font:800 24px/1 var(--f-kid,inherit);color:var(--c-night,#0b1035);padding-top:2px}" +
-    ".play-hinh-so .hs-ic.tamgiac b{padding-top:14px;font-size:21px}" +
-    ".play-hinh-so .hs-ask{display:grid;grid-template-columns:repeat(3,auto);gap:clamp(12px,4vw,34px);margin-top:18px;padding-top:16px;border-top:3px dashed var(--c-line-2,#4a56b8);justify-content:center;width:100%}" +
-    ".play-hinh-so .hs-ask>div{display:grid;grid-template-columns:40px 30px auto;align-items:center;justify-items:center;font:800 30px/1 var(--f-kid,inherit)}" +
-    ".play-hinh-so .hs-ask .hs-ic{width:38px;height:38px}" +
-    ".play-hinh-so .hs-ask .blank-box{min-width:56px;height:56px;font-size:32px;display:inline-grid;place-items:center;box-sizing:border-box}" +
+    ".play-hinh-so .hs-ic b{position:absolute;inset:0;display:grid;place-items:center;font:800 31px/1 var(--f-kid,inherit);color:var(--c-night,#0b1035);padding-top:3px}" +
+    ".play-hinh-so .hs-ic.tamgiac b{padding-top:18px;font-size:27px}" +
+    ".play-hinh-so .hs-ask{display:grid;grid-template-columns:repeat(3,auto);gap:16px;margin-top:18px;padding-top:16px;border-top:3px dashed var(--c-line-2,#4a56b8);justify-content:center;width:max-content}" +
+    ".play-hinh-so .hs-ask>div{display:grid;grid-template-columns:38px 24px auto;align-items:center;justify-items:center;font:800 30px/1 var(--f-kid,inherit)}" +
+    ".play-hinh-so .hs-ask .hs-ic{width:34px;height:34px}" +
+    ".play-hinh-so .hs-ask .blank-box{min-width:56px;height:56px;font-size:32px;line-height:1;padding:.05em 0 0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}" +
     ".play-hinh-so .hs-pop{animation:hs-pop .32s ease-out}@keyframes hs-pop{50%{transform:scale(1.25)}}" +
-    "@media (max-width:420px){.play-hinh-so .hs-eq{grid-template-columns:44px 26px 44px 26px 50px;font-size:30px}.play-hinh-so .hs-ic{width:42px;height:42px}" +
-    ".play-hinh-so .hs-ask>div{grid-template-columns:32px 26px auto;font-size:28px}.play-hinh-so .hs-ask .hs-ic{width:30px;height:30px}.play-hinh-so .hs-ask .blank-box{min-width:52px;height:52px}}" +
-    /* màn thấp (đt dọc Zalo 390×664 – vùng hình chỉ ~217 px): gọn lại; còn thiếu thì JS co vừa khung (zoom) */
-    "@media (max-height:740px){.play-hinh-so .hs-card{padding:4px 16px;gap:2px;border-width:3px}.play-hinh-so .hs-eq{font-size:28px;grid-template-columns:40px 24px 40px 24px 46px}" +
-    ".play-hinh-so .hs-ic{width:38px;height:38px}.play-hinh-so .hs-ic b{font-size:21px}.play-hinh-so .hs-ask{margin-top:8px;padding-top:8px}.play-hinh-so .hs-ask .blank-box{height:48px}}" +
-    /* iPad / màn to: thẻ và ô to hơn cho dễ nhìn */
-    "@media (min-width:900px) and (min-height:700px){.play-hinh-so .hs-card{padding:14px 30px;gap:12px}.play-hinh-so .hs-eq{grid-template-columns:68px 40px 68px 40px 70px;font-size:44px}" +
-    ".play-hinh-so .hs-ic{width:62px;height:62px}.play-hinh-so .hs-ic b{font-size:30px}.play-hinh-so .hs-ic.tamgiac b{padding-top:18px;font-size:26px}" +
-    ".play-hinh-so .hs-ask{margin-top:26px;padding-top:22px;gap:18px}.play-hinh-so .hs-ask>div{grid-template-columns:44px 30px auto;font-size:36px}.play-hinh-so .hs-ask .hs-ic{width:42px;height:42px}" +
-    ".play-hinh-so .hs-ask .blank-box{min-width:60px;height:64px;font-size:36px}}" +
+    /* #63 (M26): bỏ các cỡ theo màn – hình + phép tính TO HƠN, DÙNG HẾT CHỖ: K.fit (lõi) phóng/co cả khối cho vừa khung (zoom ≤ 2,2) */
     "@media (prefers-reduced-motion:reduce){.play-hinh-so .hs-pop{animation:none}}";
 
   function shapeOfText(t) {
@@ -91,19 +82,27 @@
         map.forEach(function (m) { last[m.id] = K.num.value(m.id); });
       }
       K.num.on(function () { paint(true); });
-      /* vừa khung: nội dung cao hơn chỗ lõi chia cho cảnh → co cả khối (zoom: ô số + chữ co theo, không đè đề / bàn phím) */
-      function fit() {   // co cả khối nếu cao hơn chỗ lõi chia, hoặc hàng hỏi rộng hơn khung
-        wrap.style.zoom = "";
-        var hh = K.host.clientHeight, ch = wrap.scrollHeight, ww = K.host.clientWidth, cw = Math.max(ask.scrollWidth, card.offsetWidth), z = 1;
-        if (hh > 40 && ch > hh) z = (hh - 2) / ch;
-        if (ww > 40 && cw > ww) z = Math.min(z, (ww - 2) / cw);
-        if (z < 1) wrap.style.zoom = Math.max(0.6, z).toFixed(3);
+      /* vừa khung (#63, M26 "to hơn, dùng hết chỗ"): hàng hỏi (ô trả lời) phóng TRƯỚC – to tới 1,7 lần, không quá ~45 % chiều cao, không dưới 0,75;
+         thẻ phép tính bằng hình lấy HẾT phần còn lại (tới 2,4 lần). Không bao giờ tràn khung (không đè, không cuộn – D53). */
+      var raf = 0;
+      function fit() {
+        raf = 0; if (!wrap.isConnected) return;
+        card.style.zoom = ""; ask.style.zoom = "";
+        var hh = K.host.clientHeight, ww = K.host.clientWidth;
+        if (hh < 40 || ww < 40) return;
+        var aw = ask.offsetWidth, ah = ask.offsetHeight + 18, cw = card.offsetWidth, chh = card.offsetHeight + 6;
+        var za = Math.max(0.75, Math.min(1.7, (ww - 8) / aw, hh * 0.45 / ah));
+        var zc = Math.max(0.5, Math.min(2.4, (ww - 8) / cw, (hh - 6 - ah * za) / chh));
+        if (Math.abs(za - 1) > 0.01) ask.style.zoom = za.toFixed(3);
+        if (Math.abs(zc - 1) > 0.01) card.style.zoom = zc.toFixed(3);
       }
-      if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe(K.host); }
-      requestAnimationFrame(fit);
+      function later() { if (!raf) raf = requestAnimationFrame(fit); }
+      if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.host); }
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+      fit();
       return {
         reset: function () { paint(false); fit(); },
-        destroy: function () { if (ro) ro.disconnect(); },
+        destroy: function () { if (ro) ro.disconnect(); if (raf) cancelAnimationFrame(raf); },
         played: function () {
           if (K.reduced) return;
           shown.forEach(function (o, i) { o.n.classList.remove("hs-pop"); o.n.style.animationDelay = i * 70 + "ms"; void o.n.offsetWidth; o.n.classList.add("hs-pop"); });

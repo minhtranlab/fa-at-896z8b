@@ -170,14 +170,18 @@
     });
     paint(); return b;
   }
+  /* #63 (D68): con thấy tên đề KHÔNG có phần ngoặc cuối ("Toán 1 – Đề 1 (dễ)" → "Toán 1 – Đề 1"); màn cô giữ nguyên tên đầy đủ */
+  function kidTitle(t) { return String(t || "").replace(/\s*\([^()]*\)\s*$/, "").trim(); }
   function hills() {
     return UI.svg('<svg viewBox="0 0 1440 220" preserveAspectRatio="none"><path class="h-body" d="M0 120 Q720 0 1440 120 V220 H0Z"/><path class="h-rim" d="M0 120 Q720 0 1440 120"/><ellipse class="h-crater" cx="420" cy="150" rx="70" ry="14"/><ellipse class="h-crater" cx="1040" cy="165" rx="44" ry="10"/><ellipse class="h-crater" cx="820" cy="120" rx="26" ry="6"/></svg>', "hills");
   }
+  /* #63 (M26): màn cuối – mặt cười + cờ là hình RIÊNG (.land-me), không nằm trong hình mặt trăng: hình mặt trăng "slice" theo bề ngang
+     nên trên màn rộng (máy tính, iPad) phần trên bị cắt mất nửa mặt cười. css/student.css đặt .land-me đứng đúng trên vành trăng. */
   function land() {
-    return UI.svg('<svg viewBox="0 0 1024 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><ellipse class="l-body" cx="512" cy="430" rx="760" ry="300"/><ellipse class="l-rim" cx="512" cy="430" rx="760" ry="300"/>' +
-      '<ellipse class="l-crater" cx="300" cy="200" rx="46" ry="12"/><ellipse class="l-crater" cx="760" cy="215" rx="30" ry="8"/><ellipse class="l-crater" cx="610" cy="180" rx="18" ry="5"/>' +
-      '<path class="l-pole" d="M548 150 V60"/><path class="l-flag" d="M550 62 h46 l-10 13 l10 13 h-46z"/><g transform="translate(450 70)">' +
-      (!PREVIEW && hasAv(myAv()) ? avSvg(myAv(), S.user && S.user.name) : UI.mascotSVG("happy")).replace("<svg ", '<svg width="96" height="96" ') + "</g></svg>", "land");
+    var me = (!PREVIEW && hasAv(myAv()) ? avSvg(myAv(), S.user && S.user.name) : UI.mascotSVG("happy")).replace("<svg ", '<svg x="10" y="20" width="96" height="96" ');
+    return UI.svg('<svg class="land-moon" viewBox="0 0 1024 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><ellipse class="l-body" cx="512" cy="430" rx="760" ry="300"/><ellipse class="l-rim" cx="512" cy="430" rx="760" ry="300"/>' +
+      '<ellipse class="l-crater" cx="300" cy="200" rx="46" ry="12"/><ellipse class="l-crater" cx="760" cy="215" rx="30" ry="8"/><ellipse class="l-crater" cx="610" cy="180" rx="18" ry="5"/></svg>' +
+      '<svg class="land-me" viewBox="0 0 160 120" aria-hidden="true"><path class="l-pole" d="M108 100 V10"/><path class="l-flag" d="M110 12 h46 l-10 13 l10 13 h-46z"/>' + me + "</svg>", "land");
   }
   var ICO = {
     dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="3.3" fill="currentColor"/><circle cx="12" cy="12" r="3.3" fill="currentColor"/><circle cx="19" cy="12" r="3.3" fill="currentColor"/></svg>',
@@ -277,7 +281,7 @@
     var eye = el("button.eye-btn#lg-eye", { type: "button", "aria-label": "Hiện mật khẩu", on: { click: function () {
       var show = pass.type === "password"; pass.type = show ? "text" : "password"; eye.classList.toggle("on", show); eye.setAttribute("aria-label", show ? "Ẩn mật khẩu" : "Hiện mật khẩu"); } } }, UI.svg(ICO.eye));
     var errP = el("p.err-line.hidden#lg-err", { role: "alert" });
-    var go = el("button.btn.primary.big#lg-go", { type: "submit" }, "Vào ", UI.icon("next"));
+    var go = el("button.btn.primary.big#lg-go", { type: "submit" }, "Đăng nhập ", UI.icon("next"));   // #63 (M26, nhờ của #62): "Vào" → "Đăng nhập"
     var form = el("form.login-card", { novalidate: true, autocomplete: "on" },
       el("div.login-brand", UI.mascot("happy", "bob"), el("h1", APP_NAME)),
       el("div.login-fields",
@@ -299,7 +303,7 @@
       }).catch(function (er) {
         go.disabled = false; go.classList.remove("busy");
         var c = UI.errCode(er);
-        errP.textContent = c === "NETWORK" || c === "TIMEOUT" ? "Mạng hơi chậm. Bạn bấm Vào lần nữa nhé." : UI.errText(er); errP.classList.remove("hidden");
+        errP.textContent = c === "NETWORK" || c === "TIMEOUT" ? "Mạng hơi chậm. Bạn bấm Đăng nhập lần nữa nhé." : UI.errText(er); errP.classList.remove("hidden");
         form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
         if (c === "WRONG_PASSWORD") { pass.value = ""; pass.focus(); } else if (c === "USER_NOT_FOUND") user.select();
       });
@@ -399,7 +403,7 @@
       var tag = { "new": ["Làm bài", "go"], doing: ["Làm tiếp", "doing"], submitted: ["Đã nộp", "done"], closed: ["Hết hạn", "off"] }[w.state] || ["", "off"];
       var meta = [w.minutes ? w.minutes + " phút" : "", w.state === "new" && w.dueAt ? "Hạn " + hwDate(w.dueAt) : ""].filter(Boolean).join(" · ");
       list.appendChild(el("button.hw-item.st-" + w.state, { type: "button", disabled: !can, "data-key": w.key, on: { click: function () { joinHw(w, this); } } },
-        UI.svg(ICO.planet, "hw-ico"), el("span.hw-txt", el("b", w.testTitle || "Bài kiểm tra"), meta ? el("small", meta) : null),
+        UI.svg(ICO.planet, "hw-ico"), el("span.hw-txt", el("b", kidTitle(w.testTitle) || "Bài kiểm tra"), meta ? el("small", meta) : null),
         el("span.hw-tag." + tag[1], w.state === "submitted" ? UI.icon("check") : null, tag[0], can ? UI.icon("next") : null)));
     });
     if (!list.firstChild) list.appendChild(el("p.hw-empty", "Chưa có bài nào"));
@@ -408,7 +412,7 @@
       el("button.text-btn.hub-out#logout", { type: "button", on: { click: logout } }, "Đăng xuất"));
     screen("s-hub", el("div.hub", top, el("div.hub-body", codeSec, el("section.hub-hw", el("h2", "Bài về nhà"), list))));
     if (h.resume && !lastRoom()) codeSec.insertBefore(el("button.btn.primary.big.resume-room#resume-room", { type: "button", on: { click: function () { this.disabled = true; joinCode(h.resume.code, function (e) { UI.toast(UI.errText(e), "warn"); showHub(); }); } } },
-      UI.icon("play"), "Làm tiếp · " + (h.resume.testTitle || "")), codeSec.firstChild);
+      UI.icon("play"), "Làm tiếp · " + kidTitle(h.resume.testTitle)), codeSec.firstChild);
     document.addEventListener("keydown", onKeyDown); document.addEventListener("paste", onPaste);
   }
   /* vào phòng trên lớp bằng mã (fail = null → lỗi thì về trang của bạn) */
@@ -597,7 +601,7 @@
       });
     });
     screen("s-wait s-home", el("div.center-screen", hills(), el("div.wait-card", el("div.orbit-wait", meIcon("me-big", "bob"), el("span.moon")),
-      el("p.me", S.test && S.test.title || S.user.name), go,
+      el("p.me", S.test && kidTitle(S.test.title) || S.user.name), go,
       el("button.text-btn#back-hub", { type: "button", on: { click: function () { dropSession(); resetRoom(); showHub(); } } }, "Để sau"))));
   }
 
@@ -1060,7 +1064,7 @@
         setTiming(PS._start()); showCount();
       });
       screen("s-wait s-home s-preview", el("div.center-screen", hills(), el("div.wait-card", el("div.orbit-wait", UI.mascot("happy", "bob"), el("span.moon")),
-        el("p.me", t.title || ""), go)));
+        el("p.me", kidTitle(t.title)), go)));
     }, function () { showMsg("nopreview"); });
   }
 

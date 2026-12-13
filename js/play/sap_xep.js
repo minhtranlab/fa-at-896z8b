@@ -32,7 +32,8 @@
       var svg = K.svg, el = K.el, q = K.q, items = q.items || [], n = items.length;
       if (n < 2 || n > 6) throw new Error("sap_xep: số thẻ lạ");
       el("rect", { x: 0, y: 0, width: W, height: H, fill: "#FBFAFF", "data-bg": "1" }, svg);
-      var step = Math.min(100, 500 / n), sx = items.map(function (_, i) { return 300 + (i - (n - 1) / 2) * step; });
+      /* #63 (M26): ô đầu (vàng) lòi ra ngoài băng – băng bắt đầu từ x = 70 (chừa góc ↻) nên bước ô ≤ 440 / n: mọi ô nằm TRONG băng (5 ô → bước 88) */
+      var step = Math.min(100, 440 / n), sx = items.map(function (_, i) { return 300 + (i - (n - 1) / 2) * step; });
       var bx0 = sx[0] - step / 2 - 10, bx1 = sx[n - 1] + step / 2 + 10;
       bx0 = Math.max(70, Math.min(bx0, 300 - 230)); bx1 = Math.min(570, Math.max(bx1, 300 + 230));
       el("rect", { x: bx0, y: 102, width: bx1 - bx0, height: 104, rx: 20, fill: "#4a4a6a", "data-bg": "1" }, svg);

@@ -24,16 +24,19 @@
   Play.register("chuoi", {
     html: true,
     build: function (K) {
+      /* #63 (M26): TO hơn + GIỐNG PDF – số nằm GIỮA ô (line-height 1, căn giữa cả 2 chiều, ô đầu và ô trống cùng một kiểu),
+         mũi tên nằm đúng ĐƯỜNG GIỮA ô, nối mép ô này sang mép ô kia; phép tính (cam) nằm trên mũi tên. Cỡ gốc = đt; K.fit phóng cả hàng
+         cho vừa chỗ trống (máy tính/iPad to gần gấp đôi, đt dọc co lại nếu hẹp – chữ số không dưới ~32 px). */
       K.style("chuoi", [
-        ".cu-row { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; font-weight: 800; --cell: clamp(46px, 12.5vw, 76px); }",
-        ".cu-row .l1-cell, .cu-start { width: var(--cell); min-width: var(--cell); height: calc(var(--cell) * .92); min-height: 0; padding: 0; font-size: calc(var(--cell) * .68); border-radius: 14px; box-sizing: border-box; }",
-        ".cu-start { display: grid; place-items: center; background: #FFF1C9; color: var(--c-night); border: 3px solid var(--c-yel); }",
-        ".cu-ar { display: flex; flex-direction: column; align-items: center; width: clamp(40px, 11vw, 84px); flex: none; }",
-        ".cu-ar b { color: var(--c-coral); font-size: clamp(18px, 5vw, 26px); line-height: 1.1; margin-bottom: 4px; white-space: nowrap; }",
-        ".cu-ar i { display: block; width: 78%; height: 4px; border-radius: 2px; background: var(--c-dim); position: relative; }",
-        ".cu-ar i::after { content: ''; position: absolute; right: -3px; top: -6px; border-left: 11px solid var(--c-dim); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }",
-        ".cu-ar.glow i, .cu-ar.glow i::after { background: var(--c-yel); border-left-color: var(--c-yel); }",
-        ".cu-ar.glow i::after { background: transparent; }"
+        ".cu-row { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; width: max-content; font-weight: 800; --cell: 64px; }",
+        ".cu-row .l1-cell, .cu-start { width: var(--cell); min-width: var(--cell); height: calc(var(--cell) * .88); min-height: 0; padding: .05em 0 0; margin: 0;",
+        "  font-size: calc(var(--cell) * .62); line-height: 1; border-radius: 14px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; }",
+        ".cu-start { background: #FFF1C9; color: var(--c-night); border: 3px solid var(--c-yel); }",
+        ".cu-ar { position: relative; flex: none; width: calc(var(--cell) * .96); height: calc(var(--cell) * .88); }",
+        ".cu-ar b { position: absolute; left: 0; right: 0; bottom: calc(50% + 7px); text-align: center; color: var(--c-coral); font-size: calc(var(--cell) * .36); line-height: 1; white-space: nowrap; }",
+        ".cu-ar i { position: absolute; left: 4px; right: 12px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--c-dim); }",
+        ".cu-ar i::after { content: ''; position: absolute; right: -11px; top: -6px; border-left: 12px solid var(--c-dim); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }",
+        ".cu-ar.glow i { background: var(--c-yel); } .cu-ar.glow i::after { border-left-color: var(--c-yel); }"
       ].join("\n"));
       var q = K.q, el = K.h, f = fromFigure(q) || fromBlanks(q), b = fromBlanks(q);
       if (!f.start) f.start = b.start;
@@ -44,6 +47,7 @@
         ars.push(a); row.appendChild(a); row.appendChild(K.num.cell(bl.id));
       });
       K.host.appendChild(row);
+      if (K.fit) K.fit(row, { max: 2, min: 0.78 });
       return {
         played: function () { ars.forEach(function (a, i) { setTimeout(function () { a.classList.add("glow"); setTimeout(function () { a.classList.remove("glow"); }, 420); }, i * 260); }); },
         state: function () { return { start: f.start, ops: ars.map(function (a) { return a.firstChild.textContent; }) }; }

@@ -10,10 +10,11 @@
     html: true,
     build: function (K) {
       K.style("tinh_doc", [
-        ".td-list { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: .32em; row-gap: clamp(12px, 3vh, 26px);",
-        "  font-size: clamp(34px, min(9.5vw, 6.2vh), 52px); font-weight: 800; color: var(--c-txt); line-height: 1; }",
+        /* #63 (M26): phép tính TO hơn (máy tính đang nhỏ) – cỡ gốc 40 px (đt), K.fit phóng cho vừa chỗ trống (tới ~92 px trên máy tính, như câu điền ô) */
+        ".td-list { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: .32em; row-gap: .5em; width: max-content;",
+        "  font-size: 40px; font-weight: 800; color: var(--c-txt); line-height: 1; }",
         ".td-ex { text-align: right; white-space: nowrap; }",
-        ".td-list .l1-cell { min-width: 1.75em; height: 1.45em; min-height: 0; font-size: 1em; border-radius: 16px; }",
+        ".td-list .l1-cell { min-width: 1.75em; height: 1.45em; min-height: 0; font-size: 1em; line-height: 1; padding: .05em .2em 0; border-radius: 16px; box-sizing: border-box; }",
         ".td-lab { grid-column: 2; font-size: .5em; color: var(--c-dim); }",
         ".td-row-pop { animation: pl-pop .35s ease-out; }"
       ].join("\n"));
@@ -24,6 +25,7 @@
         if (b.label) list.appendChild(el("span.td-lab", b.label));
       });
       K.host.appendChild(list);
+      if (K.fit) K.fit(list, { max: 2.3, min: 0.8 });
       return {
         played: function () { rows.forEach(function (n, i) { setTimeout(function () { n.classList.remove("td-row-pop"); void n.offsetWidth; n.classList.add("td-row-pop"); }, i * 60); }); },
         state: function () { return { rows: rows.length / 2 }; }

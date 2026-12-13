@@ -126,7 +126,7 @@
     },
     chim: function (K, root, P) {
       var el = K.el, n = P.n || 8;
-      el("rect", { x: 0, y: -40, width: 600, height: 380, fill: "#e6f6ff", "data-bg": 1 }, root);
+      el("rect", { x: 0, y: -40, width: 600, height: 380 + BAND, fill: "#e6f6ff", "data-bg": 1 }, root);   // #63: trời phủ cả dải ô
       el("path", { d: "M0 228 Q220 206 420 232", stroke: "#8b6a4a", "stroke-width": 12, fill: "none", "stroke-linecap": "round" }, root);
       el("path", { d: "M410 226 q20 -22 46 -14", stroke: "#58B592", "stroke-width": 8, fill: "none" }, root);
       return moveScene(K, root, { groups: [{ n: n, art: "bird", at: { x: 220, y: 200 }, cols: Math.min(9, n) }], to: { x: 480, y: 40 }, toCols: 3, gap: 44, rowH: -40 });
@@ -134,15 +134,18 @@
   };
   function figVB(q) { var m = /viewBox="([\d.\s-]+)"/.exec((q.figure && q.figure.svg) || ""); var v = m ? m[1].trim().split(/\s+/).map(Number) : null; return v && v.length === 4 && v[2] > 0 && v[3] > 0 ? v : null; }
   var FIGX = 92, FIGW = 492;   // hình tĩnh: chừa góc trên trái cho ↻
-  function sizeOf(q) {
+  /* #63 (M26): hàng ô ☐ ☐ ☐ = ☐ nằm TRONG tranh – dải BAND đơn vị dưới đáy cảnh (story: không có dải, đáp án là thẻ chọn) */
+  var BAND = 136;
+  function picH(q) {
     var P = q.play || {};
-    if (P.scene && SCENES[P.scene]) return { W: 600, H: 360 };
+    if (P.scene && SCENES[P.scene]) return 360;
     var vb = figVB(q);
-    return vb ? { W: 600, H: Math.round(FIGW * vb[3] / vb[2] + 36) } : { W: 600, H: 200 };
+    return vb ? Math.round(FIGW * vb[3] / vb[2] + 36) : 200;
   }
+  function sizeOf(q) { return { W: 600, H: picH(q) + (q.play && q.play.kind === "phep_tinh" ? BAND : 0) }; }
   /* vẽ cảnh (động hoặc tĩnh) → {reset, moved, things, hop} */
   function drawScene(K) {
-    var P = K.play, svg = K.svg, el = K.el, q = K.q, H = sizeOf(q).H;
+    var P = K.play, svg = K.svg, el = K.el, q = K.q, H = sizeOf(q).H;   // nền phủ cả dải ô (#63)
     el("rect", { x: 0, y: 0, width: 600, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
     if (P.scene && SCENES[P.scene]) {
       var root = el("g", { transform: "translate(0 " + OFF + ")" }, svg);
@@ -164,21 +167,19 @@
   function css(K) {
     K.style("phep_tinh", [
       ".pt-hop { animation: pt-hop .45s ease-in-out 2; transform-box: fill-box; transform-origin: bottom; } @keyframes pt-hop { 50% { transform: translateY(-14px); } }",
-      ".pt-panel { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 16px); font-family: var(--f-kid); }",
-      ".pt-row { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 2vw, 10px); }",
-      ".l1-pbx { width: clamp(54px, 15vw, 66px); height: clamp(56px, 8vh, 68px); border-radius: 16px; background: var(--c-well); border: 3px solid var(--c-line-2); color: var(--c-white);",
-      "  font: 800 clamp(30px, 8.6vw, 36px)/1 var(--f-kid); display: grid; place-items: center; padding: 0; cursor: pointer; }",
-      ".l1-pbx.op { color: var(--c-cyan); }",
-      ".l1-pbx.nx { border-color: var(--c-yel); box-shadow: 0 0 0 5px rgba(252,181,21,.2); animation: l1-pulse 1s ease-in-out infinite; }",
-      ".pt-eq { font: 800 clamp(30px, 8.6vw, 38px)/1 var(--f-kid); color: var(--c-txt); margin: 0 2px; }",
+      /* #63: ô trong tranh (SVG) – ô kế tiếp viền vàng nhấp nháy */
+      ".pt-bx { cursor: pointer; } .pt-bx.nx > rect { animation: pt-nx 1s ease-in-out infinite; } @keyframes pt-nx { 50% { stroke-opacity: .35; } }",
+      "@media (prefers-reduced-motion: reduce) { .pt-bx.nx > rect { animation: none; } }",
+      ".pt-panel { display: flex; flex-direction: column; align-items: center; font-family: var(--f-kid); }",
       ".pt-keys { display: grid; grid-template-columns: repeat(6, var(--pk)); gap: 9px; --pk: clamp(46px, 12.6vw, 56px); }",
       ".l1-pk { width: var(--pk); height: var(--pk); border-radius: 50%; background: var(--c-white); color: var(--c-night); border: 3px solid var(--c-white);",
       "  font: 800 calc(var(--pk) * .46)/1 var(--f-kid); box-shadow: var(--stk-shadow-sm); padding: 0; cursor: pointer; touch-action: manipulation; }",
       ".l1-pk.op { background: var(--c-cyan); }",
       ".l1-pk:active { transform: translateY(3px); }",
       ".pt-pop { animation: pl-pop .3s ease-out; }",
-      "@media (orientation: landscape) and (min-height: 600px) { .pt-keys { grid-template-columns: repeat(4, var(--pk)); --pk: 58px; } }",
-      "@media (max-height: 700px) and (orientation: portrait) { .pt-keys { --pk: clamp(44px, 12vw, 50px); gap: 8px; } .l1-pbx { height: 54px; } }"
+      /* #63 (M26): bàn phím ngoài tranh, TO, bên phải (iPad / máy tính) – đt dọc: dưới tranh, vẫn to */
+      "@media (orientation: landscape) and (min-height: 600px) { .pt-keys { grid-template-columns: repeat(4, var(--pk)); --pk: clamp(64px, 10.5vh, 96px); gap: clamp(10px, 1.6vh, 16px); } }",
+      "@media (max-height: 700px) and (orientation: portrait) { .pt-keys { --pk: clamp(44px, 12.4vw, 52px); gap: 8px; } }"
     ].join("\n"));
   }
 
@@ -192,13 +193,19 @@
       var txt = {}; (q.items || []).forEach(function (i) { txt[i.id] = i.text; });
       var isOp = function (id) { return /^[+−\-×:]$/.test(String(txt[id] || "").trim()); };
       var sc = drawScene(K), fill = {};
-      /* ô + thẻ (HTML, dưới cảnh) */
-      var row = el("div.pt-row"), boxes = {};
+      /* #63 (M26): hàng ô ☐ ☐ ☐ = ☐ vẽ TRONG tranh (dải dưới đáy cảnh, SVG – co giãn cùng tranh, không bao giờ bị khuất);
+         chạm ô → xoá. 12 thẻ (HTML) ở ngoài tranh: bên phải (màn ngang) / dưới tranh (đt dọc). */
+      var Y0 = picH(q), BW = 100, GAP = 14, EQW = 44, nb = SL.length;
+      var rowW = nb * BW + (nb - 2) * GAP + EQW + 2 * GAP, x = (600 - rowW) / 2, by = Y0 + (BAND - BW) / 2 - 4, boxes = {};
+      K.el("rect", { x: 14, y: Y0 + 2, width: 572, height: BAND - 12, rx: 22, fill: "#EEF0FB", "data-bg": 1, "class": "pt-band" }, K.svg);
       SL.forEach(function (s, i) {
-        if (i === SL.length - 1) row.appendChild(el("span.pt-eq", "="));
-        var b = el("button.l1-pbx", { type: "button", "data-s": s, "aria-label": "Ô " + (i + 1) });
-        b.addEventListener("click", function () { if (fill[s]) { delete fill[s]; paint(); K.changed(); } });
-        boxes[s] = b; row.appendChild(b);
+        if (i === nb - 1) { K.text(K.svg, x + EQW / 2, by + BW / 2 + 18, "=", { "font-size": 58, "class": "pl-txt pt-eqs" }); x += EQW + GAP; }
+        var g = K.el("g", { "class": "pt-bx l1-pbx", "data-s": s, role: "button", "aria-label": "Ô " + (i + 1), transform: "translate(" + x + " " + by + ")" }, K.svg);
+        K.el("rect", { x: 0, y: 0, width: BW, height: BW, rx: 18, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4 }, g);
+        var t = K.text(g, BW / 2, BW / 2 + 24, "", { "font-size": 68 });
+        g.addEventListener("click", function () { if (fill[s]) { delete fill[s]; paint(); K.changed(); } });
+        boxes[s] = { g: g, r: g.firstChild, t: t };
+        x += BW + GAP;
       });
       var keys = el("div.pt-keys");
       (q.items || []).forEach(function (it) {
@@ -206,14 +213,20 @@
         k.addEventListener("click", function () {
           var s = SL.filter(function (x) { return !fill[x]; })[0]; if (!s) return;
           fill[s] = it.id; paint(); K.changed();
-          var b = boxes[s]; b.classList.remove("pt-pop"); void b.offsetWidth; b.classList.add("pt-pop");
+          K.pop(boxes[s].r);
         });
         keys.appendChild(k);
       });
-      K.panel.appendChild(el("div.pt-panel", row, keys));
+      K.panel.appendChild(el("div.pt-panel", keys));
       function paint() {
         var nx = SL.filter(function (x) { return !fill[x]; })[0];
-        SL.forEach(function (s) { var b = boxes[s]; b.textContent = fill[s] ? txt[fill[s]] : ""; b.classList.toggle("nx", s === nx); b.classList.toggle("op", !!fill[s] && isOp(fill[s])); });
+        SL.forEach(function (s) {
+          var b = boxes[s], op = !!fill[s] && isOp(fill[s]);
+          b.t.textContent = fill[s] ? txt[fill[s]] : "";
+          b.t.style.fill = op ? "#1a8fc0" : "";
+          b.g.classList.toggle("nx", s === nx);
+          b.r.setAttribute("stroke", s === nx ? "#FCB515" : "#c9c3e6");
+        });
       }
       K.cue(sc.things());
       return {
