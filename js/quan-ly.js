@@ -3,6 +3,7 @@
    Hợp đồng 4.3 (app/API-CONTRACT.md): manageOverview · manageClass · saveStudent · saveTeacher · saveClass.
    Mật khẩu học sinh: chỉ nằm trong bộ nhớ của trang lúc đang xem (không localStorage, không trong mã trang); mặc định che,
    bấm "Hiện mật khẩu" mới đưa chữ vào màn. Mật khẩu thầy cô: không bao giờ hiện – chỉ "Đặt mật khẩu mới". Thầy cô / lớp: chỉ khoá.
+   #62 (🖍️, M26): trang chủ – lớp dạng ô (X.classTile của teacher-app.js), bỏ nút "Mở lớp".
    4.5 (💻 #60, D64): học sinh có nút "Xoá học sinh" (đỏ, dưới cùng hộp Sửa, xa nút Lưu) → hỏi lại 1 lần bằng hộp trong trang → deleteStudent. */
 (function () {
   "use strict";
@@ -256,16 +257,10 @@
       el("div.qwho", el("b", t.name), el("span.qmeta", el("span.pill" + (t.role === "supervisor" ? ".home" : ".lop"), ROLE[t.role] || t.role), " ", el("code.qun", t.username), t.locked ? [" ", el("span.pill.warn", "đang khoá")] : null)),
       el("div.sp"), el("button.gb.sm", { type: "button", on: { click: function () { teacherForm(X, t); } } }, X.ic("pen"), "Sửa"))
       : el("div.qhead", el("span.qini.none", "?"), el("div.qwho", el("b", "Chưa có thầy cô"), el("span.qmeta", "Bấm lớp → Sửa lớp để gắn thầy cô")));
-    var tb = el("tbody");
-    cs.forEach(function (c) {
-      var now = c.openRoom ? el("span.pill.live", c.openRoom.canControl ? "Phòng đang mở" : (c.openRoom.hostName || "") + " đang host") : el("span.mut", "–");
-      var last = el("td.mut.qlast", "");
-      var act = c.openRoom && !c.openRoom.canControl ? el("a.gb.sm", { href: "#/phong/" + c.openRoom.code }, X.ic("eye"), "Xem") : el("a.gb.sm", { href: "#/lop/" + c.id }, "Mở lớp");
-      tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/lop/" + c.id }, c.name)), el("td.qlnum", c.nStudents + " bạn"), el("td.qnow", now), last, el("td.r", act)));
-      X.roomsOf(c.id).then(function (rs) { var r = rs.filter(function (x) { return x.status === "ended" && x.mode !== "home"; })[0]; last.textContent = r ? X.shortTitle(r.testTitle) + " · " + X.ddmm(r.endedAt || r.createdAt) : "Chưa thi bài nào"; }, function () {});
-    });
-    if (!cs.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "5" }, "Chưa có lớp.")));
-    return el("section.qblk" + (t && t.locked ? ".qoff" : ""), head, el("div.qscroll", el("table.t.qtab", el("thead", el("tr", el("th", "Lớp"), el("th", "Học sinh"), el("th", "Bây giờ"), el("th.qlast", "Bài gần nhất"), el("th"))), tb)));
+    /* #62 (M26): lớp dạng ô như trang chủ của cô – bấm ô là vào lớp (bỏ nút "Mở lớp") */
+    var g = el("div.ctiles.qtiles");
+    cs.forEach(function (c) { g.appendChild(X.classTile(c, false)); });
+    return el("section.qblk" + (t && t.locked ? ".qoff" : ""), head, cs.length ? g : el("p.mut.qempty", "Chưa có lớp."));
   }
   function homeButtons(X) {
     return [el("button.gb", { type: "button", on: { click: function () { classForm(X, null); } } }, X.ic("plus"), "Thêm lớp"),

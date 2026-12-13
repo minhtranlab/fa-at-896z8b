@@ -78,3 +78,7 @@ code.qpw { background: var(--gv-soft); color: var(--gv-accent); font-weight: 800
   .qacc td.r .gb.sm > span:not(.svgbox) { display: none; }
   .qblk .t td.qlnum { white-space: nowrap; }
 }
+
+/* #62 (M26): lớp dạng ô trong khối thầy cô */
+.qblk .qtiles { margin: 0; padding: 16px; }
+.qblk .qempty { padding: 14px 16px; margin: 0; }

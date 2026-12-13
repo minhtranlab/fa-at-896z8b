@@ -355,3 +355,22 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
 .wk i.v { background: #58B592; } .wk i.l { background: #FCB515; } .wk i.o { background: #FF7A59; }
 .wk i.cur { box-shadow: 0 0 0 2px var(--gv-card), 0 0 0 3.5px var(--gv-accent); }
 .kidsk td { vertical-align: middle; } .kidsk td.r { white-space: nowrap; padding-left: 6px; }
+
+/* ---------- #62 (M26, D67): màn cô gọn – nút Trang chủ, ô lớp, ô học sinh, Hồ sơ chỉ "Bài đã làm" ---------- */
+.hlink { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--r-pill); color: var(--gv-accent); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.hlink:hover, .hlink.on { background: var(--gv-soft); }
+.hlink .ico svg { width: 18px; height: 18px; display: block; }
+.ctiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 18px; }
+.ctile { display: flex; flex-direction: column; gap: 4px; min-height: 132px; padding: 20px 22px 18px; background: var(--gv-card); border: 1px solid var(--gv-rule); border-radius: 16px; color: var(--gv-ink); text-decoration: none; transition: border-color .15s, transform .15s; }
+.ctile:hover { border-color: var(--gv-accent); transform: translateY(-1px); }
+.ctile:focus-visible, .kidtile:focus-visible, .hlink:focus-visible { outline: 2.5px solid var(--gv-accent); outline-offset: 2px; }
+.ctile .cnow { margin-top: 8px; }
+.ctile .cn { font: 800 22px/1.2 var(--f-gv-h); letter-spacing: -.02em; }
+.ctile .cm { color: var(--gv-muted); }
+.ctile .cl { margin-top: auto; padding-top: 12px; font-size: 14px; color: var(--gv-muted); min-height: 1.45em; }
+.kidtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kidtile { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 10px 14px; background: var(--gv-card); border: 1px solid var(--gv-rule); border-radius: 14px; color: var(--gv-ink); font-weight: 700; font-size: 16px; text-decoration: none; transition: border-color .15s; }
+.kidtile:hover { border-color: var(--gv-accent); color: var(--gv-accent); }
+.kidtile .kn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lean { max-width: 960px; margin-top: 10px; }
+@media (max-width: 700px) { .hlink { padding: 7px 10px; } .top .who { display: none; } }

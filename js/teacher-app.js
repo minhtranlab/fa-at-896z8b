@@ -23,6 +23,9 @@
   var timers = [], keyOff = [];
   var ROLE_TAG = { teacher: ["Giáo viên", ""], supervisor: ["Thầy phụ trách", "thay"], admin: ["Admin", "adm"] };
   var APP_NAME = APP_CONFIG.appName || "Trạm Kiểm Tra Không Gian";
+  /* #62 (M26, D67): màn cô gọn – TẠM ẨN mọi phần kỹ năng (trang lớp: chấm tuần / số vững; Hồ sơ: lộ trình, bảng kỹ năng, các lần).
+     Code giữ nguyên. Bật lại: config.js thêm  showSkills: true  (hoặc thử nhanh: teacher.html?kynang=1). */
+  var SKILLS = !!APP_CONFIG.showSkills || /[?&]kynang=1(&|$)/.test(location.search);
   var KCOL = ["#58B592", "#FCB515", "#FF7A59", "#6FD3FF", "#B57EDC", "#4a56b8", "#D99A06", "#3E9474"];
 
   /* ---------- tiện ích ---------- */
@@ -122,13 +125,17 @@
   var myClasses = function (tid) { return guard(cached("cls:" + (tid || ""), 15e3, function () { return apiRaw("listMyClasses", tid ? { teacherId: tid } : {}); })); };
   var roster = function () { return guard(cached("roster", 60e3, function () { return apiRaw("listClasses"); })); };
   var testsFor = function (cid) { return guard(cached("tests:" + cid, 300e3, function () { return apiRaw("listTests", { classId: cid }).then(function (l) { return (l || []).filter(function (t) { return !t.draft || true; }).sort(function (a, b) { return (/SAMPLE/i.test(a.id) ? 1 : 0) - (/SAMPLE/i.test(b.id) ? 1 : 0); }); }); })); };   // đề thử SAMPLE xuống cuối
-  var roomsOf = function (cid) { return guard(cached("rooms:" + cid, 15e3, function () { return apiRaw("listRooms", cid); })); };
+  /* #62 (D69): "Bài đã thi", Hồ sơ, "Bài gần nhất" không hiện phòng đã đóng mà không bạn nào vào (phòng thử của bộ kiểm) – lọc ở màn, Code.gs giữ nguyên. */
+  function hasWork(x) { return !(x && x.status === "ended" && x.nJoined === 0 && !x.nSubmitted); }
+  var roomsOf = function (cid) { return guard(cached("rooms:" + cid, 15e3, function () { return apiRaw("listRooms", cid).then(function (l) { return (l || []).filter(hasWork); }); })); };
 
   /* ---------- khung trang ---------- */
   function header() {
     var r = ROLE_TAG[G.user.role] || ROLE_TAG.teacher;
+    var atHome = /^#?\/?$/.test(location.hash);   // #62 (M26): nút "Trang chủ" cạnh tên – về màn các lớp (bấm logo cũng vậy)
     return el("header.top", el("a.logo", { href: "#/" }, UI.svg(LOGO), el("span", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
-      el("div.sp"), el("span.who", G.user.name), el("button.lnk", { type: "button", on: { click: logout } }, "Đăng xuất"));
+      el("div.sp"), el("a.hlink" + (atHome ? ".on" : ""), { href: "#/", "aria-current": atHome ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("home"), "Trang chủ"),
+      el("span.who", G.user.name), el("button.lnk", { type: "button", on: { click: logout } }, "Đăng xuất"));
   }
   function crumb(parts) {
     var c = el("div.crumb");
@@ -213,16 +220,9 @@
     function flat(list) {
         UI.clear(body);
         list.filter(function (c) { return c.openRoom; }).forEach(function (c) { body.appendChild(rejoinBand(c)); });
-        var tb = el("tbody");
-        list.forEach(function (c) {
-          var now = c.openRoom ? el("span.pill.live", c.openRoom.canControl ? "Phòng đang mở" : (c.openRoom.hostName || "") + " đang host") : el("span.mut", "–");
-          var last = el("td.mut", "");
-          var act = c.openRoom && !c.openRoom.canControl ? el("a.gb.sm", { href: "#/phong/" + c.openRoom.code }, ic("eye"), "Xem") : el("a.gb.sm", { href: "#/lop/" + c.id }, "Mở lớp");
-          tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/lop/" + c.id }, c.name)), boss ? el("td", c.teacherName || "–") : null, el("td", c.nStudents + " bạn"), el("td", now), last, el("td.r", act)));
-          roomsOf(c.id).then(function (rs) { var r = rs.filter(function (x) { return x.status === "ended" && x.mode !== "home"; })[0]; last.textContent = r ? shortTitle(r.testTitle) + " · " + ddmm(r.endedAt || r.createdAt) : "Chưa thi bài nào"; }, function () {});
-        });
-        if (!list.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "6" }, "Chưa có lớp.")));
-        body.appendChild(el("table.t", el("thead", el("tr", el("th", "Lớp"), boss ? el("th", "Giáo viên") : null, el("th", "Học sinh"), el("th", "Bây giờ"), el("th", "Bài gần nhất"), el("th"))), tb));
+        var g = el("div.ctiles");   // #62 (M26): ô lớp – bấm ô là vào lớp (bỏ nút "Mở lớp")
+        list.forEach(function (c) { g.appendChild(classTile(c, boss)); });
+        body.appendChild(list.length ? g : el("p.mut", "Chưa có lớp."));
         list.forEach(function (c) { testsFor(c.id).catch(function () {}); });   // tải trước
     }
     if (boss && !QL) {
@@ -236,6 +236,15 @@
     }
     paint();
     every(function () { drop("cls:"); if (QL) QL.drop(); paint(); }, 30000);
+  }
+
+  /* #62 (M26): ô lớp ở trang chủ (cô; thầy phụ trách / admin qua quan-ly.js) – tên, sĩ số, bài gần nhất; cả ô là link vào lớp. */
+  function classTile(c, showTeacher) {
+    var o = c.openRoom, last = el("span.cl", "");
+    roomsOf(c.id).then(function (rs) { var r = rs.filter(function (x) { return x.status === "ended" && x.mode !== "home"; })[0]; last.textContent = r ? shortTitle(r.testTitle) + " · " + ddmm(r.endedAt || r.createdAt) : "Chưa thi bài nào"; }, function () {});
+    return el("a.ctile", { href: "#/lop/" + c.id, "data-id": c.id },
+      el("b.cn", c.name), el("span.cm", (showTeacher && c.teacherName ? c.teacherName + " · " : "") + (c.nStudents != null ? c.nStudents + " bạn" : "")),
+      o ? el("span.cnow", el("span.pill.live", o.canControl ? "Phòng đang mở" : (o.hostName || "") + " đang host")) : null, last);
   }
 
   /* ---------- T3 trang lớp ---------- */
@@ -307,8 +316,14 @@
         });
         left.appendChild(el("table.t.kidsk", el("thead", el("tr", el("th", "Tên gọi"), el("th", "Kỹ năng theo tuần" + (S && S.W.length ? " (" + S.W.length + " tuần)" : "")), el("th.r", ""), el("th.r", ""))), kb));
       };
-      paintKids(null);
-      classSkills(c, rooms).then(paintKids, function () { paintKids({ W: [], by: {} }); });
+      var paintTiles = function () {   // #62 (M26): danh sách học sinh dạng ô, chỉ tên (bấm → Hồ sơ)
+        UI.clear(left); left.appendChild(el("h2", "Học sinh"));
+        var g = el("div.kidtiles");
+        kids.forEach(function (k) { g.appendChild(el("a.kidtile", { href: "#/ban/" + cid + "/" + k.id }, avatar(k.avatar, k.name, "sm"), el("span.kn", k.name))); });
+        left.appendChild(kids.length ? g : el("p.mut", "Lớp chưa có học sinh."));
+      };
+      if (SKILLS) { paintKids(null); classSkills(c, rooms).then(paintKids, function () { paintKids({ W: [], by: {} }); }); }
+      else paintTiles();
       testsFor(cid).then(function (ts) { if (ts[0]) getTest(ts[0].id).catch(function () {}); }, function () {});   // tải trước cho chọn đề / chữa bài
     }, onFail(left));
   }
@@ -738,14 +753,12 @@
         var Q = {}; t.questions.forEach(function (q) { Q[q.id] = q; });
         var a = app.querySelectorAll(".crumb a"); a[0].textContent = rs.className || "Lớp"; a[0].href = "#/lop/" + rs.classId; a[1].textContent = ddmm(rs.startsAt || rs.startedAt) + " · " + shortTitle(rs.testTitle);
         app.querySelector(".crumb b").textContent = res.student.name;
-        var ids = rs.students.map(function (s) { return s.id; }), at = ids.indexOf(sid);
-        var prevB = el("a.gb.sm", { href: at > 0 ? "#/bai/" + code + "/" + ids[at - 1] : "#/bai/" + code + "/" + sid }, ic("back"), "Bạn trước"), nextB = el("a.gb.sm", { href: at < ids.length - 1 ? "#/bai/" + code + "/" + ids[at + 1] : "#/bai/" + code + "/" + sid }, "Bạn sau", ic("chev"));
         var nr = res.notReached != null ? res.notReached : res.nQuestions - res.nAnswered;
         UI.clear(box);
         box.appendChild(el("div.sess", el("div", el("span.lbl", "Học sinh"), el("b", res.student.name)), el("div", el("span.lbl", "Điểm"), el("b", diem(res.score), el("small", "/" + diem(res.maxScore)))),
           el("div", el("span.lbl", "Thời gian"), el("b", mins(res.timeUsedMs || res.answers.reduce(function (x, a) { return x + (a.timeMs || 0); }, 0) || null))), el("div", el("span.lbl", "Nộp"), el("b", res.submitted ? (res.finishReason === "time" ? "hết giờ" : "tự nộp") : res.joined ? "chưa nộp" : "vắng")),
           nr > 0 && res.joined ? el("div", el("span.lbl", "Chưa làm tới"), el("b", nr + " câu")) : null, res.mode === "home" ? el("span.pill.home", "làm ở nhà") : null,
-          el("div.sp"), prevB, nextB));
+          el("div.sp")));   // #62 (M26): bỏ "Bạn trước / Bạn sau" – đang xem bạn nào thì chỉ bạn đó
         var tb = el("tbody"), mini = el("div.mini", el("p.qlbl", ""), el("div.qhost"));
         function preview(ans) {
           var q = Q[ans.qid]; mini.querySelector(".qlbl").textContent = "Câu " + (ans.index + 1) + " · bài của " + res.student.name;
@@ -896,12 +909,14 @@
     });
   }
   function profileData(cid, sid, grade) {
-    var skillsP = fetchJson("data/skills-L" + (grade || 3) + ".json").then(null, function () { return fetchJson("data/skills-L3.json"); }).then(null, function () { return { pathWeeks: 0, weeks: [], skills: [] }; });
+    var skillsP = !SKILLS ? Promise.resolve({ pathWeeks: 0, weeks: [], skills: [] }) :   // #62: tắt kỹ năng → không tải lộ trình / kỹ năng từng câu
+      fetchJson("data/skills-L" + (grade || 3) + ".json").then(null, function () { return fetchJson("data/skills-L3.json"); }).then(null, function () { return { pathWeeks: 0, weeks: [], skills: [] }; });
     return Promise.all([skillsP, roomsOf(cid)]).then(function (r) {
       var path = r[0], rooms = r[1].filter(function (x) { return x.status === "ended" || x.mode === "home"; });
       return Promise.all(rooms.map(function (x) {
         return api("studentResult", x.code, sid).then(function (res) {
           if (!res || (!res.joined && !(res.answers || []).some(function (a) { return a.value != null; }))) return null;
+          if (!SKILLS) return { room: x, res: res, qm: {} };
           return qSkills(res.room.testId || x.testId).then(function (qm) { return { room: x, res: res, qm: qm }; });
         }, function () { return null; });
       })).then(function (list) { return { path: path, attempts: list.filter(Boolean).sort(function (a, b) { return (a.res.room.startsAt || a.room.createdAt) - (b.res.room.startsAt || b.room.createdAt); }) }; });
@@ -915,7 +930,7 @@
     Promise.all([classInfo(cid), kidsOf(cid)]).then(function (r0) {
       var c = r0[0], kid = r0[1].filter(function (k) { return k.id === sid; })[0] || { id: sid, name: sid };
       var a = app.querySelectorAll(".crumb a"); a[1].textContent = c.name; app.querySelector(".crumb b").textContent = kid.name;
-      return profileData(cid, sid, c.grade).then(function (D) { paintProfile(box, c, kid, D); });
+      return profileData(cid, sid, c.grade).then(function (D) { if (SKILLS) paintProfile(box, c, kid, D); else paintLean(box, c, kid, D); });
     }).then(null, onFail(box));
   }
   function paintProfile(box, c, kid, D) {
@@ -956,19 +971,28 @@
     if (!tested.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "6" }, "Chưa có bài nào.")));
     var untested = Object.keys(SK).map(function (id) { return SK[id]; }).filter(function (k) { return !k.t; });
     var more = untested.length ? el("details.untested", el("summary", "Chưa kiểm (" + untested.length + ")"), el("ul", untested.sort(byWeek).map(function (k) { return el("li", el("span.mut", k.week ? "T" + k.week : "–"), " ", k.name); }))) : null;
-    // các bài đã làm (mới trước)
+    box.appendChild(el("div.hsgrid",
+      el("section", el("h2", "Kỹ năng"), el("table.t.sk", el("thead", el("tr", el("th", "Kỹ năng"), el("th", "Tuần"), el("th"), el("th.r", "Đúng"), el("th"), el("th", "Các lần"))), tb), more),
+      el("section", el("h2", "Các bài đã làm"), attemptsTable(kid, D, true))));
+  }
+  /* các bài đã làm (mới trước) – bấm dòng là xem bài. withDots: chấm từng câu (chỉ khi bật kỹ năng) */
+  function attemptsTable(kid, D, withDots) {
     var tb2 = el("tbody");
     D.attempts.slice().reverse().forEach(function (at) {
       var res = at.res, home = at.room.mode === "home", t0 = res.room.startsAt || at.room.createdAt, marks = (res.answers || []).map(function (an) { return an.value == null ? null : { correct: !!an.correct, points: an.points }; });
       tb2.appendChild(el("tr.click", { on: { click: function () { go("#/bai/" + at.room.code + "/" + kid.id); } } },
-        el("td", el("b", ddmm(t0))), el("td", el("div", shortTitle(res.room.testTitle || at.room.testTitle), " ", el("span.pill" + (home ? ".home" : ".lop"), home ? "ở nhà" : "trên lớp")), dotsOf(marks)),
+        el("td", el("b", ddmm(t0))), el("td", el("div", shortTitle(res.room.testTitle || at.room.testTitle), " ", el("span.pill" + (home ? ".home" : ".lop"), home ? "ở nhà" : "trên lớp")), withDots ? dotsOf(marks) : null),
         el("td.r", el("span.big", diem(res.score)), el("span.mut", "/" + diem(res.maxScore))), el("td.r.mut", mins(res.timeUsedMs || res.answers.reduce(function (x, a) { return x + (a.timeMs || 0); }, 0) || null)),
         el("td.r", el("a.lnk", { href: "#/bai/" + at.room.code + "/" + kid.id }, "Xem"))));
     });
     if (!D.attempts.length) tb2.appendChild(el("tr.empty-row", el("td", { colspan: "5" }, "Chưa làm bài nào.")));
-    box.appendChild(el("div.hsgrid",
-      el("section", el("h2", "Kỹ năng"), el("table.t.sk", el("thead", el("tr", el("th", "Kỹ năng"), el("th", "Tuần"), el("th"), el("th.r", "Đúng"), el("th"), el("th", "Các lần"))), tb), more),
-      el("section", el("h2", "Các bài đã làm"), el("table.t.tests2", el("thead", el("tr", el("th", "Ngày"), el("th", "Bài"), el("th.r", "Điểm"), el("th.r", "Thời gian"), el("th"))), tb2))));
+    return el("table.t.tests2", el("thead", el("tr", el("th", "Ngày"), el("th", "Đề"), el("th.r", "Điểm"), el("th.r", "Thời gian"), el("th"))), tb2);
+  }
+  /* #62 (M26): Hồ sơ gọn – tên + lớp, chỉ danh sách "Bài đã làm" (đề, ngày, điểm, thời gian) → bấm xem bài. */
+  function paintLean(box, c, kid, D) {
+    UI.clear(box);
+    box.appendChild(el("div.hshead", avatar(kid.avatar, kid.name, "lg"), el("div", el("h1", kid.name), el("p.sub", c.name))));
+    box.appendChild(el("section.lean", el("h2", "Bài đã làm"), attemptsTable(kid, D, false)));
   }
   function roadSVG(W, cur, path, seen) {
     var n = W.length, x0 = 60, x1 = 1300, COLS = { v: "#58B592", l: "#FCB515", o: "#FF7A59", x: "#4a56b8" }, out = [];
@@ -992,7 +1016,7 @@
   /* ---------- điều hướng ---------- */
   /* #49 (D55): đồ dùng chung cho js/quan-ly.js (admin + thầy phụ trách) */
   var X = { ic: ic, sheet: sheet, api: apiRaw /* #61: quan-ly.js tự giữ promise trong bộ nhớ của nó → không chặn */, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
-    shortTitle: shortTitle, ddmm: ddmm, avatar: avatar };
+    shortTitle: shortTitle, ddmm: ddmm, avatar: avatar, classTile: classTile /* #62: ô lớp */ };
   function route() {
     NAV++;   // #61: trả lời muộn của trang cũ không vẽ nữa (xem guard)
     clearAll();
