@@ -1,0 +1,71 @@
+/* App Test – quan-ly.css (💻 #49, D55 · 13/12/2026) – admin + thầy phụ trách: trang chủ theo thầy cô, tài khoản học sinh, form.
+   Chỉ dùng biến của theme-c.css + kiểu nút / bảng của teacher.css. Điện thoại dọc + iPad. */
+
+/* ---------- trang chủ: mỗi thầy cô một khối ---------- */
+.qblk { background: var(--gv-card); border: 1px solid var(--gv-rule); margin: 0 0 22px; }
+.qblk.qoff { opacity: .62; }
+.qhead { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px; border-bottom: 1.5px solid var(--gv-ink); flex-wrap: wrap; }
+.qini { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--gv-ink); color: var(--c-white); font: 800 18px var(--f-gv-h); }
+.qini.thay { background: var(--gv-accent); }
+.qini.none { background: var(--gv-rule-2); color: var(--gv-muted); }
+.qwho { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.qwho b { font: 800 19px var(--f-gv-h); letter-spacing: -.02em; }
+.qmeta { color: var(--gv-muted); font-size: 13.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.qblk table.t th { border-bottom-width: 1px; }
+.qblk table.t tr:last-child td { border-bottom: 0; }
+code.qun, code.qpw { font: 600 14.5px ui-monospace, "SF Mono", Menlo, monospace; background: var(--gv-rule-2); color: var(--gv-ink); padding: 2px 7px; border-radius: 6px; }
+code.qpw { background: var(--gv-soft); color: var(--gv-accent); font-weight: 800; letter-spacing: .04em; }
+.qdots { letter-spacing: .18em; color: var(--gv-muted); font-weight: 800; }
+.qscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ---------- trang lớp: tài khoản học sinh ---------- */
+.qmount { margin-top: 34px; }
+.qacc { border-top: 1.5px solid var(--gv-ink); padding-top: 16px; }
+.qlbar { margin-bottom: 10px; }
+.qlbar h2 { margin: 0; }
+.qacc tr.qlocked td { background: var(--gv-rule-2); color: var(--gv-muted); }
+.qacc .who2 { display: flex; align-items: center; gap: 10px; }
+.qacc .who2 b { font-weight: 700; }
+.qreset { background: none; border: 0; padding: 0; color: var(--gv-bad); text-decoration: underline; font: 600 14px var(--f-gv); cursor: pointer; }
+.qeye[aria-pressed="true"] { background: var(--gv-soft); }
+
+/* ---------- form trong hộp ---------- */
+.qsheet { width: min(620px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
+.qform { margin-top: 14px; }
+.qtwo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; }
+.qhint { color: var(--gv-muted); font-size: 13px; }
+.qerr { min-height: 0; margin: 0; color: var(--gv-bad); font-weight: 700; }
+.qerr:empty { display: none; }
+.qsel { appearance: auto; -webkit-appearance: menulist; }
+.qroles, .qcls { margin: 2px 0 0; }
+.qcls .gchip { font-size: 13.5px; padding: 6px 12px; }
+.sheet .row .sp { flex: 1; }
+.gb.busy { opacity: .7; }
+
+/* ---------- iPad dọc / điện thoại – chỉ trang của admin / thầy phụ trách (body.qboss, quan-ly.js gắn), màn cô giữ nguyên ---------- */
+@media (max-width: 760px) {
+  .qboss .top { padding: 0 14px; gap: 8px; }
+  .qboss .top .logo > span:not(.tag) { display: none; }
+  .qboss .wrap { padding: 14px 12px 28px; }
+  .qboss h1 { font-size: 25px; }
+  .qboss main > .titlerow { gap: 10px; }
+  .qboss main > .titlerow .sp { flex-basis: 100%; height: 0; }
+  .qboss main > .titlerow .gb { min-height: 40px; padding: 6px 14px; }
+  .qhead { padding: 12px; }
+  .qblk th.qlast, .qblk td.qlast { display: none; }
+  .qblk .t td, .qacc .t td { height: 50px; padding: 0 7px; }
+  .qblk .t th, .qacc .t th { padding: 8px 7px; }
+  .qtwo { grid-template-columns: minmax(0, 1fr); }
+  .qlbar { gap: 8px; }
+  .qlbar .sp { flex-basis: 100%; height: 0; }
+  .qsheet { padding: 18px 16px 18px; }
+  .qboss .sheet .row { gap: 8px; }
+  .qboss .sheet .row .gb.big { padding: 10px 16px; }
+  .qboss .classhead .titlerow { gap: 8px; }
+  .qboss .classhead .gb.big { min-height: 44px; font-size: 15px; padding: 8px 14px; }
+}
+@media (max-width: 480px) {
+  .qacc .av.sm { display: none; }
+  .qacc td.r .gb.sm > span:not(.svgbox) { display: none; }
+  .qblk .t td.qlnum { white-space: nowrap; }
+}

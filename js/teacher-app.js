@@ -193,11 +193,18 @@
   }
   function showHome() {
     var boss = G.user.role !== "teacher";
+    var QL = boss && window.QuanLy && QuanLy.isBoss(G.user) ? QuanLy : null;   // #49 (D55): admin + thầy phụ trách – trang chủ xếp theo thầy cô
     var body = el("div", el("p.loading", "Đang tải…")), chips = el("div.chips");
-    var sel = LS.getItem("apptest.gv.teacher") || "";
-    page("t-home", [header(), el("main.wrap", el("div.titlerow", el("h1", boss ? "Tất cả các lớp" : "Các lớp")), boss ? chips : null, body)]);
+    var sel = QL ? "" : LS.getItem("apptest.gv.teacher") || "";
+    page("t-home", [header(), el("main.wrap", el("div.titlerow", el("h1", boss ? "Tất cả các lớp" : "Các lớp"), QL ? [el("div.sp"), QL.homeButtons(X)] : null), boss && !QL ? chips : null, body)]);
     function paint() {
       myClasses(sel).then(function (list) {
+        if (QL) return QL.home(X, body, list).then(function () { list.forEach(function (c) { testsFor(c.id).catch(function () {}); }); },
+          function (e) { if (UI.errCode(e) === "BAD_TOKEN") throw e; flat(list); });   // máy chủ chưa 4.3 → bảng cũ
+        flat(list);
+      }).then(null, onFail(body));
+    }
+    function flat(list) {
         UI.clear(body);
         list.filter(function (c) { return c.openRoom; }).forEach(function (c) { body.appendChild(rejoinBand(c)); });
         var tb = el("tbody");
@@ -211,9 +218,8 @@
         if (!list.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "6" }, "Chưa có lớp.")));
         body.appendChild(el("table.t", el("thead", el("tr", el("th", "Lớp"), boss ? el("th", "Giáo viên") : null, el("th", "Học sinh"), el("th", "Bây giờ"), el("th", "Bài gần nhất"), el("th"))), tb));
         list.forEach(function (c) { testsFor(c.id).catch(function () {}); });   // tải trước
-      }, onFail(body));
     }
-    if (boss) {
+    if (boss && !QL) {
       api("listTeachers").then(function (ts) {
         function chip(id, label, n) {
           return el("button.gchip" + (sel === id ? ".on" : ""), { type: "button", on: { click: function () { sel = id; LS.setItem("apptest.gv.teacher", id); UI.clear(chips); draw(); body.appendChild(el("p.loading", "Đang tải…")); paint(); } } }, label, n != null ? el("small", n + " lớp") : null);
@@ -223,7 +229,7 @@
       }, function () {});
     }
     paint();
-    every(function () { drop("cls:"); paint(); }, 30000);
+    every(function () { drop("cls:"); if (QL) QL.drop(); paint(); }, 30000);
   }
 
   /* ---------- T3 trang lớp ---------- */
@@ -242,7 +248,8 @@
   }
   function showClass(cid) {
     var head = el("div"), left = el("section", el("h2", "Học sinh"), el("p.loading", "Đang tải…")), right = el("section", el("h2", "Bài đã thi"), el("p.loading", "Đang tải…"));
-    page("t-class", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", ""]]), head, el("div.two", left, right))]);
+    var QL = window.QuanLy && QuanLy.isBoss(G.user) ? QuanLy : null, mg = el("div.qmount");   // #49 (D55): admin + thầy phụ trách – thêm học sinh, mật khẩu
+    page("t-class", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", ""]]), head, el("div.two", left, right), QL ? mg : null)]);
     Promise.all([classInfo(cid), kidsOf(cid), roomsOf(cid)]).then(function (r) {
       var c = r[0], kids = r[1], rooms = r[2];
       app.querySelector(".crumb b").textContent = c.name;
@@ -256,6 +263,7 @@
         } } }, ic("play"), "Làm test trên lớp"));
         btns.appendChild(el("a.gb.big", { href: "#/lop/" + cid + "/nha" }, ic("home"), "Giao bài về nhà"));
       }
+      if (QL) { QL.classButtons(X, cid).forEach(function (b) { btns.appendChild(b); }); QL.classPanel(X, cid, mg); }
       head.appendChild(el("div.classhead", el("div", el("h1", c.name), el("p.sub", (c.teacherName ? c.teacherName + " · " : "") + kids.length + " bạn")), el("div.sp"), btns));
       // Bài đã thi (+ bài về nhà)
       UI.clear(right); right.appendChild(el("h2", "Bài đã thi"));
@@ -970,6 +978,9 @@
   }
 
   /* ---------- điều hướng ---------- */
+  /* #49 (D55): đồ dùng chung cho js/quan-ly.js (admin + thầy phụ trách) */
+  var X = { ic: ic, sheet: sheet, api: api, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
+    shortTitle: shortTitle, ddmm: ddmm, avatar: avatar };
   function route() {
     clearAll();
     if (!G.token) return showLogin();

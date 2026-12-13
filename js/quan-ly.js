@@ -1,0 +1,244 @@
+/* App Test – quan-ly.js (💻 #49, D55 · 13/12/2026) – admin + thầy phụ trách quản lý lớp, thầy cô, học sinh trên web.
+   Chỉ teacher-app.js gọi, và CHỈ khi vai là admin / supervisor (cô không thấy gì mới).
+   Hợp đồng 4.3 (app/API-CONTRACT.md): manageOverview · manageClass · saveStudent · saveTeacher · saveClass.
+   Mật khẩu học sinh: chỉ nằm trong bộ nhớ của trang lúc đang xem (không localStorage, không trong mã trang); mặc định che,
+   bấm "Hiện mật khẩu" mới đưa chữ vào màn. Mật khẩu thầy cô: không bao giờ hiện – chỉ "Đặt mật khẩu mới". Không có nút xoá – chỉ khoá. */
+(function () {
+  "use strict";
+  var el = UI.el;
+  var ROLE = { teacher: "Cô / thầy", supervisor: "Thầy phụ trách" };
+  var GRADES = ["", "1", "2", "3", "4", "5"];
+  var C = {};   // bộ nhớ trong trang (mất khi tải lại): tổng quan 15 giây
+  function drop() { C = {}; }
+  function overview(X) {
+    if (C.ov && Date.now() - C.ov.at < 15000) return C.ov.p;
+    var p = X.api("manageOverview").then(null, function (e) { C.ov = null; throw e; });
+    C.ov = { at: Date.now(), p: p }; return p;
+  }
+  function msg(e) {
+    var c = UI.errCode(e);
+    if (/^(USERNAME_TAKEN|BAD_INPUT|BAD_PASSWORD|CLASS_NOT_FOUND|USER_NOT_FOUND)$/.test(c) && e && e.message && e.message !== c) return e.message;
+    return ({ NOT_ALLOWED: "Tài khoản này không dùng được chức năng này.", NETWORK: "Mạng chậm – thử lại nhé.", TIMEOUT: "Mạng chậm – thử lại nhé.",
+      UNKNOWN_FN: "Máy chủ chưa có bản 4.3 – nhờ Brain dán Code.gs mới.", USERNAME_TAKEN: "Tên đăng nhập này đã có người dùng." })[c] || UI.errText(e);
+  }
+  function sortVi(a, b) { return String(a.name).localeCompare(String(b.name), "vi"); }
+  /* "Nguyễn Văn An" → "an.nguyen" (gợi ý, sửa được) */
+  function suggestUser(name) {
+    var w = String(name || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean);
+    if (!w.length) return "";
+    return w.length === 1 ? w[0] : w[w.length - 1] + "." + w[0];
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(null, function () { return fallback(); });
+    return fallback();
+    function fallback() {
+      var a = el("textarea", { style: { position: "fixed", top: "-1000px", opacity: "0" } }); a.value = t; document.body.appendChild(a); a.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove();
+      return ok ? Promise.resolve() : Promise.reject(new Error("copy"));
+    }
+  }
+
+  /* ---------- ô nhập ---------- */
+  var uid = 0;
+  function field(label, input, hint) { var id = "ql" + (++uid); input.id = id; return el("div.fld", el("label.lbl", { for: id }, label), input, hint ? el("small.qhint", hint) : null); }
+  function txt(v, o) { var i = el("input.input", Object.assign({ type: "text", autocomplete: "off", spellcheck: "false" }, o || {})); i.value = v == null ? "" : String(v); return i; }
+  function select(opts, cur) {
+    var s = el("select.input.qsel");
+    opts.forEach(function (o) { var x = el("option", { value: o[0] }, o[1]); if (String(o[0]) === String(cur == null ? "" : cur)) x.selected = true; s.appendChild(x); });
+    return s;
+  }
+  /* hộp form: nút Lưu bận khi gửi, lỗi hiện ngay trong hộp (không đóng) */
+  function formBox(X, title, rows, onSave, extra) {
+    var fid = "qf" + (++uid);
+    var er = el("p.err.qerr"), save = el("button.gb.primary.big", { type: "submit", form: fid }, X.ic("ok"), "Lưu");
+    var f = el("form.qform#" + fid, { on: { submit: function (e) {
+      e.preventDefault(); er.textContent = ""; save.disabled = true; save.classList.add("busy");
+      Promise.resolve().then(onSave).then(function (r) { v._close(); return r; }, function (e2) { save.disabled = false; save.classList.remove("busy"); er.textContent = msg(e2); });
+    } } }, rows, er);
+    var cancel = el("button.gb.big", { type: "button", on: { click: function () { v._close(); } } }, "Huỷ");
+    var v = X.sheet(title, f, [extra || null, el("div.sp"), cancel, save]);
+    v.querySelector(".sheet").classList.add("qsheet");
+    setTimeout(function () { var i = f.querySelector("input"); if (i) i.focus(); }, 30);
+    return v;
+  }
+  /* Khoá: bấm 2 lần (lần 1 đổi chữ "Bấm lần nữa để khoá", 4 giây) – khỏi hộp confirm của trình duyệt. Mở khoá: 1 lần. */
+  function lockBtn(X, locked, what, onToggle) {
+    var armed = null;
+    var b = el("button.gb.big" + (locked ? "" : ".danger"), { type: "button", title: locked ? "" : "Khoá: không đăng nhập được, bài cũ giữ nguyên, mở khoá lại được", on: { click: function () {
+      if (!locked && !armed) { b.textContent = "Bấm lần nữa để khoá"; b.classList.add("solid"); armed = setTimeout(function () { armed = null; b.textContent = "Khoá tài khoản"; b.classList.remove("solid"); }, 4000); return; }
+      clearTimeout(armed); b.disabled = true;
+      onToggle(!locked).then(null, function (x) { b.disabled = false; UI.toast(msg(x), "warn"); });
+    } } }, locked ? "Mở khoá" : "Khoá tài khoản");
+    return b;
+  }
+  function done(X, text) { drop(); X.drop("cls:"); X.drop("roster"); UI.toast(text, "good"); X.route(); }
+
+  /* ---------- học sinh ---------- */
+  function studentForm(X, cls, classes, k) {
+    var isNew = !k;
+    var name = txt(k ? k.name : "", { autocomplete: "off", autocapitalize: "words" });
+    var user = txt(k ? k.username : "", { autocapitalize: "none", autocorrect: "off", inputmode: "email" });
+    var pass = txt(k && k.passState === "plain" ? k.password : "", { autocapitalize: "none", autocorrect: "off", placeholder: k && k.passState !== "plain" ? "Gõ mật khẩu mới" : "vd: 1234" });
+    var sel = select(classes.slice().sort(sortVi).map(function (c) { return [c.id, c.name]; }), cls.id);
+    var typed = !isNew;
+    if (isNew) {
+      user.addEventListener("input", function () { typed = !!user.value; });
+      name.addEventListener("input", function () { if (!typed) user.value = suggestUser(name.value); });
+    }
+    var hint = k && k.passState === "hashed" ? "Mật khẩu cũ đã mã hoá – không xem được. Gõ mật khẩu mới để đặt lại." : k && k.passState === "none" ? "Bạn này chưa có mật khẩu." : null;
+    var rows = [field("Họ tên", name), el("div.qtwo", field("Tên đăng nhập", user), field("Mật khẩu", pass, hint)), field(isNew ? "Lớp" : "Lớp (đổi = chuyển lớp)", sel)];
+    function send(extra) {
+      var p = { name: name.value, username: user.value };
+      if (isNew) { p.password = pass.value; p.classId = sel.value; }
+      else {
+        p.id = k.id;
+        if (pass.value.trim() && !(k.passState === "plain" && pass.value.trim() === k.password)) p.password = pass.value;   // đổi mới gửi (đổi mật khẩu = máy cũ phải đăng nhập lại)
+        if (sel.value !== cls.id) { p.classId = sel.value; p.fromClassId = cls.id; }
+      }
+      return X.api("saveStudent", Object.assign(p, extra || {}));
+    }
+    formBox(X, isNew ? "Thêm học sinh · " + cls.name : "Sửa học sinh", rows, function () {
+      return send().then(function (r) { done(X, isNew ? "Đã thêm " + r.student.name + " – đăng nhập được ngay" : "Đã lưu " + r.student.name); });
+    }, isNew ? null : lockBtn(X, k.locked, k.name, function (lock) {
+      return X.api("saveStudent", { id: k.id, locked: lock }).then(function () { document.querySelector(".veil") && document.querySelector(".veil").remove(); done(X, (lock ? "Đã khoá " : "Đã mở khoá ") + k.name); });
+    }));
+  }
+
+  /* Phần "Tài khoản học sinh" trên trang lớp (dưới 2 cột như màn cô) */
+  function classPanel(X, cid, mount) {
+    document.body.classList.add("qboss");
+    var box = el("section.qacc", el("div.titlerow", el("h2", "Tài khoản học sinh")), el("p.loading", "Đang tải…"));
+    mount.appendChild(box);
+    X.api("manageClass", cid).then(function (d) {
+      var cls = d["class"], kids = d.students.slice(), show = false;
+      UI.clear(box);
+      var eye = el("button.gb.sm.qeye", { type: "button", "aria-pressed": "false", on: { click: function () { show = !show; eye.setAttribute("aria-pressed", String(show)); eye.lastChild.textContent = show ? "Che mật khẩu" : "Hiện mật khẩu"; paint(); } } }, X.ic("eye"), el("span", "Hiện mật khẩu"));
+      var cp = el("button.gb.sm", { type: "button", on: { click: function () {
+        var lines = [cls.name, "Họ tên · Tên đăng nhập · Mật khẩu"];
+        kids.forEach(function (k) { lines.push(k.name + " · " + k.username + " · " + (k.passState === "plain" ? k.password : k.passState === "hashed" ? "(cần đặt lại)" : "(chưa có)") + (k.locked ? " · (đang khoá)" : "")); });
+        copyText(lines.join("\n")).then(function () { UI.toast("Đã sao chép danh sách " + kids.length + " bạn", "good"); }, function () { UI.toast("Máy không cho sao chép – bấm Hiện mật khẩu rồi chép tay nhé.", "warn"); });
+      } } }, X.ic("copy"), "Sao chép danh sách");
+      var add = el("button.gb.primary.sm", { type: "button", on: { click: function () { studentForm(X, cls, d.classes); } } }, X.ic("plus"), "Thêm học sinh");
+      box.appendChild(el("div.titlerow.qlbar", el("h2", "Tài khoản học sinh"), el("span.mut", kids.length + " bạn"), el("div.sp"), eye, cp, add));
+      var tb = el("tbody");
+      box.appendChild(el("div.qscroll", el("table.t.qkids", el("thead", el("tr", el("th", "Họ tên"), el("th", "Tên đăng nhập"), el("th", "Mật khẩu"), el("th.r", ""))), tb)));
+      function passCell(k) {
+        if (k.passState === "plain") return show ? el("code.qpw", k.password) : el("span.qdots", { "aria-label": "đã che" }, "••••");
+        if (k.passState === "hashed") return el("button.lnk.qreset", { type: "button", on: { click: function () { studentForm(X, cls, d.classes, k); } } }, "đã mã hoá – đặt lại");
+        if (k.passState === "off") return el("span.pill.warn", "đã tắt");
+        return el("span.pill.warn", "chưa có");
+      }
+      function paint() {
+        UI.clear(tb);
+        kids.forEach(function (k) {
+          tb.appendChild(el("tr" + (k.locked ? ".qlocked" : ""),
+            el("td", el("div.who2", X.avatar(k.avatar, k.name, "sm"), el("b", k.name), k.locked ? el("span.pill.warn", "đang khoá") : null)),
+            el("td", el("code.qun", k.username)), el("td", passCell(k)),
+            el("td.r", el("button.gb.sm", { type: "button", "aria-label": "Sửa " + k.name, on: { click: function () { studentForm(X, cls, d.classes, k); } } }, X.ic("pen"), el("span", "Sửa")))));
+        });
+        if (!kids.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "4" }, "Lớp chưa có học sinh – bấm “Thêm học sinh”.")));
+      }
+      paint();
+    }, function (e) { UI.clear(box); box.appendChild(el("h2", "Tài khoản học sinh")); box.appendChild(el("p.err", msg(e))); });
+  }
+
+  /* ---------- lớp ---------- */
+  function classForm(X, c) {
+    return overview(X).then(function (ov) {
+      var isNew = !c;
+      var name = txt(c ? c.name : "", { autocapitalize: "sentences", placeholder: "vd: L3 Thứ Ba 19h" });
+      var g = select(GRADES.map(function (x) { return [x, x ? "Lớp " + x : "–"]; }), c ? c.grade : "");
+      var ts = ov.teachers.filter(function (t) { return !t.locked || (c && t.id === c.teacherId); }).sort(sortVi);
+      var t = select([["", "Chưa có thầy cô"]].concat(ts.map(function (x) { return [x.id, x.name + (x.role === "supervisor" ? " (thầy phụ trách)" : "")]; })), c ? c.teacherId : "");
+      formBox(X, isNew ? "Thêm lớp" : "Sửa lớp", [field("Tên lớp", name), el("div.qtwo", field("Khối", g), field("Thầy cô của lớp", t))], function () {
+        var p = { name: name.value, grade: g.value, teacherId: t.value }; if (!isNew) p.id = c.id;
+        return X.api("saveClass", p).then(function (r) { done(X, isNew ? "Đã thêm lớp " + r["class"].name : "Đã lưu lớp " + r["class"].name); });
+      });
+    }, function (e) { UI.toast(msg(e), "warn"); });
+  }
+
+  /* ---------- thầy cô ---------- */
+  function teacherForm(X, t) {
+    return overview(X).then(function (ov) {
+      var isNew = !t, me = ov.me && t && ov.me.id === t.id;
+      var name = txt(t ? t.name : "", { autocapitalize: "words" });
+      var user = txt(t ? t.username : "", { autocapitalize: "none", autocorrect: "off", inputmode: "email" });
+      var pass = txt("", { autocapitalize: "none", autocorrect: "off", placeholder: isNew ? "" : "Để trống = giữ mật khẩu cũ" });
+      var typed = !isNew;
+      if (isNew) { user.addEventListener("input", function () { typed = !!user.value; }); name.addEventListener("input", function () { if (!typed) user.value = suggestUser(name.value); }); }
+      var role = t ? t.role : "teacher";
+      var roleBox = el("div.chips.qroles");
+      function drawRole() {
+        UI.clear(roleBox);
+        ["teacher", "supervisor"].forEach(function (r) { roleBox.appendChild(el("button.gchip" + (role === r ? ".on" : ""), { type: "button", disabled: me ? true : null, on: { click: function () { role = r; drawRole(); } } }, ROLE[r])); });
+      }
+      drawRole();
+      var pick = {}; (t ? t.classIds : []).forEach(function (id) { pick[id] = 1; });
+      var cbox = el("div.chips.qcls");
+      ov.classes.slice().sort(sortVi).forEach(function (c) {
+        var b = el("button.gchip" + (pick[c.id] ? ".on" : ""), { type: "button", "aria-pressed": pick[c.id] ? "true" : "false", on: { click: function () { pick[c.id] = !pick[c.id]; b.classList.toggle("on", !!pick[c.id]); b.setAttribute("aria-pressed", pick[c.id] ? "true" : "false"); } } }, c.name);
+        cbox.appendChild(b);
+      });
+      if (!ov.classes.length) cbox.appendChild(el("span.mut", "Chưa có lớp nào."));
+      var rows = [field("Họ tên", name), el("div.qtwo", field("Tên đăng nhập", user), field(isNew ? "Mật khẩu" : "Đặt mật khẩu mới", pass, isNew ? null : "Mật khẩu thầy cô được mã hoá – không xem lại được.")),
+        el("div.fld", el("span.lbl", "Vai"), roleBox), el("div.fld", el("span.lbl", "Các lớp"), cbox)];
+      formBox(X, isNew ? "Thêm thầy cô" : "Sửa thầy cô", rows, function () {
+        var p = { name: name.value, username: user.value, classIds: Object.keys(pick).filter(function (k) { return pick[k]; }) };
+        if (!me) p.role = role;
+        if (isNew || pass.value.trim()) p.password = pass.value;
+        if (!isNew) p.id = t.id;
+        return X.api("saveTeacher", p).then(function (r) { done(X, isNew ? "Đã thêm " + r.teacher.name + " – đăng nhập được ngay" : "Đã lưu " + r.teacher.name); });
+      }, isNew || me ? null : lockBtn(X, t.locked, t.name, function (lock) {
+        return X.api("saveTeacher", { id: t.id, locked: lock }).then(function () { var v = document.querySelector(".veil"); if (v) v.remove(); done(X, (lock ? "Đã khoá " : "Đã mở khoá ") + t.name); });
+      }));
+    }, function (e) { UI.toast(msg(e), "warn"); });
+  }
+
+  /* ---------- trang chủ admin / thầy phụ trách: mỗi thầy cô 1 khối ---------- */
+  function home(X, body, list) {
+    document.body.classList.add("qboss");
+    return overview(X).then(function (ov) {
+      UI.clear(body);
+      list.filter(function (c) { return c.openRoom; }).forEach(function (c) { body.appendChild(X.rejoinBand(c)); });
+      var byId = {}; list.forEach(function (c) { byId[c.id] = c; });
+      var used = {};
+      var ts = ov.teachers.slice().sort(function (a, b) { return (a.locked ? 1 : 0) - (b.locked ? 1 : 0) || sortVi(a, b); });
+      ts.forEach(function (t) {
+        var cs = t.classIds.map(function (id) { return byId[id]; }).filter(Boolean).sort(sortVi);
+        cs.forEach(function (c) { used[c.id] = 1; });
+        body.appendChild(block(X, t, cs));
+      });
+      var rest = list.filter(function (c) { return !used[c.id]; }).sort(sortVi);
+      if (rest.length) body.appendChild(block(X, null, rest));
+      if (!ts.length && !list.length) body.appendChild(el("p.mut", "Chưa có thầy cô, chưa có lớp. Bấm “Thêm lớp” / “Thêm thầy cô”."));
+    });
+  }
+  function initials(n) { var w = String(n || "?").trim().split(/\s+/); return (w[w.length - 1] || "?").slice(0, 1).toUpperCase(); }
+  function block(X, t, cs) {
+    var head = t ? el("div.qhead", el("span.qini" + (t.role === "supervisor" ? ".thay" : ""), initials(t.name)),
+      el("div.qwho", el("b", t.name), el("span.qmeta", el("span.pill" + (t.role === "supervisor" ? ".home" : ".lop"), ROLE[t.role] || t.role), " ", el("code.qun", t.username), t.locked ? [" ", el("span.pill.warn", "đang khoá")] : null)),
+      el("div.sp"), el("button.gb.sm", { type: "button", on: { click: function () { teacherForm(X, t); } } }, X.ic("pen"), "Sửa"))
+      : el("div.qhead", el("span.qini.none", "?"), el("div.qwho", el("b", "Chưa có thầy cô"), el("span.qmeta", "Bấm lớp → Sửa lớp để gắn thầy cô")));
+    var tb = el("tbody");
+    cs.forEach(function (c) {
+      var now = c.openRoom ? el("span.pill.live", c.openRoom.canControl ? "Phòng đang mở" : (c.openRoom.hostName || "") + " đang host") : el("span.mut", "–");
+      var last = el("td.mut.qlast", "");
+      var act = c.openRoom && !c.openRoom.canControl ? el("a.gb.sm", { href: "#/phong/" + c.openRoom.code }, X.ic("eye"), "Xem") : el("a.gb.sm", { href: "#/lop/" + c.id }, "Mở lớp");
+      tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/lop/" + c.id }, c.name)), el("td.qlnum", c.nStudents + " bạn"), el("td.qnow", now), last, el("td.r", act)));
+      X.roomsOf(c.id).then(function (rs) { var r = rs.filter(function (x) { return x.status === "ended" && x.mode !== "home"; })[0]; last.textContent = r ? X.shortTitle(r.testTitle) + " · " + X.ddmm(r.endedAt || r.createdAt) : "Chưa thi bài nào"; }, function () {});
+    });
+    if (!cs.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "5" }, "Chưa có lớp.")));
+    return el("section.qblk" + (t && t.locked ? ".qoff" : ""), head, el("div.qscroll", el("table.t.qtab", el("thead", el("tr", el("th", "Lớp"), el("th", "Học sinh"), el("th", "Bây giờ"), el("th.qlast", "Bài gần nhất"), el("th"))), tb)));
+  }
+  function homeButtons(X) {
+    return [el("button.gb", { type: "button", on: { click: function () { classForm(X, null); } } }, X.ic("plus"), "Thêm lớp"),
+      el("button.gb", { type: "button", on: { click: function () { teacherForm(X, null); } } }, X.ic("plus"), "Thêm thầy cô")];
+  }
+  /* nút trên đầu trang lớp */
+  function classButtons(X, cid) {
+    return [el("button.gb.big", { type: "button", on: { click: function () { X.api("manageClass", cid).then(function (d) { studentForm(X, d["class"], d.classes); }, function (e) { UI.toast(msg(e), "warn"); }); } } }, X.ic("plus"), "Thêm học sinh"),
+      el("button.gb.big", { type: "button", on: { click: function () { overview(X).then(function (ov) { var c = ov.classes.filter(function (x) { return x.id === cid; })[0]; if (c) classForm(X, c); }, function (e) { UI.toast(msg(e), "warn"); }); } } }, X.ic("pen"), "Sửa lớp")];
+  }
+
+  window.QuanLy = { home: home, homeButtons: homeButtons, classPanel: classPanel, classButtons: classButtons, drop: drop, isBoss: function (u) { return !!u && (u.role === "admin" || u.role === "supervisor"); } };
+})();
