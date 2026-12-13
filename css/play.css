@@ -121,6 +121,9 @@
   .play-l1 .l1-body { flex-direction: row; align-items: stretch; gap: clamp(16px, 3vw, 40px); }
   .play-l1 .l1-body.l1-cards > .l1-main, .play-l1 .l1-body.l1-own > .l1-main { flex-direction: row; align-items: center; gap: clamp(16px, 3vw, 40px); }
   .play-l1 .l1-main > .play-hold { flex: 1 1 auto; height: 100%; width: auto; }
+  /* #61: câu điền số có hình (vd đếm tam giác) trên iPad / máy tính ngang: dòng "Có ☐ …" nằm SÁT dưới hình – khung hình cao
+     đúng theo tỉ lệ hình (không kéo hết chiều cao rồi để hình nổi giữa), cả cụm hình + dòng trả lời căn giữa cột */
+  .play-l1 .l1-body.l1-num.l1-svg > .l1-main > .play-hold { flex: 0 1 auto; height: auto; width: 100%; max-height: 100%; }
   .play-l1 .l1-side { align-self: center; }
   .play-l1 .play-ans .cards { width: min(32vw, 340px); }
 }

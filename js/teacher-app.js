@@ -81,7 +81,7 @@
     if (typeof Store.answerKey !== "function") { window.open(pdfOf({ id: testId }, "key"), "_blank", "noopener"); return; }
     var w = window.open("", "_blank"); btn.disabled = true;   // mở tab ngay khi bấm (trình duyệt không chặn), điền sau khi máy chủ trả
     if (w) try { w.document.title = "Đáp án"; w.document.body.textContent = "Đang tải đáp án…"; } catch (e) {}
-    api("answerKey", { testId: testId }).then(function (r) {
+    apiRaw("answerKey", { testId: testId }).then(function (r) {   // #61: tab đáp án đã mở → luôn điền, kể cả khi cô đã sang trang khác
       btn.disabled = false; var href = r && (r.url || r.link);
       if (!href) {
         var b64 = r && (r.base64 || r.pdfBase64 || r.data); if (!b64) throw { code: "NOT_FOUND", message: "Đề này chưa có đáp án PDF." };
@@ -111,12 +111,18 @@
     C[key] = { at: Date.now(), p: p }; return p;
   }
   function drop(prefix) { Object.keys(C).forEach(function (k) { if (k.indexOf(prefix) === 0) delete C[k]; }); }
-  function api(name) { var a = Array.prototype.slice.call(arguments, 1); return UI.call.apply(UI, [name, G.token].concat(a)); }
-  var getTest = function (id) { return cached("test:" + id, 3600e3, function () { return api("getTest", id); }); };
-  var myClasses = function (tid) { return cached("cls:" + (tid || ""), 15e3, function () { return api("listMyClasses", tid ? { teacherId: tid } : {}); }); };
-  var roster = function () { return cached("roster", 60e3, function () { return api("listClasses"); }); };
-  var testsFor = function (cid) { return cached("tests:" + cid, 300e3, function () { return api("listTests", { classId: cid }).then(function (l) { return (l || []).filter(function (t) { return !t.draft || true; }).sort(function (a, b) { return (/SAMPLE/i.test(a.id) ? 1 : 0) - (/SAMPLE/i.test(b.id) ? 1 : 0); }); }); }); };   // đề thử SAMPLE xuống cuối
-  var roomsOf = function (cid) { return cached("rooms:" + cid, 15e3, function () { return api("listRooms", cid); }); };
+  /* #61: mỗi lần đổi trang (route) NAV tăng 1. Lời gọi máy chủ bắt đầu ở trang cũ mà trả lời sau khi đã rời trang thì KHÔNG chạy
+     callback nữa (giữ treo) → hẹn giờ / trả lời muộn của trang phòng không vẽ đè trang Chọn đề (lỗi teacher-app.js:360 sau Kết thúc).
+     Bộ nhớ đệm (cached) giữ promise gốc nên trang sau vẫn dùng được kết quả. */
+  var NAV = 0;
+  function guard(p) { var g = NAV; return new Promise(function (ok, bad) { p.then(function (v) { if (g === NAV) ok(v); }, function (e) { if (g === NAV) bad(e); }); }); }
+  function apiRaw(name) { var a = Array.prototype.slice.call(arguments, 1); return UI.call.apply(UI, [name, G.token].concat(a)); }
+  function api() { return guard(apiRaw.apply(null, arguments)); }
+  var getTest = function (id) { return guard(cached("test:" + id, 3600e3, function () { return apiRaw("getTest", id); })); };
+  var myClasses = function (tid) { return guard(cached("cls:" + (tid || ""), 15e3, function () { return apiRaw("listMyClasses", tid ? { teacherId: tid } : {}); })); };
+  var roster = function () { return guard(cached("roster", 60e3, function () { return apiRaw("listClasses"); })); };
+  var testsFor = function (cid) { return guard(cached("tests:" + cid, 300e3, function () { return apiRaw("listTests", { classId: cid }).then(function (l) { return (l || []).filter(function (t) { return !t.draft || true; }).sort(function (a, b) { return (/SAMPLE/i.test(a.id) ? 1 : 0) - (/SAMPLE/i.test(b.id) ? 1 : 0); }); }); })); };   // đề thử SAMPLE xuống cuối
+  var roomsOf = function (cid) { return guard(cached("rooms:" + cid, 15e3, function () { return apiRaw("listRooms", cid); })); };
 
   /* ---------- khung trang ---------- */
   function header() {
@@ -357,7 +363,8 @@
       el("div.titlerow", el("h1", "Chọn đề"), el("div.sp"), guideLink()), box)]);
     Promise.all([classInfo(cid), testsFor(cid)]).then(function (r) {
       var c = r[0], tests = r[1], cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
-      var a = app.querySelectorAll(".crumb a"); a[1].textContent = c.name; app.querySelector("h1").textContent = "Chọn đề cho " + c.name;
+      if (!document.body.classList.contains("t-choose") || !box.isConnected) return;   // #61: đã rời trang Chọn đề → không vẽ
+      var a = app.querySelectorAll(".crumb a"); if (a[1]) a[1].textContent = c.name; app.querySelector("h1").textContent = "Chọn đề cho " + c.name;
       if (!tests.length) { UI.clear(box); box.appendChild(el("p.mut", "Chưa có đề cho lớp này.")); return; }
       var listBox = el("div"), frame = el("iframe", { title: "Bản giấy của đề" }), name = el("b"), sug = el("span.mut"), nopdf = el("p.nopdf.hidden", "Đề này chưa có bản giấy.");
       var open = el("a.gb.sm", { target: "_blank", rel: "noopener" }, ic("ext"), "Mở tab mới"), dl = el("a.gb.sm", { download: "" }, ic("pdf"), "Tải PDF"), key = el("button.gb.sm", { type: "button", on: { click: function () { openKey(cur, key); } } }, ic("pdf"), "Đáp án (PDF)");
@@ -849,7 +856,7 @@
   /* ---------- Hồ sơ một bạn (#24, D44c) ----------
      Dữ liệu: Store.studentProfile + listStudentAttempts (hợp đồng 3.3, 💻 #26) khi có; chưa có → màn tự tính từ listRooms + studentResult
      + kỹ năng của từng câu (getTest → questions[].skillIds, thiếu thì data/test-<id>.json của 📝 #25) + lộ trình data/skills-L<khối>.json. */
-  function fetchJson(url) { return cached("json:" + url, 3600e3, function () { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }); }
+  function fetchJson(url) { return guard(cached("json:" + url, 3600e3, function () { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); })); }
   function qSkills(testId) {   // qid → {skillIds, week}
     return getTest(testId).then(function (t) {
       var m = {}, miss = false;
@@ -984,9 +991,10 @@
 
   /* ---------- điều hướng ---------- */
   /* #49 (D55): đồ dùng chung cho js/quan-ly.js (admin + thầy phụ trách) */
-  var X = { ic: ic, sheet: sheet, api: api, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
+  var X = { ic: ic, sheet: sheet, api: apiRaw /* #61: quan-ly.js tự giữ promise trong bộ nhớ của nó → không chặn */, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
     shortTitle: shortTitle, ddmm: ddmm, avatar: avatar };
   function route() {
+    NAV++;   // #61: trả lời muộn của trang cũ không vẽ nữa (xem guard)
     clearAll();
     if (!G.token) return showLogin();
     var h = location.hash.replace(/^#\/?/, ""), qi = h.indexOf("?"), qs = new URLSearchParams(qi >= 0 ? h.slice(qi + 1) : "");

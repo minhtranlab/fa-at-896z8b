@@ -190,9 +190,27 @@
     home: '<svg viewBox="0 0 24 24"><path d="M3.5 11.2 12 4l8.5 7.2M6 9.6V20h4.5v-5.2h3V20H18V9.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     planet: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="10.5" fill="var(--c-cyan)"/><path d="M13 16.5c3-2 9-2.6 14.5.6" stroke="var(--c-night)" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="18" ry="5.4" fill="none" stroke="var(--c-yel)" stroke-width="2.6" transform="rotate(-16 20 21)"/></svg>'
   };
-  function netBadge(bad) { var b = $("#net"); if (b) b.classList.toggle("hidden", !bad); }
+  /* #61: dải "Đang đợi mạng…" CHỈ hiện khi (a) một lần gửi bị lỗi mạng (câu nằm trong hàng đợi chờ gửi lại) hoặc
+     (b) có câu chờ máy chủ nhận quá NET_SLOW_MS (8 s). Gửi xong hết (hàng đợi = 0) → tự ẩn. Gửi chậm bình thường
+     (~1,3–3 s/lượt, lớp 1 tự sang câu sau 1,2 s) không làm dải hiện. Hàng đợi của store giữ nguyên như cũ – bài không mất. */
+  var NET_SLOW_MS = 8000;
+  var NET = { err: false, inflight: {}, seq: 0, orphanSince: 0, timer: null };
   function pendingN() { try { return Store.pending ? Store.pending() : 0; } catch (e) { return 0; } }
-  window.addEventListener("apptest-queue", function (e) { var n = e && e.detail && e.detail.pending; if (n === 0) netBadge(false); });
+  function netOldest() { var t = 0; for (var k in NET.inflight) if (!t || NET.inflight[k] < t) t = NET.inflight[k]; return t; }
+  function netCheck() {
+    var n = pendingN(), now = Date.now(), oldest = netOldest();
+    if (!n && !oldest) { NET.err = false; NET.orphanSince = 0; }
+    // câu còn trong hàng đợi mà không có lượt gửi nào của trang này đang chờ (vd tải lại trang) → tính giờ kẹt từ lúc thấy
+    if (n && !oldest) { if (!NET.orphanSince) NET.orphanSince = now; } else NET.orphanSince = 0;
+    var since = oldest || NET.orphanSince;
+    var bad = NET.err || (since && now - since >= NET_SLOW_MS);
+    var b = $("#net"); if (b) b.classList.toggle("hidden", !bad);
+    if (NET.timer) { clearTimeout(NET.timer); NET.timer = null; }
+    if (!bad && since) NET.timer = setTimeout(netCheck, Math.max(200, NET_SLOW_MS - (now - since) + 50));   // tới mốc 8 s thì xét lại
+    else if (bad) NET.timer = setTimeout(netCheck, 2000);                                                 // đang hiện → xét lại cho tới khi gửi xong
+  }
+  function netBadge(bad) { if (bad) NET.err = true; else if (!pendingN()) NET.err = false; netCheck(); }   // bad = lần gửi bị lỗi
+  window.addEventListener("apptest-queue", function (e) { var n = e && e.detail && e.detail.pending; if (n === 0) { NET.err = false; netCheck(); } });
 
   /* ---------- C1 · mở trong Zalo / Messenger / Facebook ---------- */
   function inApp() { return /Zalo|FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\//i.test(navigator.userAgent || "") || Q.get("inapp") === "1"; }
@@ -478,7 +496,7 @@
     }, function (e) {
       var c = UI.errCode(e);
       if (c === "KICKED" || c === "BAD_TOKEN") return handleErr(e);
-      netBadge(true);
+      netCheck();   // #61: poll hỏng không phải lần gửi bài hỏng → dải chỉ theo hàng đợi gửi bài
     });
   }
   function stopPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
@@ -663,7 +681,10 @@
   /* Gửi một câu: store giữ hàng đợi (mất mạng → tự gửi lại). Không bao giờ chờ mạng mới cho đi tiếp. */
   function send(qid, v, doneAt) {
     var meta = { clientAt: Date.now(), doneAt: doneAt || serverNow(), current: S.idx, timeMs: Math.round(S.times[qid] || 0) };
-    return UI.call("saveAnswer", S.token, qid, v, meta).then(function () { if (!pendingN()) netBadge(false); }, function (e) {
+    var sid = ++NET.seq; NET.inflight[sid] = Date.now(); netCheck();   // #61: bắt đầu tính giờ chờ của lượt gửi này
+    function settled() { delete NET.inflight[sid]; }
+    return UI.call("saveAnswer", S.token, qid, v, meta).then(function () { settled(); netBadge(false); }, function (e) {
+      settled();
       var c = UI.errCode(e);
       if (e && e.queued) return netBadge(true);
       if (c === "KICKED") return onKicked();
@@ -721,7 +742,7 @@
         if (S.inst === inst && !S.finished && !S.ended && scr.isConnected) next();   // cô kết thúc giữa chừng → không đi tiếp
       });
     });
-    if (pendingN()) netBadge(true);
+    netCheck();   // #61: màn mới → vẽ dải theo trạng thái gửi hiện tại (không bật chỉ vì câu trước còn đang gửi)
     startPoll(APP_CONFIG.pollStudentMs); startTick();
     askFullscreen();
     prewarm(S.idx + 1);
@@ -789,7 +810,7 @@
           el("button.btn.review", { type: "button", on: { click: function () { go(missing.length ? missing[0] : 0, !!missing.length); } } }, UI.icon("back"), missing.length ? "Làm tiếp" : "Xem lại bài"),
           el("button.btn.coral.big.submit", { type: "button", on: { click: submit } }, UI.icon("flag"), "Nộp bài"))),
       el("div#net.net.hidden", "Đang đợi mạng… Bài của bạn vẫn được giữ.")));
-    if (pendingN()) netBadge(true);
+    netCheck();   // #61: màn mới → vẽ dải theo trạng thái gửi hiện tại (không bật chỉ vì câu trước còn đang gửi)
     startPoll(APP_CONFIG.pollStudentMs); startTick();
     function submit(e) {
       e.currentTarget.disabled = true;
