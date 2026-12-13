@@ -42,6 +42,15 @@ code.qpw { background: var(--gv-soft); color: var(--gv-accent); font-weight: 800
 .sheet .row .sp { flex: 1; }
 .gb.busy { opacity: .7; }
 
+/* ---------- 4.5 (#60): xoá học sinh – khối đỏ dưới cùng hộp Sửa (xa nút Lưu) + hộp hỏi lại ---------- */
+.qdel { margin-top: 26px; padding-top: 16px; border-top: 1.5px dashed var(--gv-rule); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.qdelnote { margin: 0; flex: 1 1 220px; color: var(--gv-muted); font-size: 13.5px; }
+.qdelbtn { flex: none; order: -1; }   /* bên TRÁI (dưới nút Khoá), xa nút Lưu ở bên phải */
+.qasktxt { font-size: 17px; line-height: 1.5; margin: 10px 0 6px; overflow-wrap: anywhere; }
+.qaskwarn { margin: 8px 0 0; padding: 10px 12px; background: var(--gv-rule-2); border-left: 4px solid var(--gv-bad); color: var(--gv-ink); font-weight: 700; }
+.qaskveil { z-index: 60; }
+.qasksheet { width: min(480px, 100%); }
+
 /* ---------- iPad dọc / điện thoại – chỉ trang của admin / thầy phụ trách (body.qboss, quan-ly.js gắn), màn cô giữ nguyên ---------- */
 @media (max-width: 760px) {
   .qboss .top { padding: 0 14px; gap: 8px; }

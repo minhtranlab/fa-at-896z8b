@@ -107,6 +107,69 @@
     if (!t || t.disabled || t.closest(".snd-btn") || t.closest(".mg") || t.classList.contains("xong")) return;
     snd("tap");
   }, { capture: true, passive: true });
+  /* ---------- #58A GIỌNG ĐỌC ĐỀ lớp 1 (DAC-TA-L1 luật 6): câu có `audio` (mp3 edge-tts của 📝, đường dẫn tính từ app/) ----------
+     · TỰ PHÁT khi mở câu · nút loa CAM bên trái đề để nghe lại · tắt/bật bằng nút âm thanh trên thanh trên (đề có giọng đọc: nút này là
+       "âm thanh": tắt = tắt giọng đọc tự phát + tắt nhạc nền; bật = giọng đọc tự phát lại). Nhớ trong phiên (sessionStorage).
+     · chưa có file / không phát được: tự phát thì IM LẶNG, không lỗi; bấm loa thì dùng giọng máy tiếng Việt nếu máy có (luật 6), không thì im.
+     · trình duyệt chặn tự phát âm thanh khi chưa chạm: mở khoá 1 lần ở cú chạm đầu (Bắt đầu / Vào phòng) bằng một đoạn im lặng. */
+  var Voice = (function () {
+    var VKEY = "apptest.voice.on", a = null, unlocked = false, seq = 0, spoke = false;
+    var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+    function au() { if (!a && window.Audio) { try { a = new Audio(); a.preload = "auto"; } catch (e) { a = null; } } return a; }
+    function isOn() { try { return SS.getItem(VKEY) !== "0"; } catch (e) { return true; } }
+    function setOn(v) { try { SS.setItem(VKEY, v ? "1" : "0"); } catch (e) {} }
+    function unlock() {
+      if (unlocked) return;
+      var x = au(); if (!x) return;
+      unlocked = true;
+      if (!x.paused) return;
+      var my = ++seq;
+      try {
+        x.muted = true; x.src = SILENT;
+        var p = x.play(), fin = function () { if (seq === my) { try { x.pause(); } catch (e) {} } x.muted = false; };
+        if (p && p.then) p.then(fin, function () { x.muted = false; unlocked = false; }); else fin();
+      } catch (e) { x.muted = false; unlocked = false; }
+    }
+    function fallback(q, my) { if (my !== seq || spoke) return; if (q.read && UI.hasViVoice()) { spoke = true; UI.speak(q.read); } }
+    function play(q, manual) {
+      stop();
+      if (!q || !q.audio || (!manual && !isOn())) return;
+      var x = au(); if (!x) { if (manual) fallback(q, seq); return; }
+      var my = ++seq;
+      x.onerror = function () { if (manual) fallback(q, my); };
+      try {
+        x.muted = false; x.src = q.audio;
+        var p = x.play();
+        if (p && p.catch) p.catch(function (e) { if (manual && !(e && e.name === "AbortError")) fallback(q, my); });
+      } catch (e) { if (manual) fallback(q, my); }
+    }
+    function stop() {
+      seq++;
+      if (a) { try { a.onerror = null; a.pause(); } catch (e) {} }
+      if (spoke) { spoke = false; try { speechSynthesis.cancel(); } catch (e) {} }
+    }
+    document.addEventListener("pointerdown", unlock, { capture: true, passive: true });
+    document.addEventListener("keydown", unlock, { capture: true, passive: true });
+    return { play: play, stop: stop, isOn: isOn, setOn: setOn };
+  })();
+  var VOICE_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  var VOICE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" opacity=".45"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  function hasVoice(t) { return !!(t && (t.questions || []).some(function (q) { return q && q.audio; })); }
+  function voiceBtn() {   // đề có giọng đọc: nút âm thanh trên thanh trên (thay nút nhạc – cùng chỗ, cùng kiểu)
+    var b = el("button.snd-btn.in-bar.voice-btn", { type: "button" });
+    function paint() {
+      var on = Voice.isOn(); b.innerHTML = on ? VOICE_ON : VOICE_OFF; b.classList.toggle("off", !on);
+      b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", on ? "Tắt âm thanh" : "Bật âm thanh");
+    }
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var on = !Voice.isOn(); Voice.setOn(on);
+      if (!on) { Voice.stop(); try { if (SND && SND.isMusicOn && SND.isMusicOn()) SND.setMusic(false); } catch (x) {} }
+      else { var q = S.test && S.test.questions[S.idx]; if (q) Voice.play(q, false); }
+      paint();
+    });
+    paint(); return b;
+  }
   function hills() {
     return UI.svg('<svg viewBox="0 0 1440 220" preserveAspectRatio="none"><path class="h-body" d="M0 120 Q720 0 1440 120 V220 H0Z"/><path class="h-rim" d="M0 120 Q720 0 1440 120"/><ellipse class="h-crater" cx="420" cy="150" rx="70" ry="14"/><ellipse class="h-crater" cx="1040" cy="165" rx="44" ry="10"/><ellipse class="h-crater" cx="820" cy="120" rx="26" ry="6"/></svg>', "hills");
   }
@@ -587,6 +650,7 @@
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = null; }
     if (S.inst && S.inst.destroy) { try { S.inst.destroy(); } catch (e) {} }
     S.inst = null;
+    Voice.stop();   // #58A
   }
   document.addEventListener("visibilitychange", function () {
     var inTest = document.body.classList.contains("in-test") && !S.ended;
@@ -619,12 +683,13 @@
     /* #36 (D50e): đã về đích một lần → luôn có nút "Về đích" để quay lại màn Nộp bài (đi từ đó sang thì Xong / Để sau cũng tự quay về) */
     var toEnd = S.reachedEnd ? el("button.btn.ghost.to-end#to-end", { type: "button", "aria-label": "Về đích", on: { click: toFinish } }, UI.icon("flag"), el("span.to-end-t", "Về đích")) : null;
     var speakSlot = el("span.speak-slot");
-    var top = el("header.topbar", el("div.journey-wrap", journey()), clockNode("top"), speakSlot, SND ? SND.button("in-bar") : null);
+    var voiced = hasVoice(S.test);   // #58A: đề lớp 1 có giọng đọc → nút âm thanh (giọng đọc + nhạc) thay nút nhạc
+    var top = el("header.topbar", el("div.journey-wrap", journey()), clockNode("top"), speakSlot, voiced ? voiceBtn() : SND ? SND.button("in-bar") : null);
     var foot = el("footer.footbar" + (S.fromCheck ? ".from-check" : ""), back, toEnd, el("div.foot-right", later, xong));
     screen("s-test in-test", el("div.test-screen", top, el("main.stage", stageInner), foot, el("div#net.net.hidden", "Đang đợi mạng… Bài của bạn vẫn được giữ.")));
     curQid = q.id; qShownAt = document.hidden ? null : Date.now();
     function fillSpeak() {
-      if (!q.read || speakSlot.firstChild || !UI.hasViVoice() || !speakSlot.isConnected) return;
+      if (!q.read || q.audio || speakSlot.firstChild || !UI.hasViVoice() || !speakSlot.isConnected) return;   // #58A: câu có audio dùng loa cam cạnh đề
       speakSlot.appendChild(el("button.icon-btn.green.speak", { type: "button", "aria-label": "Nghe đọc đề", on: { click: function () { UI.speak(q.read); } } }, UI.icon("speaker")));
     }
     fillSpeak(); UI.onVoices(fillSpeak);
@@ -632,14 +697,24 @@
     if (jw && cur && jw.scrollWidth > jw.clientWidth) jw.scrollLeft = cur.offsetLeft - jw.clientWidth / 2;
     var inst = (window.Canh && Canh.mount(q, stageInner, S.answers[q.id], { onChange: refresh })) || QTypes.mount(q, stageInner, S.answers[q.id], { onChange: refresh });
     S.inst = inst;
-    function refresh() { var okv = inst.isComplete(); xong.disabled = !okv; later.classList.toggle("hidden", okv); }
+    function ensureSpeak() {   // #58A: loa cam bên trái đề (nghe lại) – gắn lại nếu câu đổi sang bản cũ (kind nạp lỗi)
+      if (!q.audio) return;
+      var qp = stageInner.querySelector(".q-prompt");
+      if (!qp || qp.querySelector(".speak-l1")) return;
+      qp.classList.add("has-voice");
+      qp.insertBefore(el("button.icon-btn.speak-l1", { type: "button", "aria-label": "Nghe đọc đề", on: { click: function () { Voice.play(q, true); } } }, UI.icon("speaker")), qp.firstChild);
+    }
+    ensureSpeak();
+    if (q.audio) setTimeout(function () { if (S.inst === inst && !S.ended && !S.finished) Voice.play(q, false); }, 300);   // tự phát khi mở câu
+    function refresh() {
+      ensureSpeak(); var okv = inst.isComplete(); xong.disabled = !okv; later.classList.toggle("hidden", okv); }
     refresh();
     xong.addEventListener("click", function () {
       if (!inst.isComplete() || xong.classList.contains("sent") || S.ended) return;
       var v = inst.getValue(), doneAt = serverNow();
       if (curQid && qShownAt != null) { S.times[curQid] = (S.times[curQid] || 0) + Math.max(0, Date.now() - qShownAt); qShownAt = null; }
       S.answers[q.id] = v; saveLocal(); send(q.id, v, doneAt);
-      xong.classList.add("sent"); snd("done");
+      xong.classList.add("sent"); snd("done"); Voice.stop();
       var scr = app.querySelector(".test-screen");
       if (!window.Canh || !scr) return next();
       Canh.reward(scr, inst.view || stageInner.querySelector(".qview"), xong, function () {

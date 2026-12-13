@@ -1,0 +1,247 @@
+/* 🎨 #58A · kind "phep_tinh" + "story" – VIẾT PHÉP TÍNH ☐ ☐ ☐ = ☐ (+ CẢNH kéo/chạm) (DAC-TA-L1 bảng kind + mục "Cảnh"; mẫu mau-L1-game.html pheptinh, SC, moveScene2).
+   Lõi nạp file này cho cả 2 kind (play.js bảng FILE: story → phep_tinh).
+   ── phep_tinh: type drag_place (slots s1…s4, items n1…n10, cong, tru) + play {"kind":"phep_tinh"[, "scene":"ba_cam","n":9]}.
+      · hàng ☐ ☐ ☐ = ☐ TO + 12 thẻ (1–10, +, −) – THẺ DÙNG LẠI ĐƯỢC; chạm thẻ → vào ô kế tiếp (ô kế tiếp viền vàng nhấp nháy); chạm ô → xoá.
+      · giá trị {s1:["n9"], s2:["tru"], s3:["n3"], s4:["n6"]} (ô trống = []) – như drag_place cũ, máy chấm 4.4 không đổi.
+      · không scene → HÌNH TĨNH của đề (figure 📝: thỏ 4 + 3, bóng bay 3 + 5…) vẽ to trên cảnh; sau Xong các con vật/đồ vật nhảy.
+      · scene → CẢNH kéo/chạm vật qua lại TUỲ Ý, không đếm, không báo (như sư tử lớp 3):
+          ba_cam n   bà (trái) + đĩa n quả cam, cháu (phải) + đĩa trống → cam sang đĩa cháu
+          me_trung n mẹ + đĩa n quả trứng, chảo → trứng vào chảo
+          keo a,b    Tú (a kẹo) và Na (b kẹo), bát ở giữa → kẹo vào bát        (để dành – play.a, play.b)
+          ga con,me  gà con + gà mẹ, chuồng → vào chuồng                        (để dành – play.con, play.me)
+          chim n     n con chim trên cành → bay lên trời
+        Chạm vật → bay VÒNG CUNG sang chỗ kia (chạm lại → về); kéo cũng được (thả gần bên nào → về bên đó). Người nét in phẳng (đầu to, mắt chấm, chân que).
+      · ↻: vật về chỗ cũ + xoá các ô (như mẫu). Không lộ đáp án.
+   ── story: type choice + play {"kind":"story","scene":"me_trung","n":7} – cảnh như trên, đáp án là 4 thẻ chọn (thẻ cũ). ↻ chỉ đưa vật về. */
+(function () {
+  "use strict";
+  var INK = "#2b1d3a", SKIN = "#F2C7A5";
+
+  /* ---------- hình vẽ (mẫu đã duyệt) ---------- */
+  function person(K, p, x, y, s, t) {
+    var el = K.el, g = el("g", { transform: "translate(" + x + " " + y + ") scale(" + s + ")", "class": "pt-person" }, p);
+    el("ellipse", { cx: 0, cy: 150, rx: 36, ry: 6, fill: "#000", opacity: 0.08 }, g);
+    el("line", { x1: -10, y1: 104, x2: -12, y2: 146, stroke: INK, "stroke-width": 5, "stroke-linecap": "round" }, g);
+    el("line", { x1: 10, y1: 104, x2: 12, y2: 146, stroke: INK, "stroke-width": 5, "stroke-linecap": "round" }, g);
+    el("ellipse", { cx: -16, cy: 148, rx: 9, ry: 5, fill: INK }, g); el("ellipse", { cx: 16, cy: 148, rx: 9, ry: 5, fill: INK }, g);
+    var dress = t === "ba" ? "#c58bf0" : t === "me" ? "#FF7A59" : "#6FD3FF";
+    el("line", { x1: -16, y1: 56, x2: -30, y2: 98, stroke: SKIN, "stroke-width": 6, "stroke-linecap": "round" }, g);
+    el("line", { x1: 16, y1: 56, x2: 32, y2: 96, stroke: SKIN, "stroke-width": 6, "stroke-linecap": "round" }, g);
+    if (t === "chau") {
+      var id = K.uid("ptkp"), cp = el("clipPath", { id: id }, g); el("path", { d: "M-24 46 H24 L28 106 H-28Z" }, cp);
+      var b = el("g", { "clip-path": "url(#" + id + ")" }, g);
+      el("rect", { x: -30, y: 40, width: 60, height: 70, fill: "#FF7A59" }, b);
+      for (var i = 0; i < 4; i++) el("rect", { x: -30, y: 54 + i * 14, width: 60, height: 6, fill: "#FCB515" }, b);
+    } else el("path", { d: "M0 42 L40 110 Q0 118 -40 110Z", fill: dress }, g);
+    if (t === "ba") [[-12, 80], [10, 72], [18, 98], [-22, 100], [2, 100]].forEach(function (c) { el("circle", { cx: c[0], cy: c[1], r: 3.5, fill: "#fff", opacity: 0.8 }, g); });
+    el("rect", { x: -6, y: 32, width: 12, height: 12, fill: SKIN }, g);
+    if (t === "ba") el("circle", { cx: 0, cy: -34, r: 14, fill: "#cfcfd8" }, g);
+    if (t === "na") { el("circle", { cx: -26, cy: -24, r: 12, fill: INK }, g); el("circle", { cx: 26, cy: -24, r: 12, fill: INK }, g); }
+    if (t === "me") el("path", { d: "M-34 6 Q-40 40 -30 52 L-24 10Z M34 6 Q40 40 30 52 L24 10Z", fill: INK }, g);
+    el("ellipse", { cx: 0, cy: 2, rx: 33, ry: 31, fill: SKIN }, g);
+    el("path", { d: t === "ba" ? "M-34 8 Q-36 -32 0 -30 Q36 -32 34 8 Q30 -14 0 -16 Q-30 -14 -34 8Z" : t === "me" ? "M-35 12 Q-38 -34 0 -32 Q38 -34 35 12 Q28 -12 6 -10 L0 -18 L-6 -10 Q-28 -12 -35 12Z" : "M-35 6 Q-36 -30 0 -28 Q36 -30 35 6 Q20 -8 6 -4 L0 -12 L-6 -4 Q-20 -8 -35 6Z", fill: t === "ba" ? "#cfcfd8" : INK }, g);
+    var ey = 12;
+    el("circle", { cx: -10, cy: ey, r: 3.2, fill: INK }, g); el("circle", { cx: 10, cy: ey, r: 3.2, fill: INK }, g);
+    if (t === "ba") { el("circle", { cx: -10, cy: ey, r: 8, fill: "none", stroke: INK, "stroke-width": 2 }, g); el("circle", { cx: 10, cy: ey, r: 8, fill: "none", stroke: INK, "stroke-width": 2 }, g); el("line", { x1: -2, y1: ey, x2: 2, y2: ey, stroke: INK, "stroke-width": 2 }, g); }
+    el("circle", { cx: -20, cy: ey + 10, r: 6, fill: "#FF7A59", opacity: 0.5 }, g); el("circle", { cx: 20, cy: ey + 10, r: 6, fill: "#FF7A59", opacity: 0.5 }, g);
+    el("path", { d: "M-5 " + (ey + 13) + " Q0 " + (ey + 18) + " 5 " + (ey + 13), stroke: INK, "stroke-width": 2.2, fill: "none", "stroke-linecap": "round" }, g);
+    return g;
+  }
+  var ART = {
+    orange: function (K, p) { var el = K.el, g = el("g", {}, p); el("circle", { r: 13, fill: "#FFA53D", stroke: "#D9822B", "stroke-width": 2.5 }, g); el("path", { d: "M0 -12 q6 -8 12 -4 q-6 6 -12 4Z", fill: "#58B592" }, g); el("circle", { cx: -4, cy: -4, r: 3, fill: "#fff", opacity: 0.5 }, g); return g; },
+    egg: function (K, p) { var el = K.el, g = el("g", {}, p); el("ellipse", { rx: 12, ry: 15, fill: "#fff", stroke: "#c9b79c", "stroke-width": 2.5 }, g); el("ellipse", { cx: -4, cy: -5, rx: 3, ry: 4, fill: "#f4efe6" }, g); return g; },
+    candy: function (K, p) { var el = K.el, g = el("g", { transform: "scale(1.2)" }, p); el("path", { d: "M-18 -7 L-9 0 L-18 7Z M18 -7 L9 0 L18 7Z", fill: "#D9573A" }, g); el("circle", { r: 10, fill: "#FF7A59", stroke: "#D9573A", "stroke-width": 2 }, g); el("circle", { cx: -3, cy: -3, r: 2.5, fill: "#fff", opacity: 0.7 }, g); return g; },
+    hen: function (K, p) { var el = K.el, g = el("g", { transform: "scale(1.35)" }, p); el("ellipse", { cx: 0, cy: 4, rx: 26, ry: 20, fill: "#fff", stroke: "#c9b79c", "stroke-width": 2.5 }, g); el("circle", { cx: 16, cy: -16, r: 12, fill: "#fff", stroke: "#c9b79c", "stroke-width": 2.5 }, g);
+      el("path", { d: "M12 -30 q4 -8 8 0 q4 -8 6 2Z", fill: "#FF5A4E" }, g); el("path", { d: "M27 -16 L36 -13 L27 -10Z", fill: "#FCB515" }, g); el("circle", { cx: 19, cy: -18, r: 2.2, fill: "#361D46" }, g); return g; },
+    chick: function (K, p) { var el = K.el, g = el("g", { transform: "scale(1.5)" }, p); el("ellipse", { cx: 0, cy: 5, rx: 14, ry: 12, fill: "#FCB515" }, g); el("circle", { cx: 2, cy: -10, r: 9, fill: "#FCB515" }, g); el("circle", { cx: 5, cy: -11, r: 2, fill: "#361D46" }, g); el("path", { d: "M10 -10 L16 -8 L10 -6Z", fill: "#FF7A59" }, g); return g; },
+    bird: function (K, p) { var el = K.el, g = el("g", {}, p); el("ellipse", { cx: 0, cy: 0, rx: 16, ry: 12, fill: "#6FD3FF", stroke: "#3a9fcc", "stroke-width": 2.5 }, g); el("circle", { cx: 11, cy: -9, r: 8, fill: "#6FD3FF", stroke: "#3a9fcc", "stroke-width": 2.5 }, g);
+      el("path", { d: "M18 -9 L25 -7 L18 -5Z", fill: "#FCB515" }, g); el("circle", { cx: 13, cy: -10, r: 1.8, fill: "#361D46" }, g); el("path", { d: "M-6 -4 q-8 -12 -16 -4 q8 4 16 4Z", fill: "#3a9fcc" }, g); return g; }
+  };
+
+  /* ---------- cảnh kéo/chạm vật qua lại: toạ độ trong (y −40…320), gốc dời xuống 40 ---------- */
+  var OFF = 40;
+  function moveScene(K, root, cfg) {
+    var it = [], gap = cfg.gap || 30, rowH = cfg.rowH == null ? 26 : cfg.rowH;
+    function L(a, cols, k) { return { x: a.x - (cols - 1) * gap / 2 + (k % cols) * gap, y: a.y - Math.floor(k / cols) * rowH }; }
+    function lay(now) {
+      var t = 0, hc = cfg.groups.map(function () { return 0; });
+      it.forEach(function (o) {
+        var G = cfg.groups[o.gi], p = o.side ? L(cfg.to, cfg.toCols || 5, t++) : L(G.at, G.cols || 5, hc[o.gi]++);
+        if (now) o.m.set(p.x, p.y); else o.m.to(p.x, p.y, { arc: 40 });
+      });
+    }
+    function d2(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+    cfg.groups.forEach(function (G, gi) {
+      for (var i = 0; i < G.n; i++) (function () {
+        var g = K.el("g", { "class": "pl-thing" }, root);
+        K.el("circle", { r: G.hit || 22, fill: "transparent", "class": "pl-hit" }, g);
+        var art = ART[G.art](K, g), o = { g: g, art: art, gi: gi, side: 0, m: K.mover(g, G.at.x, G.at.y) };
+        K.drag(g, {
+          tap: function () { o.side = 1 - o.side; lay(); },
+          start: function () { o.m.drag = true; K.top(g); },
+          move: function (p) { o.m.x = p.x; o.m.y = p.y - OFF; },
+          drop: function (p) { o.m.drag = false; var q = { x: p.x, y: p.y - OFF }; o.side = d2(q, cfg.to) < d2(q, G.at) ? 1 : 0; lay(); }
+        });
+        it.push(o);
+      })();
+    });
+    lay(true);
+    return {
+      reset: function () { it.forEach(function (o) { o.side = 0; }); lay(); },
+      moved: function () { return it.filter(function (o) { return o.side; }).length; },
+      things: function () { return it.map(function (o) { return o.g; }); },
+      hop: function () { it.filter(function (o) { return o.side; }).forEach(function (o, i) { K.later(function () { K.pop(o.art); }, i * 60); }); }
+    };
+  }
+  var SCENES = {
+    ba_cam: function (K, root, P) {
+      var el = K.el, n = P.n || 9;
+      el("rect", { x: 0, y: 250, width: 600, height: 90, fill: "#dff2e8", "data-bg": 1 }, root);
+      person(K, root, 92, 120, 1, "ba"); person(K, root, 520, 160, 0.78, "chau");
+      [212, 392].forEach(function (cx) { el("ellipse", { cx: cx, cy: 292, rx: 88, ry: 16, fill: "#fff", stroke: "#DCD8F0", "stroke-width": 4 }, root); });
+      return moveScene(K, root, { groups: [{ n: n, art: "orange", at: { x: 212, y: 282 } }], to: { x: 392, y: 282 }, gap: 30, rowH: 24 });
+    },
+    me_trung: function (K, root, P) {
+      var el = K.el, n = P.n || 5;
+      el("rect", { x: 0, y: 250, width: 600, height: 90, fill: "#f6efe4", "data-bg": 1 }, root);
+      person(K, root, 92, 120, 1, "me");
+      el("ellipse", { cx: 232, cy: 292, rx: 88, ry: 16, fill: "#fff", stroke: "#DCD8F0", "stroke-width": 4 }, root);
+      el("rect", { x: 500, y: 276, width: 86, height: 12, rx: 6, fill: "#361D46" }, root);
+      el("ellipse", { cx: 430, cy: 286, rx: 82, ry: 22, fill: "#4a4a5a" }, root); el("ellipse", { cx: 430, cy: 282, rx: 70, ry: 15, fill: "#6a6a7a" }, root);
+      return moveScene(K, root, { groups: [{ n: n, art: "egg", at: { x: 232, y: 280 }, cols: 4 }], to: { x: 430, y: 276 }, toCols: 4, gap: 30, rowH: 26 });
+    },
+    keo: function (K, root, P) {
+      var el = K.el, a = P.a != null ? P.a : P.n || 3, b = P.b != null ? P.b : 2;
+      el("rect", { x: 0, y: 250, width: 600, height: 90, fill: "#f1eefc", "data-bg": 1 }, root);
+      person(K, root, 80, 130, 0.8, "chau"); person(K, root, 520, 130, 0.8, "na");
+      el("ellipse", { cx: 300, cy: 290, rx: 96, ry: 22, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4 }, root); el("ellipse", { cx: 300, cy: 286, rx: 72, ry: 12, fill: "#f4f2fc" }, root);
+      return moveScene(K, root, { groups: [{ n: a, art: "candy", at: { x: 130, y: 300 }, cols: 4 }, { n: b, art: "candy", at: { x: 470, y: 300 }, cols: 4 }], to: { x: 300, y: 282 }, toCols: 5, gap: 40, rowH: 24 });
+    },
+    ga: function (K, root, P) {
+      var el = K.el, c = P.con != null ? P.con : P.n || 3, h = P.me != null ? P.me : 1;
+      el("rect", { x: 0, y: 220, width: 600, height: 120, fill: "#f2ead2", "data-bg": 1 }, root);
+      el("path", { d: "M410 120 L500 70 L590 120 V290 H410Z", fill: "#c99a62", stroke: "#8b6a4a", "stroke-width": 4 }, root);
+      el("rect", { x: 440, y: 170, width: 120, height: 120, rx: 8, fill: "#8b6a4a" }, root);
+      return moveScene(K, root, { groups: [{ n: c, art: "chick", at: { x: 150, y: 280 }, cols: 5, hit: 26 }, { n: h, art: "hen", at: { x: 320, y: 268 }, cols: 1, hit: 34 }], to: { x: 500, y: 262 }, toCols: 2, gap: 52, rowH: 50 });
+    },
+    chim: function (K, root, P) {
+      var el = K.el, n = P.n || 8;
+      el("rect", { x: 0, y: -40, width: 600, height: 380, fill: "#e6f6ff", "data-bg": 1 }, root);
+      el("path", { d: "M0 228 Q220 206 420 232", stroke: "#8b6a4a", "stroke-width": 12, fill: "none", "stroke-linecap": "round" }, root);
+      el("path", { d: "M410 226 q20 -22 46 -14", stroke: "#58B592", "stroke-width": 8, fill: "none" }, root);
+      return moveScene(K, root, { groups: [{ n: n, art: "bird", at: { x: 220, y: 200 }, cols: Math.min(9, n) }], to: { x: 480, y: 40 }, toCols: 3, gap: 44, rowH: -40 });
+    }
+  };
+  function figVB(q) { var m = /viewBox="([\d.\s-]+)"/.exec((q.figure && q.figure.svg) || ""); var v = m ? m[1].trim().split(/\s+/).map(Number) : null; return v && v.length === 4 && v[2] > 0 && v[3] > 0 ? v : null; }
+  var FIGX = 92, FIGW = 492;   // hình tĩnh: chừa góc trên trái cho ↻
+  function sizeOf(q) {
+    var P = q.play || {};
+    if (P.scene && SCENES[P.scene]) return { W: 600, H: 360 };
+    var vb = figVB(q);
+    return vb ? { W: 600, H: Math.round(FIGW * vb[3] / vb[2] + 36) } : { W: 600, H: 200 };
+  }
+  /* vẽ cảnh (động hoặc tĩnh) → {reset, moved, things, hop} */
+  function drawScene(K) {
+    var P = K.play, svg = K.svg, el = K.el, q = K.q, H = sizeOf(q).H;
+    el("rect", { x: 0, y: 0, width: 600, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
+    if (P.scene && SCENES[P.scene]) {
+      var root = el("g", { transform: "translate(0 " + OFF + ")" }, svg);
+      return SCENES[P.scene](K, root, P);
+    }
+    if (q.figure && q.figure.svg && window.Canh && Canh.kit && Canh.kit.nestFig) {
+      var vb = figVB(q) || [0, 0, 600, 160], h = FIGW * vb[3] / vb[2];
+      var wrap = el("g", { "class": "pt-fig" }, svg);
+      wrap.innerHTML = Canh.kit.nestFig(q.figure.svg, FIGX, 18, FIGW, h.toFixed(1), "pt-still");
+      Array.prototype.forEach.call(wrap.querySelectorAll("rect"), function (r) { if (!r.closest(".obj")) r.setAttribute("data-bg", 1); });
+      var objs = Array.prototype.slice.call(wrap.querySelectorAll(".obj"));
+      return {
+        reset: function () {}, moved: function () { return 0; }, things: function () { return []; },
+        hop: function () { objs.forEach(function (o, i) { K.later(function () { o.classList.remove("pt-hop"); void o.getBBox(); o.classList.add("pt-hop"); }, i * 60); }); }
+      };
+    }
+    return { reset: function () {}, moved: function () { return 0; }, things: function () { return []; }, hop: function () {} };
+  }
+  function css(K) {
+    K.style("phep_tinh", [
+      ".pt-hop { animation: pt-hop .45s ease-in-out 2; transform-box: fill-box; transform-origin: bottom; } @keyframes pt-hop { 50% { transform: translateY(-14px); } }",
+      ".pt-panel { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 16px); font-family: var(--f-kid); }",
+      ".pt-row { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 2vw, 10px); }",
+      ".l1-pbx { width: clamp(54px, 15vw, 66px); height: clamp(56px, 8vh, 68px); border-radius: 16px; background: var(--c-well); border: 3px solid var(--c-line-2); color: var(--c-white);",
+      "  font: 800 clamp(30px, 8.6vw, 36px)/1 var(--f-kid); display: grid; place-items: center; padding: 0; cursor: pointer; }",
+      ".l1-pbx.op { color: var(--c-cyan); }",
+      ".l1-pbx.nx { border-color: var(--c-yel); box-shadow: 0 0 0 5px rgba(252,181,21,.2); animation: l1-pulse 1s ease-in-out infinite; }",
+      ".pt-eq { font: 800 clamp(30px, 8.6vw, 38px)/1 var(--f-kid); color: var(--c-txt); margin: 0 2px; }",
+      ".pt-keys { display: grid; grid-template-columns: repeat(6, var(--pk)); gap: 9px; --pk: clamp(46px, 12.6vw, 56px); }",
+      ".l1-pk { width: var(--pk); height: var(--pk); border-radius: 50%; background: var(--c-white); color: var(--c-night); border: 3px solid var(--c-white);",
+      "  font: 800 calc(var(--pk) * .46)/1 var(--f-kid); box-shadow: var(--stk-shadow-sm); padding: 0; cursor: pointer; touch-action: manipulation; }",
+      ".l1-pk.op { background: var(--c-cyan); }",
+      ".l1-pk:active { transform: translateY(3px); }",
+      ".pt-pop { animation: pl-pop .3s ease-out; }",
+      "@media (orientation: landscape) and (min-height: 600px) { .pt-keys { grid-template-columns: repeat(4, var(--pk)); --pk: 58px; } }",
+      "@media (max-height: 700px) and (orientation: portrait) { .pt-keys { --pk: clamp(44px, 12vw, 50px); gap: 8px; } .l1-pbx { height: 54px; } }"
+    ].join("\n"));
+  }
+
+  Play.register("phep_tinh", {
+    answer: true,
+    size: sizeOf,
+    build: function (K) {
+      css(K);
+      var q = K.q, el = K.h, SL = (q.slots || []).map(function (s) { return s.id; });
+      if (SL.length < 2 || !(q.items || []).length) throw new Error("phep_tinh: thiếu ô/thẻ");
+      var txt = {}; (q.items || []).forEach(function (i) { txt[i.id] = i.text; });
+      var isOp = function (id) { return /^[+−\-×:]$/.test(String(txt[id] || "").trim()); };
+      var sc = drawScene(K), fill = {};
+      /* ô + thẻ (HTML, dưới cảnh) */
+      var row = el("div.pt-row"), boxes = {};
+      SL.forEach(function (s, i) {
+        if (i === SL.length - 1) row.appendChild(el("span.pt-eq", "="));
+        var b = el("button.l1-pbx", { type: "button", "data-s": s, "aria-label": "Ô " + (i + 1) });
+        b.addEventListener("click", function () { if (fill[s]) { delete fill[s]; paint(); K.changed(); } });
+        boxes[s] = b; row.appendChild(b);
+      });
+      var keys = el("div.pt-keys");
+      (q.items || []).forEach(function (it) {
+        var k = el("button.l1-pk" + (isOp(it.id) ? ".op" : ""), { type: "button", "data-id": it.id, "aria-label": it.text }, it.text);
+        k.addEventListener("click", function () {
+          var s = SL.filter(function (x) { return !fill[x]; })[0]; if (!s) return;
+          fill[s] = it.id; paint(); K.changed();
+          var b = boxes[s]; b.classList.remove("pt-pop"); void b.offsetWidth; b.classList.add("pt-pop");
+        });
+        keys.appendChild(k);
+      });
+      K.panel.appendChild(el("div.pt-panel", row, keys));
+      function paint() {
+        var nx = SL.filter(function (x) { return !fill[x]; })[0];
+        SL.forEach(function (s) { var b = boxes[s]; b.textContent = fill[s] ? txt[fill[s]] : ""; b.classList.toggle("nx", s === nx); b.classList.toggle("op", !!fill[s] && isOp(fill[s])); });
+      }
+      K.cue(sc.things());
+      return {
+        getValue: function () { var o = {}; SL.forEach(function (s) { o[s] = fill[s] ? [fill[s]] : []; }); return o; },
+        isComplete: function () { return SL.every(function (s) { return !!fill[s]; }); },
+        reset: function (initial) {
+          fill = {};
+          if (initial) { if (K.saved && typeof K.saved === "object") SL.forEach(function (s) { var id = (K.saved[s] || [])[0]; if (id && txt[id] != null) fill[s] = id; }); }
+          else { sc.reset(); K.changed(); }
+          paint();
+        },
+        played: function () { sc.hop(); },
+        state: function () { return { moved: sc.moved(), fill: Object.assign({}, fill) }; }
+      };
+    }
+  });
+
+  Play.register("story", {
+    size: sizeOf,
+    build: function (K) {
+      css(K);
+      var sc = drawScene(K);
+      K.cue(sc.things());
+      return {
+        reset: function (initial) { if (!initial) sc.reset(); },
+        played: function () { sc.hop(); },
+        state: function () { return { moved: sc.moved() }; }
+      };
+    }
+  });
+})();

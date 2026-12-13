@@ -30,12 +30,14 @@
   var REDO = '<svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M4 3.8v5h5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function register(kind, def) { KINDS[kind] = def; }
+  /* #58A: vài kind lớp 1 nằm chung file với kind "anh em" (dùng chung hình vẽ): story → phep_tinh.js (cảnh), so_sanh_n → so_sanh.js (cá sấu) */
+  var FILE = { story: "phep_tinh", so_sanh_n: "so_sanh" };
   function load(kind) {
     if (KINDS[kind]) return Promise.resolve(KINDS[kind]);
     if (!/^[a-z0-9_]+$/.test(kind)) return Promise.reject(new Error("kind lạ"));
     if (!LOADING[kind]) LOADING[kind] = new Promise(function (res, rej) {
       var s = document.createElement("script");
-      s.src = BASE + kind + ".js" + VQ; s.async = true;
+      s.src = BASE + (FILE[kind] || kind) + ".js" + VQ; s.async = true;
       s.onload = function () { if (KINDS[kind]) res(KINDS[kind]); else rej(new Error("file không đăng ký kind " + kind)); };
       s.onerror = function () { delete LOADING[kind]; rej(new Error("không nạp được " + kind)); };
       document.head.appendChild(s);
@@ -123,8 +125,53 @@
       on: on,
       tool: null,          // gán ở dưới (cần chỗ đặt nút)
       style: style,
-      answerHost: null
+      answerHost: null,
+      /* ---- #58A: gợi ý KHÔNG CHỮ dùng chung (DAC-TA-L1 luật 2) ----
+         cue(nodes)   vật chạm được LOÉ VÀNG 3 lần khi mở câu; tắt hết ở cú chạm đầu tiên vào cảnh.
+         wiggle(node) khối xoay được LẮC NHẸ ~3 giây; tắt khi chạm.     blink(node, on) ô sắp điền NHẤP NHÁY (SVG hoặc HTML).
+         pop(node)    nảy 1 lần (vật/ô vừa được chạm, vừa có số). */
+      cue: function (nodes) {
+        if (reduced) return;
+        (nodes || []).forEach(function (n) { if (n && n.classList) { n.classList.remove("pl-cue"); void n.getBoundingClientRect(); n.classList.add("pl-cue"); hinted.push(n); } });
+      },
+      wiggle: function (node) { if (!reduced && node && node.classList) { node.classList.add("pl-wig"); hinted.push(node); } },
+      shake: function (node) { K.wiggle(node); },   // tên khác của wiggle (giao kèo #58B)
+      blink: function (node, onOff) { if (node && node.classList) node.classList.toggle("pl-next", onOff !== false); },
+      pop: function (node) {
+        if (!node || !node.classList || reduced) return;
+        node.classList.remove("pl-pop"); void node.getBoundingClientRect(); node.classList.add("pl-pop");
+        clearTimeout(node._popT); node._popT = setTimeout(function () { node.classList.remove("pl-pop"); }, 420);
+      },
+      /* mover(node, x, y): vật trượt mượt tới đích theo VÒNG CUNG (luật 4). m.to(x, y, {s, arc}) · m.set(x, y) · m.x/m.y (vị trí hiện tại)
+         m.extra = "rotate(…)" thêm vào sau translate/scale · m.drag = true → đứng yên theo tay (kind tự set). Mặc định cung = 30% quãng đường, tối đa 60. */
+      mover: function (node, x, y, o) {
+        o = o || {};
+        var m = { node: node, x: x, y: y, tx: x, ty: y, s: o.s || 1, ts: o.s || 1, arc: o.arc == null ? 60 : o.arc, k: o.k || 0.2, extra: "", drag: false, d0: 0, lift: 0,
+          to: function (x2, y2, oo) { oo = oo || {}; m.tx = x2; m.ty = y2; if (oo.s != null) m.ts = oo.s; if (oo.arc != null) m.arc = oo.arc; m.d0 = Math.max(1, Math.hypot(x2 - m.x, y2 - m.y)); return m; },
+          set: function (x2, y2, s2) { m.x = m.tx = x2; m.y = m.ty = y2; if (s2 != null) m.s = m.ts = s2; m.d0 = 0; m.lift = 0; paint(m); return m; },
+          moving: function () { return Math.hypot(m.tx - m.x, m.ty - m.y) > 0.6 || Math.abs(m.ts - m.s) > 0.01; }
+        };
+        movers.push(m); paint(m);
+        if (!moverOn) { moverOn = true; K.frame(stepMovers); }
+        return m;
+      }
     };
+    var hinted = [], movers = [], moverOn = false;
+    function paint(m) { m.node.setAttribute("transform", "translate(" + m.x.toFixed(1) + " " + (m.y - m.lift).toFixed(1) + ")" + (m.s !== 1 ? " scale(" + m.s.toFixed(3) + ")" : "") + (m.extra ? " " + m.extra : "")); }
+    function stepMovers(dt) {
+      var f = 1 - Math.pow(1 - 0.2, dt / 16);
+      movers.forEach(function (m) {
+        if (m.drag) { m.lift = 0; paint(m); return; }
+        if (!m.moving()) { if (m.lift || m.x !== m.tx || m.y !== m.ty) { m.x = m.tx; m.y = m.ty; m.s = m.ts; m.lift = 0; m.d0 = 0; paint(m); } return; }
+        var k = reduced ? 1 : Math.min(1, f * (m.k / 0.2));
+        m.x += (m.tx - m.x) * k; m.y += (m.ty - m.y) * k; m.s += (m.ts - m.s) * k;
+        var left = Math.hypot(m.tx - m.x, m.ty - m.y), t = m.d0 ? Math.min(1, left / m.d0) : 0;
+        m.lift = m.d0 ? Math.min(m.arc, m.d0 * 0.3) * Math.sin(Math.PI * t) : 0;   // cung: cao nhất giữa đường, về 0 ở đích
+        paint(m);
+      });
+    }
+    function unhint() { if (!hinted.length) return; hinted.splice(0).forEach(function (n) { n.classList.remove("pl-cue", "pl-wig"); }); }
+    on(B.box || svg, "pointerdown", unhint, true);
     function loop(t) {
       raf = 0; if (!alive) return;
       var dt = last ? Math.min(64, t - last) : 16; last = t;
@@ -145,6 +192,7 @@
     opts = opts || {};
     var kind = q.play.kind;
     if (FAILED[kind] || opts.noPlay) return null;   // kind đã biết là chưa có → Canh.mount vẽ bản cũ
+    if (isL1(q)) return mountL1(q, host, saved, opts, kit);   // #58A: đề lớp 1 – đường riêng (lớp 3 bên dưới giữ nguyên)
     var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
     function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
     var el = UI.el, n = parseInt(String(q.id).slice(-2), 10) || 0;
@@ -223,5 +271,181 @@
     return wrap();
   }
 
-  window.Play = { register: register, load: load, preload: preload, mount: mount, has: function (kind) { return !!KINDS[kind]; }, failed: FAILED, kinds: KINDS, style: style };
+  /* =====================================================================================================
+     #58A · LÕI LỚP 1 (thiet-ke/tro-choi/DAC-TA-L1.md ✅ chốt 13/12; mẫu thiet-ke/tro-choi/mau-L1/mau-L1-game.html)
+     Câu lớp 1 = id bắt đầu "L1" (hoặc có `audio`). Lớp 3 đi đường cũ ở trên, không đổi gì.
+     Kind lớp 1 khai thêm trong Play.register(kind, def):
+       def.size(q) → {W, H}  (cỡ cảnh theo câu; không có thì W/H như cũ)
+       def.html = true      → không có cảnh SVG: kind vẽ HTML vào K.host (tinh_doc, chuoi, hinh_so…). Mặc định không có ↻ (def.redo = true để có).
+       def.answer = true    → kind TỰ GIỮ câu trả lời (chạm thẻ trong cảnh = trả lời): trả {getValue(), isComplete()} trong api;
+                              gọi K.changed() mỗi khi câu trả lời đổi; câu đã làm (quay lại câu) ở K.saved. K.panel = chỗ HTML dưới cảnh (vd ô ☐ ☐ ☐ = ☐ + 12 thẻ).
+       (không khai)         → ô trả lời là thành phần cũ: number → 1 ô dưới cảnh + bàn phím; choice/tap/… → thẻ cũ ở K.answerHost.
+       html + loại câu multi_number/number → K.num: cell(blankId) → ô số (span) để kind đặt vào đâu tuỳ ý · value(id) · on(fn) (gõ số → fn())
+                              bàn phím số do lõi gắn; GÕ SỐ LỚP 1: 1 chữ số → tự sang ô sau; "1" thì chờ ("0" → 10, số khác → ô sau).
+     api.reset(initial): initial = true lần đầu (dựng lại câu đã làm từ K.saved); false = bấm ↻ (cảnh về đầu).
+     api.played(): sau Xong (~1,2 s, giống nhau đúng/sai) – hoạt hình riêng của cảnh. Sao bay + chùm sao do Canh.reward lo.
+     Gợi ý không chữ: K.cue(nodes) loé vàng 3 lần · K.wiggle(node) lắc ~3 s · K.blink(node) nhấp nháy · K.pop(node) nảy · K.mover(node,x,y) bay vòng cung.
+     ===================================================================================================== */
+  function isL1(q) { return !!q && (/^L1/i.test(String(q.id || "")) || !!q.audio); }
+
+  /* gõ số lớp 1 (DAC-TA-L1 "Gõ số"): số ≤ 10 → gõ 1 chữ số là tự nhảy sang ô sau; gõ "1" thì chờ: "0" → 10, số khác → sang ô sau.
+     Chạm lại một ô đã có số → gõ là THAY số đó (không nối thành 2 chữ số). Xoá ở ô trống → lùi về ô trước. */
+  function l1Keys(d) {
+    var orig = d.key.bind(d), set0 = d.setActive.bind(d), fresh = false;
+    function go(i) { set0(i); fresh = !!(d.cells[i] && d.cells[i].value); }
+    d.setActive = function (i) { go(i); };
+    function changed() { if (d.opts.onChange) d.opts.onChange(); }
+    d.key = function (k) {
+      if (d.opts.readOnly) return;
+      if (!/^[0-9]$/.test(k)) {
+        var c0 = d.cells[d.active];
+        if (k === "del" && c0 && !c0.value && d.active > 0) { set0(d.active - 1); fresh = false; return; }
+        fresh = false; orig(k); return;
+      }
+      if (d.active < 0 || !d.cells[d.active]) set0(0);
+      var i = d.active, c = d.cells[i], last = i >= d.cells.length - 1;
+      if (!c) return;
+      if (fresh) { c.value = ""; fresh = false; }
+      if (c.value === "1" && k !== "0" && !last) {   // "1" rồi số khác 0: "1" ở lại ô này, số mới sang ô sau
+        var c2 = d.cells[i + 1]; set0(i + 1); c2.value = k; d.paint(c2); fresh = false;
+        if (k !== "1" && i + 1 < d.cells.length - 1) go(i + 2);
+        changed(); return;
+      }
+      if (c.value.length >= c.width) { c.el.classList.remove("bump"); void c.el.offsetWidth; c.el.classList.add("bump"); return; }
+      c.value += k; d.paint(c);
+      if (!last && (c.value.length >= c.width || (c.value.length === 1 && c.value !== "1"))) go(i + 1);
+      changed();
+    };
+  }
+  /* ô số + bàn phím cho kind HTML (K.num) */
+  function numKit(ctx) {
+    var q = ctx.q, saved = ctx.saved, single = q.type === "number", subs = [];
+    var d = new QTypes._Digits({ onChange: function () { subs.forEach(function (f) { try { f(); } catch (e) {} }); ctx.changed(); } });
+    var widths = {}; (q.blanks || []).forEach(function (b) { widths[b.id] = b.width || 2; });
+    var pad = UI.el("div.ans-pad");
+    ctx.off.push(QTypes._attachPad(d, pad, ctx.opts));
+    l1Keys(d);
+    var byId = {};
+    function val0(id) { if (single) return typeof saved === "string" ? saved : ""; return saved && saved[id] != null ? String(saved[id]) : ""; }
+    var api = {
+      cell: function (id) {
+        var node = UI.el("span.blank-box.l1-cell", { "data-b": id });
+        byId[id] = d.add(node, { id: id, width: widths[id] || 2, value: val0(id) });
+        return node;
+      },
+      value: function (id) { return byId[id] ? byId[id].value : ""; },
+      on: function (fn) { subs.push(fn); },
+      digits: d
+    };
+    return {
+      api: api, pad: pad,
+      start: function () { var f = 0; d.cells.some(function (c, i) { if (!c.value) { f = i; return true; } return false; }); d.setActive(f); },
+      inst: {
+        getValue: function () {
+          if (single) return d.cells[0] ? d.cells[0].value : "";
+          var o = {}; (q.blanks || []).forEach(function (b) { o[b.id] = byId[b.id] ? byId[b.id].value : ""; }); return o;
+        },
+        isComplete: function () { return d.cells.length > 0 && d.cells.every(function (c) { return c.value !== ""; }); }
+      }
+    };
+  }
+
+  function mountL1(q, host, saved, opts, kit) {
+    var kind = q.play.kind, el = UI.el, n = parseInt(String(q.id).slice(-2), 10) || 0;
+    var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
+    function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
+    var view = el("div.qview.c20.c20-play.play-l1.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-"));
+    view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
+    var body = el("div.c20-body.play-body.l1-body");
+    view.appendChild(body);
+    var api = null, K = null, done = false, dead = false;
+    var inst = { getValue: function () { return saved; }, isComplete: function () { return false; } }, cur = inst;
+
+    function build(def) {
+      if (done) return; done = true;
+      var html = !!def.html, own = !!def.answer, sz = def.size ? def.size(q) || {} : {};
+      var W = sz.W || def.W || 600, H = sz.H || def.H || 400;
+      var hold = kit.holder("play-hold"), B, ans = null, pad = null, N = null;
+      if (html) {
+        var hb = el("div.play-html"), gh = document.createElementNS(NS, "svg");
+        gh.setAttribute("class", "play-ghost"); gh.setAttribute("width", "0"); gh.setAttribute("height", "0"); gh.setAttribute("aria-hidden", "true");
+        hb.appendChild(gh); hold.appendChild(hb);
+        B = { svg: gh, box: hb };
+      } else {
+        hold.style.aspectRatio = W + " / " + H;
+        B = kit.Box(ctx, "", W, H, "play-box");
+        B.svg.setAttribute("class", "c20-svg play-svg");
+      }
+      K = makeKit(q, W, H, B, ctx.off);
+      K.saved = saved; K.changed = ctx.changed; K.h = el; K.view = view; K.L1 = true; K.host = html ? B.box : null;
+      if (own) {
+        ans = el("div.play-panel"); K.panel = ans;
+        inst = { getValue: function () { try { return api && api.getValue ? api.getValue() : saved; } catch (e) { return saved; } },
+          isComplete: function () { try { return !!(api && api.isComplete && api.isComplete()); } catch (e) { return false; } } };
+      } else if (html && (q.type === "multi_number" || q.type === "number")) {
+        N = numKit(ctx); K.num = N.api; pad = N.pad; inst = N.inst;
+      } else if (q.type === "number") {
+        var A = kit.numberAns(ctx); l1Keys(A.d); inst = A.inst; ans = el("div.c20-ansline", A.blank); pad = A.pad;
+      } else {
+        ans = el("div.play-ans"); var card = kit.typeAns(ctx, ans); K.answerHost = ans;
+        /* giao kèo #58B: K.answer = {get(), set(v)} – kind đặt câu trả lời từ cảnh (thẻ cũ ẩn bằng CSS của kind). Chưa set lần nào → thẻ cũ quyết. */
+        var hv = { touched: false, v: saved };
+        K.answer = {
+          get: function () { return hv.touched ? hv.v : (saved != null ? saved : card.getValue()); },
+          set: function (v) { hv.touched = true; hv.v = v == null ? null : Array.isArray(v) ? v.slice() : v; ctx.changed(); }
+        };
+        inst = {
+          getValue: function () { return hv.touched ? (Array.isArray(hv.v) && q.type !== "order" ? hv.v.slice().sort() : hv.v) : card.getValue(); },
+          isComplete: function () {
+            if (!hv.touched) return card.isComplete();
+            var v = hv.v;
+            if (q.type === "order") return Array.isArray(v) && v.length === (q.items || []).length && v.every(function (x) { return x; });
+            return Array.isArray(v) ? v.length > 0 : v != null && v !== "";
+          }
+        };
+      }
+      cur = inst;
+      body.classList.add(html ? "l1-html" : "l1-svg", own ? "l1-own" : pad ? "l1-num" : "l1-cards");
+      body.appendChild(el("div.l1-main", hold, ans));
+      if (pad) body.appendChild(el("div.l1-side", pad));
+      if (!html || def.redo) {
+        var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
+        redo.addEventListener("click", function () { K.select(null); if (api && api.reset) api.reset(false); });
+        tools.appendChild(redo); B.box.appendChild(tools);
+        K.tool = function (markup, label, onClick) {
+          var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
+          b.addEventListener("click", function () { onClick(b); }); tools.appendChild(b); return b;
+        };
+      } else K.tool = function () { return el("button"); };
+      if (!html) kit.fitInto(ctx, hold, B);
+      api = def.build(K) || {};
+      if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
+      if (api.reset) api.reset(true);
+      if (N) N.start();
+      view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { f.call(api); } catch (e) {} };
+      view.classList.add("play-ready");
+    }
+    function toLegacy(why) {
+      if (dead || done === "legacy") return;
+      FAILED[kind] = true; done = "legacy";
+      if (window.console) console.warn("Play: câu " + q.id + " dùng bản cũ – " + why);
+      var keep; try { keep = cur.getValue(); } catch (e) {}
+      cleanup();
+      if (!view.parentNode || view.parentNode !== host) return;
+      var o2 = Object.assign({}, opts, { noPlay: true });
+      cur = (window.Canh && Canh.mount(q, host, keep, o2)) || QTypes.mount(q, host, keep, opts);
+      view = cur.view || host.firstChild;
+      if (opts.onChange) opts.onChange();
+    }
+    UI.clear(host); host.appendChild(view);
+    if (KINDS[kind]) { try { build(KINDS[kind]); } catch (e) { toLegacy(e.message); } }
+    else load(kind).then(function (def) { try { build(def); if (opts.onChange) opts.onChange(); } catch (e) { toLegacy(e.message); } }, function (e) { toLegacy(e.message); });
+    var w = { getValue: function () { return cur.getValue(); }, isComplete: function () { return cur.isComplete(); },
+      destroy: function () { dead = true; done = true; cleanup(); if (cur && cur.destroy && cur !== inst) try { cur.destroy(); } catch (e) {} },
+      play: function () { return done === "legacy" ? null : api; } };
+    Object.defineProperty(w, "view", { get: function () { return view; } });
+    return w;
+  }
+
+  window.Play = { register: register, load: load, preload: preload, mount: mount, isL1: isL1, has: function (kind) { return !!KINDS[kind]; }, failed: FAILED, kinds: KINDS, style: style };
 })();

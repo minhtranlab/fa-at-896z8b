@@ -2,7 +2,8 @@
    Chỉ teacher-app.js gọi, và CHỈ khi vai là admin / supervisor (cô không thấy gì mới).
    Hợp đồng 4.3 (app/API-CONTRACT.md): manageOverview · manageClass · saveStudent · saveTeacher · saveClass.
    Mật khẩu học sinh: chỉ nằm trong bộ nhớ của trang lúc đang xem (không localStorage, không trong mã trang); mặc định che,
-   bấm "Hiện mật khẩu" mới đưa chữ vào màn. Mật khẩu thầy cô: không bao giờ hiện – chỉ "Đặt mật khẩu mới". Không có nút xoá – chỉ khoá. */
+   bấm "Hiện mật khẩu" mới đưa chữ vào màn. Mật khẩu thầy cô: không bao giờ hiện – chỉ "Đặt mật khẩu mới". Thầy cô / lớp: chỉ khoá.
+   4.5 (💻 #60, D64): học sinh có nút "Xoá học sinh" (đỏ, dưới cùng hộp Sửa, xa nút Lưu) → hỏi lại 1 lần bằng hộp trong trang → deleteStudent. */
 (function () {
   "use strict";
   var el = UI.el;
@@ -17,9 +18,11 @@
   }
   function msg(e) {
     var c = UI.errCode(e);
-    if (/^(USERNAME_TAKEN|BAD_INPUT|BAD_PASSWORD|CLASS_NOT_FOUND|USER_NOT_FOUND)$/.test(c) && e && e.message && e.message !== c) return e.message;
+    if (/^(USERNAME_TAKEN|BAD_INPUT|BAD_PASSWORD|CLASS_NOT_FOUND|USER_NOT_FOUND|IN_ROOM)$/.test(c) && e && e.message && e.message !== c) return e.message;
+    if (c === "UNKNOWN_FN" && e && /deleteStudent/.test(e.message || "")) return "Máy chủ chưa có bản 4.5 (xoá học sinh) – nhờ Brain dán Code.gs mới.";
     return ({ NOT_ALLOWED: "Tài khoản này không dùng được chức năng này.", NETWORK: "Mạng chậm – thử lại nhé.", TIMEOUT: "Mạng chậm – thử lại nhé.",
-      UNKNOWN_FN: "Máy chủ chưa có bản 4.3 – nhờ Brain dán Code.gs mới.", USERNAME_TAKEN: "Tên đăng nhập này đã có người dùng." })[c] || UI.errText(e);
+      UNKNOWN_FN: "Máy chủ chưa có bản 4.3 – nhờ Brain dán Code.gs mới.", USERNAME_TAKEN: "Tên đăng nhập này đã có người dùng.",
+      IN_ROOM: IN_ROOM_TXT })[c] || UI.errText(e);
   }
   function sortVi(a, b) { return String(a.name).localeCompare(String(b.name), "vi"); }
   /* "Nguyễn Văn An" → "an.nguyen" (gợi ý, sửa được) */
@@ -71,6 +74,39 @@
     } } }, locked ? "Mở khoá" : "Khoá tài khoản");
     return b;
   }
+  /* ---------- 4.5: xoá học sinh ---------- */
+  var IN_ROOM_TXT = "Bạn đang trong phòng thi – kết thúc phòng rồi xoá.";
+  function closeAll() { Array.prototype.forEach.call(document.querySelectorAll(".veil"), function (v) { v.remove(); }); }
+  /* Khối đỏ dưới cùng hộp Sửa: bấm → hỏi máy chủ (số bài, có đang trong phòng không) → hộp xác nhận trong trang (không dùng confirm của trình duyệt). */
+  function deleteZone(X, k, form) {
+    var er = form.querySelector(".qerr");
+    var b = el("button.gb.big.danger.qdelbtn", { type: "button", on: { click: function () {
+      if (er) er.textContent = "";
+      b.disabled = true; b.classList.add("busy");
+      X.api("deleteStudent", { id: k.id, check: true }).then(function (info) {
+        b.disabled = false; b.classList.remove("busy");
+        if (info.inRoom) { if (er) er.textContent = IN_ROOM_TXT; else UI.toast(IN_ROOM_TXT, "warn"); return; }
+        askDelete(X, k, info.nTests || 0);
+      }, function (e) { b.disabled = false; b.classList.remove("busy"); if (er) er.textContent = msg(e); else UI.toast(msg(e), "warn"); });
+    } } }, X.ic("trash"), "Xoá học sinh");
+    return el("div.qdel", el("p.qdelnote", "Nhập nhầm? Xoá hẳn tài khoản này (khác Khoá: không mở lại được)."), b);
+  }
+  function askDelete(X, k, n) {
+    var er = el("p.err.qerr");
+    var body = el("div.qask",
+      el("p.qasktxt", "Xoá hẳn ", el("b", k.name), " (", el("code.qun", k.username), ")? Không lấy lại được."),
+      n > 0 ? el("p.qaskwarn", "Bạn này đã làm " + n + " bài – bài làm cũng bị xoá khỏi báo cáo.") : null, er);
+    var cancel = el("button.gb.big", { type: "button", on: { click: function () { v._close(); } } }, "Huỷ");
+    var go = el("button.gb.big.danger.solid.qdelgo", { type: "button", on: { click: function () {
+      er.textContent = ""; go.disabled = true; cancel.disabled = true; go.classList.add("busy");
+      X.api("deleteStudent", { id: k.id }).then(function () { closeAll(); done(X, "Đã xoá " + k.name); },
+        function (e) { go.disabled = false; cancel.disabled = false; go.classList.remove("busy"); er.textContent = msg(e); });
+    } } }, X.ic("trash"), "Xoá");
+    var v = X.sheet("Xoá học sinh?", body, [el("div.sp"), cancel, go], true);
+    v.classList.add("qaskveil"); v.querySelector(".sheet").classList.add("qsheet", "qasksheet");
+    setTimeout(function () { cancel.focus(); }, 30);
+    return v;
+  }
   function done(X, text) { drop(); X.drop("cls:"); X.drop("roster"); UI.toast(text, "good"); X.route(); }
 
   /* ---------- học sinh ---------- */
@@ -97,11 +133,12 @@
       }
       return X.api("saveStudent", Object.assign(p, extra || {}));
     }
-    formBox(X, isNew ? "Thêm học sinh · " + cls.name : "Sửa học sinh", rows, function () {
+    var fv = formBox(X, isNew ? "Thêm học sinh · " + cls.name : "Sửa học sinh", rows, function () {
       return send().then(function (r) { done(X, isNew ? "Đã thêm " + r.student.name + " – đăng nhập được ngay" : "Đã lưu " + r.student.name); });
     }, isNew ? null : lockBtn(X, k.locked, k.name, function (lock) {
       return X.api("saveStudent", { id: k.id, locked: lock }).then(function () { document.querySelector(".veil") && document.querySelector(".veil").remove(); done(X, (lock ? "Đã khoá " : "Đã mở khoá ") + k.name); });
     }));
+    if (!isNew) fv.querySelector(".sheet").appendChild(deleteZone(X, k, fv));   // 4.5: dưới cùng, xa nút Lưu
   }
 
   /* Phần "Tài khoản học sinh" trên trang lớp (dưới 2 cột như màn cô) */
