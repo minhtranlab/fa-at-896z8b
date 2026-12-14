@@ -16,7 +16,10 @@
     build: function (K) {
       var P = K.play, svg = K.svg, el = K.el;
       var item = P.item || { name: "bí", g: 800, side: "L" }, side0 = item.side === "R" ? "R" : "L";
-      var ws = (P.weights || [1000, 500, 200]).slice(0, 5).sort(function (a, b) { return b - a; });
+      /* #72 (đề chính L1 câu 9): item.kg / weightsKg (kg) · item.kind "dua_hau" (quả dưa hấu thay quả bí). Lớp 3 không đổi. */
+      if (item.g == null && item.kg != null) item = Object.assign({}, item, { g: item.kg * 1000 });
+      var ws = (P.weights || (P.weightsKg ? P.weightsKg.map(function (k) { return k * 1000; }) : null) || [1000, 500, 200]).slice(0, 5).sort(function (a, b) { return b - a; });
+      var melon = item.kind === "dua_hau" || item.obj === "dua_hau" || /dưa/i.test(item.name || ""), wRef = Math.max(1000, ws[0] || 0);
       el("rect", { x: 0, y: 0, width: 600, height: 450, fill: "--p-paper", "data-bg": 1 }, svg);
       el("rect", { x: 40, y: 398, width: 520, height: 14, rx: 7, fill: "--p-shelf", "data-bg": 1 }, svg);   // mặt đất
       el("polygon", { points: "300,330 262,372 338,372", fill: "--p-ink" }, svg);
@@ -31,12 +34,18 @@
         pans[s] = g;
       });
       /* quả bí (cố định trên đĩa) */
-      var pk = el("g", { "class": "pl-item", "data-ov": "qua-bi" }, svg);
-      el("ellipse", { cx: -26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk); el("ellipse", { cx: 26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk);
-      el("ellipse", { cx: 0, cy: -35, rx: 28, ry: 36, fill: "--p-pump-l" }, pk); el("rect", { x: -5, y: -80, width: 10, height: 16, rx: 3, fill: "--c-green" }, pk);
-      var items = { pk: { g: pk, w: 112, m: item.g } }, ids = [];
+      var pk = el("g", { "class": "pl-item", "data-ov": melon ? "dua-hau" : "qua-bi" }, svg);
+      if (melon) {   // #72: dưa hấu (vỏ xanh sọc đậm) – như mẫu mau-on-tap q9
+        el("ellipse", { cx: 0, cy: -38, rx: 50, ry: 38, fill: "#4FA858", stroke: "#2E7337", "stroke-width": 3 }, pk);
+        [-30, -10, 10, 30].forEach(function (d) { el("path", { d: "M" + d + " -75 Q" + (d * 1.5) + " -38 " + d + " -1", stroke: "#2E7337", "stroke-width": 3.5, fill: "none" }, pk); });
+        el("ellipse", { cx: -18, cy: -54, rx: 10, ry: 7, fill: "#fff", opacity: 0.28 }, pk);
+      } else {
+        el("ellipse", { cx: -26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk); el("ellipse", { cx: 26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk);
+        el("ellipse", { cx: 0, cy: -35, rx: 28, ry: 36, fill: "--p-pump-l" }, pk); el("rect", { x: -5, y: -80, width: 10, height: 16, rx: 3, fill: "--c-green" }, pk);
+      }
+      var items = { pk: { g: pk, w: melon ? 104 : 112, m: item.g } }, ids = [];
       /* quả cân: to nhỏ theo khối lượng */
-      var sizeOf = function (m) { var t = Math.min(1, Math.max(0, Math.sqrt(m / 1000))); return { w: Math.round(52 + 34 * t), h: Math.round(38 + 28 * t) }; };
+      var sizeOf = function (m) { var t = Math.min(1, Math.max(0, Math.sqrt(m / wRef))); return { w: Math.round(52 + 34 * t), h: Math.round(38 + 28 * t) }; };
       ws.forEach(function (m, i) {
         var id = "w" + i, sz = sizeOf(m), g = el("g", { "class": "pl-weight", "data-id": id }, svg), vis = el("g", { "data-ov": "qua-can-" + label(m).replace(" ", "") }, g);
         el("rect", { x: -9, y: -sz.h - 12, width: 18, height: 14, rx: 4, fill: "--p-metal-d" }, vis);
@@ -95,7 +104,11 @@
       var first = true;
       return {
         /* ↻: về hình ban đầu – lần đầu đặt ngay; các lần sau quả cân trượt về đất, cân nghiêng về như lúc đầu (mượt) */
-        reset: function () { ids.forEach(function (k) { loc[k] = "S"; }); drag = null; dp = null; K.select(null); if (first) { ang = -9; step(16, true); first = false; } },
+        reset: function () {
+          ids.forEach(function (k) { loc[k] = "S"; }); drag = null; dp = null; K.select(null);
+          if (first) { ang = -9; step(16, true); first = false; if (K.L1) { svg.style.touchAction = "none"; } if (K.L1) K.cue(ids.map(function (k) { return items[k].g.firstChild; })); }   // #72: lớp 1 – quả cân loé lúc mở câu
+        },
+        played: function () { if (K.L1 && K.pop) K.pop(pivot); },   // #72: lớp 1 – sau Xong trục cân nảy
         state: function () {
           var pos = {}; ids.forEach(function (k) { pos[k] = cp[k] ? [Math.round(cp[k][0]), Math.round(cp[k][1])] : null; });
           return { L: sum("L"), R: sum("R"), loc: Object.assign({}, loc), ang: ang, pos: pos, home: Object.assign({}, slots) };
