@@ -22,8 +22,9 @@
       var melon = item.kind === "dua_hau" || item.obj === "dua_hau" || /dưa/i.test(item.name || ""), wRef = Math.max(1000, ws[0] || 0);
       el("rect", { x: 0, y: 0, width: 600, height: 450, fill: "--p-paper", "data-bg": 1 }, svg);
       el("rect", { x: 40, y: 398, width: 520, height: 14, rx: 7, fill: "--p-shelf", "data-bg": 1 }, svg);   // mặt đất
-      el("polygon", { points: "300,330 262,372 338,372", fill: "--p-ink" }, svg);
-      el("rect", { x: 294, y: 150, width: 12, height: 185, rx: 4, fill: "--p-ink" }, svg);
+      /* #76 (M27): lớp 1 – chân cân chạm sát mặt đất (đáy chân = mặt đất y 398). Lớp 3 giữ như cũ. */
+      if (K.L1) { el("polygon", { points: "300,350 256,398 344,398", fill: "--p-ink" }, svg); el("rect", { x: 294, y: 150, width: 12, height: 206, rx: 4, fill: "--p-ink" }, svg); }
+      else { el("polygon", { points: "300,330 262,372 338,372", fill: "--p-ink" }, svg); el("rect", { x: 294, y: 150, width: 12, height: 185, rx: 4, fill: "--p-ink" }, svg); }
       var beam = el("rect", { x: 100, y: 144, width: 400, height: 12, rx: 6, fill: "--p-ink" }, svg);
       var pivot = el("circle", { cx: 300, cy: 150, r: 12, fill: "--c-yel" }, svg);
       var pans = {};
@@ -36,9 +37,15 @@
       /* quả bí (cố định trên đĩa) */
       var pk = el("g", { "class": "pl-item", "data-ov": melon ? "dua-hau" : "qua-bi" }, svg);
       if (melon) {   // #72: dưa hấu (vỏ xanh sọc đậm) – như mẫu mau-on-tap q9
-        el("ellipse", { cx: 0, cy: -38, rx: 50, ry: 38, fill: "#4FA858", stroke: "#2E7337", "stroke-width": 3 }, pk);
-        [-30, -10, 10, 30].forEach(function (d) { el("path", { d: "M" + d + " -75 Q" + (d * 1.5) + " -38 " + d + " -1", stroke: "#2E7337", "stroke-width": 3.5, fill: "none" }, pk); });
-        el("ellipse", { cx: -18, cy: -54, rx: 10, ry: 7, fill: "#fff", opacity: 0.28 }, pk);
+        /* #76 (M27): sọc vẽ theo kinh tuyến, hai đầu sọc nằm TRÊN vỏ (không lòi ra ngoài) + vẽ vỏ viền lại lên trên cùng */
+        el("ellipse", { cx: 0, cy: -38, rx: 50, ry: 38, fill: "#5DB866" }, pk);
+        [-34, -17, 0, 17, 34].forEach(function (d) {
+          var hy = 38 * Math.sqrt(1 - Math.pow(d / 50, 2)) - 4.5, cx = d * 1.32;
+          el("path", { d: "M" + d + " " + (-38 - hy).toFixed(1) + " Q" + cx.toFixed(1) + " -38 " + d + " " + (-38 + hy).toFixed(1), stroke: "#2E7337", "stroke-width": 5, "stroke-linecap": "round", fill: "none" }, pk);
+        });
+        el("ellipse", { cx: 0, cy: -38, rx: 50, ry: 38, fill: "none", stroke: "#2E7337", "stroke-width": 3 }, pk);
+        el("ellipse", { cx: -20, cy: -56, rx: 9, ry: 6, fill: "#fff", opacity: 0.3 }, pk);
+        el("path", { d: "M0 -76 q3 -7 9 -8", stroke: "#6B4A2B", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, pk);
       } else {
         el("ellipse", { cx: -26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk); el("ellipse", { cx: 26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk);
         el("ellipse", { cx: 0, cy: -35, rx: 28, ry: 36, fill: "--p-pump-l" }, pk); el("rect", { x: -5, y: -80, width: 10, height: 16, rx: 3, fill: "--c-green" }, pk);

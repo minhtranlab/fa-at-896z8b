@@ -8,10 +8,13 @@
    · mỗi đoạn có ô ? (nháp – không gửi, không chấm): chạm ô → gõ số đo bằng bàn phím. Bên phải: tổng mỗi xe ☐ + 2 nút xe (chạm chọn xe đi đường ngắn hơn).
    · Gõ số: 2 chữ số tự nối (17, 16, 12 – không nhảy ô như gõ số ≤ 10 của lõi). Chạm lại ô đã có số → gõ là thay.
    · ↻ = thước về chỗ cũ + xoá số nháp trên bản đồ; KHÔNG xoá tổng / xe đã chọn. Không chữ hướng dẫn (chỉ A, B, số thước).
-   · Sau Xong: hai xe chạy theo tuyến của mình từ A tới B. */
+   · Sau Xong: hai xe chạy theo tuyến của mình từ A tới B.
+   · #76 (M27): thước BÁM ĐÚNG CHỖ NGÓN TAY CẦM (điểm cầm trên thước nằm dưới ngón tay suốt lúc kéo, kể cả khi thước đang nghiêng).
+     Thả ở đâu → thước bay về ĐOẠN GẦN CHỖ THẢ NHẤT (đo từ ngón tay), nằm dọc đoạn, vạch 0 ở một đầu đoạn; thân thước luôn nằm phía TRONG hình,
+     ô số đo nằm phía NGOÀI (cách đường 40) → thước không bao giờ đè ô số. Vùng cầm thước to hơn (dễ cầm trên đt). */
 (function () {
   "use strict";
-  var W = 600, H = 420, INK = "#361D46";
+  var W = 600, H = 420, INK = "#361D46", OUT = 40;   // #76: ô số đo cách đường 40 (cũ 30) – xa thước
   var COLS = { vang: "#FCC63A", xanh: "#4C8DF0", do: "#F05454", tim: "#9B6BD8" };
   var DASH = { vang: "#FCC63A", xanh: "#7FB2FF", do: "#FF9A9A", tim: "#C7A8F0" };
   var CSS = [
@@ -91,12 +94,14 @@
       segs.forEach(function (s) {
         var mx = (s.a.x + s.b.x) / 2, my = (s.a.y + s.b.y) / 2, dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, L = Math.hypot(dx, dy);
         var nx = -dy / L, ny = dx / L; if ((mx + nx - ctrX) * nx + (my + ny - ctrY) * ny < 0) { nx = -nx; ny = -ny; }
-        var g = el("g", { transform: "translate(" + (mx + nx * 30).toFixed(1) + " " + (my + ny * 30).toFixed(1) + ")", "data-ov": "o-" + s.id, "class": "dn-box" }, svg);
+        s.out = { x: nx, y: ny };   // #76: pháp tuyến hướng RA NGOÀI hình (phía ô số) – thân thước nằm phía ngược lại
+        s.pOut = { x: mx + nx * OUT, y: my + ny * OUT }; s.pIn = { x: mx - nx * OUT, y: my - ny * OUT };   // #76: thước buộc nằm phía ngoài → ô dời vào trong
+        var g = el("g", { transform: "translate(" + s.pOut.x.toFixed(1) + " " + s.pOut.y.toFixed(1) + ")", "data-ov": "o-" + s.id, "class": "dn-box" }, svg);
         var r = el("rect", { x: -22, y: -17, width: 44, height: 34, rx: 8, fill: "#fff", stroke: "#4a56b8", "stroke-width": 3, "stroke-dasharray": "6 5" }, g);
         var t = K.text(g, 0, 9, "", { "font-size": 24, fill: "#0b1035" });
         el("rect", { x: -30, y: -25, width: 60, height: 50, fill: "transparent", "class": "pl-hit" }, g);
-        var c = { id: s.id, map: true, g: g, r: r, t: t, value: "" };
-        K.drag(g, { tap: function () { if (K.sel === "thuoc") { K.select(null); snap({ x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }, true, s); } else activate(c); } });   // đang cầm thước → chạm ô ? = đặt thước lên đoạn đó
+        var c = { id: s.id, map: true, g: g, r: r, t: t, value: "", m: K.mover(g, s.pOut.x, s.pOut.y, { arc: 0 }) };
+        K.drag(g, { tap: function () { if (K.sel === "thuoc") { K.select(null); putOn(orient(s)); } else activate(c); } });   // đang cầm thước → chạm ô ? = đặt thước lên đoạn đó (#76: cùng luật hướng)
         s.cell = c; cells.push(c);
       });
       /* xe ở bến A + cờ A, B */
@@ -105,22 +110,37 @@
 
       /* thước */
       var HOME = { x: 44, y: 404, a: 0 };
-      var rg = el("g", { "class": "dn-ruler", "data-ov": "thuoc" }, svg), rIn = el("g", {}, rg);
+      var rg = el("g", { "class": "dn-ruler", "data-ov": "thuoc" }, svg), rIn = el("g", {}, rg), rLab = [], rFlip = false;
       el("rect", { x: -12, y: -34, width: LEN * U + 24, height: 34, rx: 6, fill: "#FFE7A3", stroke: "#C9A21A", "stroke-width": 2.5, opacity: 0.95 }, rIn);
       for (var i = 0; i <= LEN; i++) {
         el("line", { x1: i * U, y1: 0, x2: i * U, y2: i % 5 === 0 ? -13 : -8, stroke: INK, "stroke-width": 2 }, rIn);
-        K.text(rIn, i * U, -17, String(i), { "font-size": 12, fill: INK });
+        rLab.push(K.text(rIn, i * U, -17, String(i), { "font-size": 12, fill: INK }));
       }
-      el("rect", { x: -12, y: -40, width: LEN * U + 24, height: 46, fill: "transparent", "class": "pl-hit" }, rg);
-      var ru = { x: HOME.x, y: HOME.y, a: 0, tx: HOME.x, ty: HOME.y, ta: 0, drag: false, on: null, off: null };
-      function paintRuler() { rg.setAttribute("transform", "translate(" + ru.x.toFixed(1) + " " + ru.y.toFixed(1) + ") rotate(" + ru.a.toFixed(2) + ")"); }
+      el("rect", { x: -16, y: -60, width: LEN * U + 32, height: 72, fill: "transparent", "class": "pl-hit" }, rg);   // #76: vùng cầm to hơn (thân thước 34)
+      var ru = { x: HOME.x, y: HOME.y, a: 0, tx: HOME.x, ty: HOME.y, ta: 0, drag: false, on: null, grab: null, last: null };
+      function paintRuler() {
+        rg.setAttribute("transform", "translate(" + ru.x.toFixed(1) + " " + ru.y.toFixed(1) + ") rotate(" + ru.a.toFixed(2) + ")");
+        /* #76: thước quay quá 90° → số trên thước tự quay lại cho con đọc xuôi (không lộn ngược) */
+        var f = Math.cos(ru.a * Math.PI / 180) < -0.02;
+        if (f !== rFlip) { rFlip = f; rLab.forEach(function (t, i) { if (f) t.setAttribute("transform", "rotate(180 " + i * U + " -21.5)"); else t.removeAttribute("transform"); }); }
+      }
+      /* #76: điểm cầm tính theo TOẠ ĐỘ TRÊN THƯỚC (lx, ly) lúc chạm – kéo: đặt thước sao cho điểm đó luôn ở dưới ngón tay (giữ góc thước) */
+      function toLocal(p) { var r = ru.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), dx = p.x - ru.x, dy = p.y - ru.y; return { x: dx * c + dy * sn, y: -dx * sn + dy * c }; }
+      function follow(p) { var r = ru.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), g = ru.grab; ru.x = ru.tx = p.x - (g.x * c - g.y * sn); ru.y = ru.ty = p.y - (g.x * sn + g.y * c); }
+      K.on(rg, "pointerdown", function (e) { ru.grab = toLocal(K.pt(e)); }, true);   // nhớ điểm cầm NGAY lúc chạm
       K.drag(rg, {
-        start: function (p0) { K.select(null); ru.drag = true; ru.off = { x: ru.x - p0.x, y: ru.y - p0.y }; setOn(null); K.top(rg); },
-        move: function (p) { ru.x = ru.tx = p.x + ru.off.x; ru.y = ru.ty = p.y + ru.off.y; },
-        drop: function () { ru.drag = false; snap({ x: ru.x, y: ru.y }); },
-        tap: function () { if (K.sel === "thuoc") K.select(null); else K.select("thuoc", rg); }
+        start: function (p0) { K.select(null); ru.drag = true; if (!ru.grab) ru.grab = toLocal(p0); ru.last = p0; setOn(null); K.top(rg); follow(p0); },
+        move: function (p) { ru.last = p; follow(p); },
+        drop: function () { ru.drag = false; var p = ru.last || { x: ru.x, y: ru.y }; ru.grab = null; ru.last = null; snapNear(p); },
+        tap: function (p) {
+          if (K.sel !== "thuoc") { K.select("thuoc", rg); return; }
+          K.select(null);
+          /* #76: vùng cầm thước to → chạm "chỗ đặt" có thể trúng chính thước: chạm gần một đoạn KHÁC đoạn thước đang nằm → đặt thước lên đoạn đó */
+          var s1 = null, d1 = 1e9; segs.forEach(function (s) { var d = dSeg(p, s); if (d < d1) { d1 = d; s1 = s; } });
+          if (s1 && s1 !== ru.on && d1 < 30) putOn(orient(s1));
+        }
       });
-      K.onPlace(function (id, p) { if (id === "thuoc") snap(p, true); });
+      K.onPlace(function (id, p) { if (id === "thuoc") snapNear(p); });   // #76: chạm thước → chạm chỗ nào → đoạn gần chỗ chạm nhất
       function fits(s, from) {
         var to = from === s.a ? s.b : s.a, an = Math.atan2(to.y - from.y, to.x - from.x), c = Math.cos(an), sn = Math.sin(an), ok = true;
         [[-12, 6], [LEN * U + 12, 6], [-12, -40], [LEN * U + 12, -40]].forEach(function (v) {
@@ -133,24 +153,32 @@
         var dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, t = Math.max(0, Math.min(1, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / (dx * dx + dy * dy)));
         return Math.hypot(p.x - s.a.x - t * dx, p.y - s.a.y - t * dy);
       }
-      function snap(p, byTap, only) {
+      /* #76: thả → đoạn GẦN CHỖ THẢ NHẤT (khoảng cách từ ngón tay tới đoạn). Vạch 0 ở đầu đoạn sao cho thân thước nằm phía trong hình
+         (không đè ô số) và thước không ra ngoài cảnh; hai đầu đều được thì lấy đầu theo chiều xe chạy (A → đỉnh → B). */
+      function orient(s) {
         var best = null, bs = 1e9;
-        segs.forEach(function (s) {
-          if (only && s !== only) return;
-          var ds = dSeg(p, s);
-          [s.a, s.b].forEach(function (e) {
-            var de = Math.hypot(p.x - e.x, p.y - e.y);
-            if (!(de < 60 || ds < (byTap ? 36 : 28))) return;
-            var to = e === s.a ? s.b : s.a, an = Math.atan2(to.y - e.y, to.x - e.x) * 180 / Math.PI, da = Math.abs(((an - ru.a) % 360 + 540) % 360 - 180);
-            var sc = (byTap ? ds * 3 : de) + da * 0.6 + (fits(s, e) ? 0 : 500);
-            if (sc < bs) { bs = sc; best = { s: s, e: e, an: an }; }
-          });
+        [s.a, s.b].forEach(function (e, j) {
+          var to = e === s.a ? s.b : s.a, an = Math.atan2(to.y - e.y, to.x - e.x), body = { x: Math.sin(an), y: -Math.cos(an) };
+          var outside = (body.x * s.out.x + body.y * s.out.y) > 0, sc = (fits(s, e) ? 0 : 1000) + (outside ? 100 : 0) + j;
+          if (sc < bs) { bs = sc; best = { s: s, e: e, an: an * 180 / Math.PI, flip: outside }; }
         });
-        if (!best) { ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = 0; setOn(null); return; }
-        ru.tx = best.e.x; ru.ty = best.e.y; ru.ta = ru.a + (((best.an - ru.a) % 360 + 540) % 360 - 180);
-        setOn(best.s);
+        return best;
       }
-      function setOn(s) { ru.on = s; segs.forEach(function (x) { x.glow.setAttribute("opacity", x === s ? 0.9 : 0); }); if (s) activate(s.cell); }
+      function snapNear(p) {
+        var s0 = null, d0 = 1e9;
+        segs.forEach(function (s) { var d = dSeg(p, s); if (d < d0 - 0.01) { d0 = d; s0 = s; } });
+        putOn(orient(s0));
+      }
+      function putOn(best) {
+        ru.tx = best.e.x; ru.ty = best.e.y; ru.ta = ru.a + (((best.an - ru.a) % 360 + 540) % 360 - 180);
+        setOn(best.s, best.flip);
+      }
+      /* #76: flip = thước phải nằm phía ngoài (phía trong không đủ chỗ cho thước 13 vạch) → ô số của đoạn đó trượt vào phía trong, không bị đè */
+      function setOn(s, flip) {
+        ru.on = s;
+        segs.forEach(function (x) { x.glow.setAttribute("opacity", x === s ? 0.9 : 0); var p = x === s && flip ? x.pIn : x.pOut; if (x.cell.m.tx !== p.x || x.cell.m.ty !== p.y) x.cell.m.to(p.x, p.y, { arc: 0 }); });
+        if (s) activate(s.cell);
+      }
 
       /* bảng bên phải (HTML): tổng mỗi xe + chọn xe + bàn phím */
       var panel = K.panel, rows = h("div.dn-rows"), pickBox = h("div.dn-pick"), sums = {}, pick = null, bbtn = {};
