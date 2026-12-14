@@ -374,3 +374,63 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
 .kidtile .kn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lean { max-width: 960px; margin-top: 10px; }
 @media (max-width: 700px) { .hlink { padding: 7px 10px; } .top .who { display: none; } }
+
+/* ---------- #78 điện thoại / iPad dọc (đội web mở trên iPhone: tên app 4 dòng đè "Các lớp › …", Đăng xuất 2 dòng) ----------
+   thanh trên luôn 1 dòng: chữ không xuống dòng, tên app cắt "…" rồi ẩn (≤ 560 px, giữ logo), "Trang chủ" còn icon (≤ 400 px), tên người ẩn (≤ 900 px)
+   · breadcrumb 1 dòng, phần dài cắt "…" · tiêu đề co trên đt · bảng rộng cuộn ngang TRONG khung (.tscroll, teacher-app.js) · chữa bài gọn trên đt */
+.top { min-width: 0; }
+.top > * { flex-shrink: 0; white-space: nowrap; }
+.top .logo { min-width: 0; flex-shrink: 1; }
+.top .logo .appname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .sp { flex: 1 1 0; min-width: 0; }
+.top .who { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.crumb { flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden; line-height: 1.5; }
+.crumb > a, .crumb > b { flex: 0 1 auto; min-width: 1.6em; overflow: hidden; text-overflow: ellipsis; }
+.crumb > .ico { flex: none; }
+.crumb > :first-child { flex-shrink: 0; max-width: 45%; }
+.crumb > b { flex-shrink: .6; }
+.t .lnk, .t .gb, .t .st, .t .yn { white-space: nowrap; }
+/* chữa bài (máy ≤ 1100 px, vd iPad ngang 1024): dòng đề đầu tiên chạy dưới nút "Hiện đáp án" → chừa chỗ bên phải cho chữ đề */
+@media (min-width: 561px) and (max-width: 1100px) { .t-rv .kid-q .q-text { padding-right: min(250px, 30%); } }
+.tscroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.skel { max-width: 640px; margin-top: -18px; }
+.skel i { display: block; height: 62px; margin: 0 0 10px; border-radius: var(--r-xs); background: linear-gradient(90deg, var(--gv-rule-2) 0%, var(--gv-soft) 50%, var(--gv-rule-2) 100%); background-size: 200% 100%; animation: skel78 1.3s linear infinite; }
+@keyframes skel78 { to { background-position: -200% 0; } }
+@media (max-width: 900px) { .top .who { display: none; } }
+@media (max-width: 760px) {
+  .top { height: 52px; gap: 8px; padding: 0 12px; }
+  .top .hlink { padding: 6px 8px; }
+  .wrap { padding: 14px 14px 28px; }
+  h1 { font-size: 24px; }
+  .hshead h1 { font-size: 30px; }
+  .hshead { gap: 14px; }
+  .kpis { gap: 18px; flex-wrap: wrap; }
+  .codebig { font-size: 52px; }
+  .cdown b { font-size: 50px; }
+  .hostbar { padding: 16px 16px; gap: 14px; }
+  .rvhead { padding: 8px 12px; gap: 10px; }
+  .rvhead h1 { font-size: 18px; max-width: 58vw; }
+  .sess { gap: 16px; padding: 14px 16px; }
+  .seat { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .seat > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 0; }
+  .seat > div > :first-child:not(.nm) { grid-row: span 2; }
+  .seat > div small { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .top .logo .appname { display: none; }
+  /* chữa bài: nút Hiện đáp án trên cùng, bút ở góc dưới trái, câu ở giữa – không đè nhau */
+  .kid-q { inset: 68px 8px 78px 8px; }
+  .ansbtn { right: 10px; top: 10px; height: 46px; padding: 0 16px; font-size: 17px; border-width: 3px; gap: 8px; }
+  .pen { left: 10px; top: auto; bottom: 8px; transform: none; }
+  .pen button { width: 44px; height: 44px; }
+  .classpick { right: 10px; top: 64px; min-width: 0; max-width: calc(100% - 20px); }
+  .ov h2 { font-size: 40px; margin-bottom: 14px; }
+  .ovstats { gap: 18px; }
+  .ovstats b { font-size: 46px; }
+  .ovstats span { font-size: 14px; }
+  .qbar { padding: 8px 12px 10px; }
+}
+@media (max-width: 380px) {
+  .top .hlink .hl-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .top .hlink { padding: 6px; }
+}

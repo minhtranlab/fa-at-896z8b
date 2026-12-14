@@ -133,9 +133,10 @@
   function header() {
     var r = ROLE_TAG[G.user.role] || ROLE_TAG.teacher;
     var atHome = /^#?\/?$/.test(location.hash);   // #62 (M26): nút "Trang chủ" cạnh tên – về màn các lớp (bấm logo cũng vậy)
-    return el("header.top", el("a.logo", { href: "#/" }, UI.svg(LOGO), el("span", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
-      el("div.sp"), el("a.hlink" + (atHome ? ".on" : ""), { href: "#/", "aria-current": atHome ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("home"), "Trang chủ"),
-      el("span.who", G.user.name), el("button.lnk", { type: "button", on: { click: logout } }, "Đăng xuất"));
+    /* #78: điện thoại – tên app ẩn (giữ logo, title/aria vẫn có tên), "Trang chủ" còn icon (≤ 400 px), mọi chữ 1 dòng (css/teacher.css "#78") */
+    return el("header.top", el("a.logo", { href: "#/", title: APP_NAME, "aria-label": APP_NAME }, UI.svg(LOGO), el("span.appname", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
+      el("div.sp"), el("a.hlink" + (atHome ? ".on" : ""), { href: "#/", title: "Trang chủ", "aria-current": atHome ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("home"), el("span.hl-t", "Trang chủ")),
+      el("span.who", G.user.name), el("button.lnk.out", { type: "button", on: { click: logout } }, "Đăng xuất"));
   }
   function crumb(parts) {
     var c = el("div.crumb");
@@ -145,7 +146,18 @@
     });
     return c;
   }
-  function page(cls, nodes) { document.body.className = "gv " + cls; UI.clear(app); nodes.forEach(function (n) { if (n) app.appendChild(n); }); }
+  function page(cls, nodes) { document.body.className = "gv " + cls; UI.clear(app); nodes.forEach(function (n) { if (n) app.appendChild(n); }); wrapTables(app); }
+  /* #78: bảng rộng (20 chấm câu, bảng so đáp án…) trên điện thoại cuộn ngang TRONG khung của nó, không kéo cả trang sang ngang.
+     Bảng vẽ sau khi máy chủ trả lời → theo dõi #app, bọc mọi table.t chưa bọc vào div.tscroll (quan-ly.js tự bọc .qscroll – bỏ qua). */
+  function wrapTables(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("table.t"), function (t) {
+      var p = t.parentNode; if (!p || p.classList.contains("tscroll") || p.classList.contains("qscroll")) return;
+      var w = document.createElement("div"); w.className = "tscroll"; p.insertBefore(w, t); w.appendChild(t);
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(function (ms) {
+    for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { wrapTables(app); return; }
+  }).observe(app, { childList: true, subtree: true });
   /* D45-1: một trang đăng nhập chung, phiên nhớ trên máy (localStorage "apptest.login.v4", hợp đồng 4) dùng chung với student.html.
      Chỗ lưu chưa có bản 4 (store-mock 3.x) → giữ phiên riêng "apptest.gv" như cũ. */
   var V4 = typeof Store.savedLogin === "function";
@@ -372,12 +384,34 @@
     });
     return ul;
   }
+  /* #78: Chọn đề trên điện thoại chờ máy chủ ~2–3 s ("Đang tải…", đo trên link thật 14/12). Máy nhớ tên lớp + danh sách đề lần trước
+     (localStorage, theo tài khoản + lớp) → mở lại thấy NGAY; máy chủ trả lời sau mà khác (thêm / bớt đề) thì vẽ lại nếu cô chưa bấm gì.
+     Lần đầu trên máy: khung xương (3 dòng xám) dưới chữ "Đang tải…". */
+  var CKEY = "apptest.gv.chonde.v1";
+  function chooseMem(cid, v) {
+    try {
+      var all = JSON.parse(LS.getItem(CKEY) || "{}"), k = (G.user && (G.user.id || G.user.username) || "") + "|" + cid;
+      if (v === undefined) { var x = all[k]; return x && x.c && Array.isArray(x.tests) && Date.now() - x.at < 30 * 86400e3 ? x : null; }
+      all[k] = { at: Date.now(), c: { id: v.c.id, name: v.c.name }, tests: v.tests };
+      LS.setItem(CKEY, JSON.stringify(all));
+    } catch (e) { return null; }
+  }
+  function chooseSig(c, tests) { return JSON.stringify([c && c.name, (tests || []).map(function (t) { return [t.id, t.title, t.nQuestions, t.minutes, t.pdfUrl || ""]; })]); }
   function showChoose(cid) {
-    var box = el("div", el("p.loading", "Đang tải…"));
+    var box = el("div", el("p.loading", "Đang tải…"), el("div.skel", { "aria-hidden": "true" }, el("i"), el("i"), el("i")));
     page("t-choose", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/lop/" + cid], ["Làm test trên lớp", ""]]),
       el("div.titlerow", el("h1", "Chọn đề"), el("div.sp"), guideLink()), box)]);
+    var mem = chooseMem(cid), drawn = null, touched = false;
+    box.addEventListener("click", function () { touched = true; }, true);
+    box.addEventListener("input", function () { touched = true; }, true);
+    if (mem) { drawn = chooseSig(mem.c, mem.tests); draw(mem.c, mem.tests); }
     Promise.all([classInfo(cid), testsFor(cid)]).then(function (r) {
-      var c = r[0], tests = r[1], cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
+      chooseMem(cid, { c: r[0], tests: r[1] });
+      if (drawn !== null && (drawn === chooseSig(r[0], r[1]) || touched)) return;   // đã vẽ từ bản nhớ, giống nhau (hoặc cô đang chọn) → giữ
+      draw(r[0], r[1]);
+    }, function (e) { if (drawn === null) onFail(box)(e); });
+    function draw(c, tests) {
+      var cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
       if (!document.body.classList.contains("t-choose") || !box.isConnected) return;   // #61: đã rời trang Chọn đề → không vẽ
       var a = app.querySelectorAll(".crumb a"); if (a[1]) a[1].textContent = c.name; app.querySelector("h1").textContent = "Chọn đề cho " + c.name;
       if (!tests.length) { UI.clear(box); box.appendChild(el("p.mut", "Chưa có đề cho lớp này.")); return; }
@@ -413,7 +447,7 @@
         el("span.lbl", "Thời gian làm bài"), st, sug, el("a.gb", { href: "#/lop/" + cid }, "Huỷ"),
         el("button.gb", { type: "button", on: { click: function () { tryTest(cur); } } }, ic("play"), "Làm thử"), choose));
       pick(cur);
-    }, onFail(box));
+    }
   }
 
   /* ---------- Phòng (D45-4): một trang – mã 6 số, ai đã vào, Start; đang làm: đếm ngược, tiến độ từng bạn, +5, Kết thúc ---------- */

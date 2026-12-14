@@ -54,7 +54,7 @@ code.qpw { background: var(--gv-soft); color: var(--gv-accent); font-weight: 800
 /* ---------- iPad dọc / điện thoại – chỉ trang của admin / thầy phụ trách (body.qboss, quan-ly.js gắn), màn cô giữ nguyên ---------- */
 @media (max-width: 760px) {
   .qboss .top { padding: 0 14px; gap: 8px; }
-  .qboss .top .logo > span:not(.tag) { display: none; }
+  .qboss .top .logo > .appname { display: none; }   /* #78: chỉ ẩn tên app – giữ logo (trước: ẩn cả logo vì logo cũng là span) */
   .qboss .wrap { padding: 14px 12px 28px; }
   .qboss h1 { font-size: 25px; }
   .qboss main > .titlerow { gap: 10px; }
