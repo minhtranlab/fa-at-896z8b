@@ -358,6 +358,7 @@
     function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
     var view = el("div.qview.c20.c20-play.play-l1.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-"));
     view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
+    if (String(q.prompt || "").length > 100) view.classList.add("q-long");   /* #73: lời đề rất dài của cô (đề chính câu 1, 4, 5, 6) → chữ gọn hơn trên đt dọc (play.css) */
     var body = el("div.c20-body.play-body.l1-body");
     view.appendChild(body);
     var api = null, K = null, done = false, dead = false;
