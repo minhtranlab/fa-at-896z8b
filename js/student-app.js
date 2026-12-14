@@ -171,7 +171,8 @@
     paint(); return b;
   }
   /* #63 (D68): con thấy tên đề KHÔNG có phần ngoặc cuối ("Toán 1 – Đề 1 (dễ)" → "Toán 1 – Đề 1"); màn cô giữ nguyên tên đầy đủ */
-  function kidTitle(t) { return String(t || "").replace(/\s*\([^()]*\)\s*$/, "").trim(); }
+  /* #73 (D75): đề chính "Toán 1 – Ôn tập HK1" → con thấy "Ôn tập HK1" (chỉ bỏ tiền tố "Toán N – " khi sau đó là "Ôn tập"; Đề 1/2/3 giữ như cũ) */
+  function kidTitle(t) { return String(t || "").replace(/\s*\([^()]*\)\s*$/, "").replace(/^Toán \d+ – (?=Ôn tập)/, "").trim(); }
   function hills() {
     return UI.svg('<svg viewBox="0 0 1440 220" preserveAspectRatio="none"><path class="h-body" d="M0 120 Q720 0 1440 120 V220 H0Z"/><path class="h-rim" d="M0 120 Q720 0 1440 120"/><ellipse class="h-crater" cx="420" cy="150" rx="70" ry="14"/><ellipse class="h-crater" cx="1040" cy="165" rx="44" ry="10"/><ellipse class="h-crater" cx="820" cy="120" rx="26" ry="6"/></svg>', "hills");
   }
