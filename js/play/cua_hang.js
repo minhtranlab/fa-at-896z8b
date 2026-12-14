@@ -2,6 +2,8 @@
    JSON: type multi_number (blanks theo thứ tự dòng: a, b) + play {"kind":"cua_hang", "items":[{"k":"tomato","price":6}×9], "rows":[["tomato","orange"],["cabbage","eggplant"]]}.
    · Cảnh: sạp 3×3 rau quả có thẻ giá "$n" (đúng ảnh cô) + 2 giỏ a) b) dưới sạp. Bên phải: a) 🍅 + 🍊 = ☐ · b) 🥬 + 🍆 = ☐ + bàn phím số (lõi #71: def.num).
    · Chạm một món → BẢN SAO bay vòng cung vào giỏ của dòng đang làm (giỏ = giấy nháp, tối đa 4); chạm món trong giỏ → bỏ ra. Không chấm giỏ.
+   · #75 (M27 cô Nhung): KÉO THẢ món vào giỏ a / giỏ b (bản sao theo ngón tay; thả trúng giỏ → vào giỏ đó + dòng đó sáng; thả ngoài → bay về sạp).
+     Kéo món trong giỏ sang giỏ kia → chuyển giỏ; kéo ra ngoài → bỏ ra. Chạm vẫn dùng được như cũ. Màn chỉ ghi "a", "b" (không ngoặc). Giỏ vẫn KHÔNG chấm (D76).
    · Dòng đang làm = ô số đang sáng; chạm dòng / chạm giỏ → đổi dòng. Mở câu: 9 món loé 3 lần. ↻: 2 giỏ trống (số đã gõ giữ nguyên).
    · Không chữ hướng dẫn, không báo đúng/sai. Sau Xong: món trong giỏ nảy. Giá trị = multi_number {a:"9", b:"14"} (lõi numKit). */
 (function () {
@@ -109,7 +111,13 @@
         el("circle", { r: 30, fill: "transparent", "class": "pl-hit" }, g);
         var art = el("g", { transform: "scale(1.05)" }, g); if (ITEM[it.k]) ITEM[it.k](el, art);
         var o = { k: it.k, g: g, x: cx + 16, y: cy };
-        K.drag(g, { tap: function () { add(o); } });
+        var gh = null;   // #75: bản sao theo ngón tay khi kéo
+        K.drag(g, {
+          tap: function () { add(o); },
+          start: function () { gh = ghost(o.k, o.x, o.y); },
+          move: function (p) { if (gh) gh.m.set(p.x, p.y - 6); },
+          drop: function (p) { var b = gh; gh = null; if (b) land(b, o, basketAt(p)); }
+        });
         return o;
       });
       /* 2 giỏ (mỗi dòng một giỏ) */
@@ -118,39 +126,78 @@
         var x = BX ? BX[i] : 600 * (i + 0.5) / rowsK.length, n = rowsK.length;
         var g = el("g", { "class": "ch-basket", "data-i": i, role: "button" }, svg);
         var ring = el("rect", { x: x - 118, y: 328, width: 236, height: 104, rx: 20, fill: "none", stroke: "#FCB515", "stroke-width": 5, opacity: 0, "data-bg": 1 }, g);
-        K.text(g, x - 96, 392, String.fromCharCode(97 + i) + ")", { "font-size": 24, fill: "#8a7a9e" });
+        K.text(g, x - 92, 392, String.fromCharCode(97 + i), { "font-size": 28, fill: "#8a7a9e" });
         el("path", { d: "M" + (x - 66) + " 362 H" + (x + 92) + " L" + (x + 78) + " 422 H" + (x - 52) + "Z", fill: "#E9B872", stroke: "#A87532", "stroke-width": 3.5, "stroke-linejoin": "round", "data-ovok": "bk" + i }, g);
         el("path", { d: "M" + (x - 46) + " 362 Q" + (x + 13) + " 322 " + (x + 72) + " 362", fill: "none", stroke: "#A87532", "stroke-width": 4, "data-ovok": "bk" + i }, g);
         for (var j = 0; j < 4; j++) el("path", { d: "M" + (x - 42 + j * 38) + " 368 L" + (x - 36 + j * 38) + " 416", stroke: "#C8924A", "stroke-width": 2.5, "data-bg": 1 }, g);
         el("rect", { x: x - 70, y: 322, width: 166, height: 104, fill: "transparent", "class": "pl-hit" }, g);
         g.addEventListener("click", function () { panel.pick(i); });
         void n;
-        return { x: x + 13, ring: ring, g: g, ins: [] };
+        return { x: x + 13, cx: x, ring: ring, g: g, ins: [] };
       });
       var layer = el("g", { "class": "ch-copies" }, svg);
       function slot(b, j) { return { x: b.x + (j - (MAXB - 1) / 2) * 38, y: 350 }; }
       function relay(b) { b.ins.forEach(function (c, j) { var s = slot(b, j); c.m.to(s.x, s.y, { arc: 10 }); }); }
+      /* #75: giỏ dưới điểm thả (vùng giỏ = khung sáng 236×104 + nới 14 px; thả hơi cao trên miệng giỏ vẫn nhận) */
+      function basketAt(p) {
+        for (var i = 0; i < baskets.length; i++) { var b = baskets[i]; if (p.y > 300 && p.y < 446 && Math.abs(p.x - b.cx) < 132) return i; }
+        return -1;
+      }
+      function ghost(k, x, y) {   // bản sao nổi (đang kéo) – to hơn chút, có bóng
+        var g = el("g", { "class": "ch-copy ch-ghost", "data-k": k }, layer);
+        el("circle", { r: 20, fill: "transparent", "class": "pl-hit" }, g);
+        var art = el("g", { transform: "scale(1.1)" }, g); ITEM[k](el, art);
+        var c = { k: k, g: g, art: art, m: K.mover(g, x, y, { arc: 0 }) };
+        c.m.drag = true; return c;
+      }
+      function adopt(c, i) {   // gắn bản sao c vào giỏ i (bay tới chỗ trống)
+        var b = baskets[i];
+        c.g.setAttribute("class", "ch-copy"); c.g.setAttribute("data-ovok", "bk" + i); c.art.setAttribute("transform", "scale(0.84)"); c.m.drag = false;
+        b.ins.push(c); var s = slot(b, b.ins.length - 1); c.m.to(s.x, s.y, { arc: 40 });
+        K.drag(c.g, {
+          tap: function () { remove(c); },
+          start: function () { c.m.drag = true; K.top(c.g); c.art.setAttribute("transform", "scale(1.1)"); },
+          move: function (p) { c.m.set(p.x, p.y - 6); },
+          drop: function (p) {
+            c.m.drag = false; c.art.setAttribute("transform", "scale(0.84)");
+            var to = basketAt(p), from = owner(c);
+            if (to < 0) { remove(c); return; }
+            if (to === from) { relay(baskets[from]); return; }
+            if (baskets[to].ins.length >= MAXB) { K.pop(baskets[to].g); relay(baskets[from]); return; }
+            baskets[from].ins.splice(baskets[from].ins.indexOf(c), 1); relay(baskets[from]);
+            adoptMove(c, to); panel.pick(to);
+          }
+        });
+      }
+      function adoptMove(c, i) { var b = baskets[i]; c.g.setAttribute("data-ovok", "bk" + i); b.ins.push(c); var s = slot(b, b.ins.length - 1); c.m.to(s.x, s.y, { arc: 30 }); }
+      function owner(c) { for (var i = 0; i < baskets.length; i++) if (baskets[i].ins.indexOf(c) >= 0) return i; return -1; }
+      function land(c, o, i) {   // thả bản sao đang kéo: trúng giỏ còn chỗ → vào giỏ (dòng đó sáng); không → bay về sạp rồi biến
+        if (i >= 0 && baskets[i].ins.length < MAXB) { adopt(c, i); panel.pick(i); return; }
+        if (i >= 0) K.pop(baskets[i].g);
+        c.m.drag = false; c.m.to(o.x, o.y, { arc: 20 }); c.g.style.pointerEvents = "none";
+        K.later(function () { c.g.style.transition = "opacity .2s"; c.g.style.opacity = "0"; }, 380);
+        K.later(function () { if (c.g.parentNode) c.g.parentNode.removeChild(c.g); }, 620);
+      }
       function add(o) {
         var i = panel.cur(); if (i < 0) i = 0;
         var b = baskets[i]; if (!b || b.ins.length >= MAXB) { if (b) K.pop(b.g); return; }
-        var g = el("g", { "class": "ch-copy", "data-k": o.k, "data-ovok": "bk" + i }, layer);
-        el("circle", { r: 20, fill: "transparent", "class": "pl-hit" }, g);
-        var art = el("g", { transform: "scale(0.84)" }, g); ITEM[o.k](el, art);
-        var c = { k: o.k, g: g, art: art, m: K.mover(g, o.x, o.y) };
-        b.ins.push(c); var s = slot(b, b.ins.length - 1); c.m.to(s.x, s.y, { arc: 70 });
-        K.drag(g, { tap: function () { remove(b, c); } });
+        var c = ghost(o.k, o.x, o.y); c.m.drag = false; adopt(c, i);
+        var s = slot(b, b.ins.length - 1); c.m.to(s.x, s.y, { arc: 70 });
       }
-      function remove(b, c) {
-        var j = b.ins.indexOf(c); if (j < 0) return;
-        b.ins.splice(j, 1); c.g.style.transition = "opacity .25s"; c.g.style.opacity = "0"; c.g.style.pointerEvents = "none";
+      function remove(c) {
+        var i = owner(c); if (i < 0) return;
+        var b = baskets[i]; b.ins.splice(b.ins.indexOf(c), 1); c.g.style.transition = "opacity .25s"; c.g.style.opacity = "0"; c.g.style.pointerEvents = "none";
         K.later(function () { if (c.g.parentNode) c.g.parentNode.removeChild(c.g); }, 280);
         relay(b);
       }
-      function clearAll() { baskets.forEach(function (b) { b.ins.splice(0).forEach(function (c) { if (c.g.parentNode) c.g.parentNode.removeChild(c.g); }); }); }
+      function clearAll() {
+        baskets.forEach(function (b) { b.ins.splice(0).forEach(function (c) { if (c.g.parentNode) c.g.parentNode.removeChild(c.g); }); });
+        [].slice.call(layer.querySelectorAll(".ch-ghost")).forEach(function (n) { n.parentNode.removeChild(n); });
+      }
       /* dòng trả lời: a) 🍅 + 🍊 = ☐ */
       var rows = rowsK.map(function (r, i) {
         var parts = []; r.forEach(function (k, j) { if (j) parts.push("+"); parts.push(icon(K, k)); }); parts.push("=", "☐");
-        return { id: ids[i], label: String.fromCharCode(97 + i) + ")", parts: parts };
+        return { id: ids[i], label: String.fromCharCode(97 + i), parts: parts };
       });
       var panel = snPanel(K, rows, function (i) { baskets.forEach(function (b, j) { b.ring.setAttribute("opacity", j === i ? 0.85 : 0); }); });
       K.cue(goods.map(function (o) { return o.g; }));

@@ -5,6 +5,8 @@
    · Dòng đang làm đổi (chạm dòng / gõ xong sang ô sau) → xe chạy vào trạm với đúng số khách đầu.
    · Chạm NÚT CỬA (loé 3 lần lúc mở câu) → bước kế tiếp, từng người một (~1 s/bước): "−" khách xuống đứng ở trạm; "+" khách ở trạm lên xe.
      Hết bước → nút cửa mờ. ↻ = chạy lại dòng đó từ đầu (số đã gõ giữ nguyên).
+   · #75 (M27, con lớp 1 – mọi thứ CHẬM LẠI): đổi dòng → xe cũ TỪ TỪ chạy đi (1,6 s, nhanh dần) rồi xe mới TỪ TỪ chạy đến (1,8 s, chậm dần), không nhảy;
+     khách lên / xuống từng người ~0,8 s/người. Chữ số phép tính to hơn (snBig).
    · Không chữ hướng dẫn, không báo đúng/sai, không hiện số khách. Sau Xong: xe nảy. Giá trị = multi_number {a:"4", b:"11", c:"10"}. */
 (function () {
   "use strict";
@@ -70,6 +72,19 @@
   }
   function blanksOf(K, n) { var b = (K.q.blanks || []).map(function (x) { return x.id; }); if (b.length < n) throw new Error(K.play.kind + ": thiếu ô (blanks)"); return b; }
   /* ---------- hết phần dùng chung ---------- */
+  /* #75 (M27): chữ số phép tính TO HƠN cho câu 2 (xe_buyt) + câu 4 (quai_vat) – GIỐNG HỆT ở 2 file (style id "l1-sn-big-75"); câu 1 giữ cỡ cũ */
+  var CSS_BIG = [
+    ".l1-snp.sn-big .sn-row { font-size: 40px; }",
+    ".l1-snp.sn-big .sn-lb { font-size: .6em; }",
+    "@media (orientation: landscape) and (max-height: 599px) { .l1-snp.sn-big .sn-row { font-size: 30px; } }",
+    "@media (orientation: portrait) {",
+    "  .play-l1 .l1-body.l1-sn .l1-snp.sn-big .sn-row { font-size: 27px; padding: 3px 5px; }",
+    "  .play-l1 .l1-body.l1-sn .l1-snp.sn-big { gap: 8px; }",
+    "  .l1-sn .l1-snp.sn-big .keypad { --key: clamp(36px, 10.4vw, 44px); }",
+    "}"
+  ].join("\n");
+  function snBig(K) { K.style("l1-sn-big-75", CSS_BIG); K.panel.classList.add("sn-big"); }
+
 
   var INK = "#361D46", SKIN = "#F2C7A5", COLS = ["#FF7A59", "#58B592", "#6FD3FF", "#FCB515", "#B48CE0", "#FF9EC4"];
   function tidy(s) { return String(s || "").replace(/-/g, "−").replace(/\s*([+−=])\s*/g, " $1 ").replace(/\s+/g, " ").trim(); }
@@ -133,31 +148,50 @@
       var busM = K.mover(bus, BUSX, 0, { arc: 0 });
       var crowdL = el("g", { "class": "xb-crowd" }, svg);
       /* trạng thái một dòng */
-      var st = { row: -1, step: 1, on: 0, busy: false, tok: 0, crowd: [] }, colorN = 0;
+      var st = { row: -1, step: 1, on: 0, busy: false, tok: 0, crowd: [], shown: false }, colorN = 0;
       function seatsPaint() { seats.forEach(function (s, i) { s.setAttribute("opacity", i < st.on ? 1 : 0); }); }
       function slotX(j) { return 470 + j * 21; }
       var DOORX = function () { return busM.tx + 359; };
       function newWalker(x) { var g = walker(K, crowdL, COLS[(colorN++) % 6]); var m = K.mover(g, x, 318, { arc: 0 }); m.k = 0.12; return { g: g, m: m }; }
       function drop(p) { if (p.g.parentNode) p.g.parentNode.removeChild(p.g); }
-      function shoo() { st.crowd.splice(0).forEach(function (p) { p.m.to(660, 318, { arc: 0 }); K.later(function () { drop(p); }, 900); }); }
+      function shoo() { st.crowd.splice(0).forEach(function (p) { p.m.k = 0.12; p.m.to(660, 318, { arc: 0 }); K.later(function () { drop(p); }, 1300); }); }
       function prep() {   // biển + khách chờ cho bước kế tiếp
         var r = rowsP[st.row], op = r[st.step];
         door.style.opacity = op == null ? 0.45 : 1;
         if (op == null) { badge.setAttribute("opacity", 0); return; }
         badge.setAttribute("opacity", 1); badgeT.textContent = (op < 0 ? "− " : "+ ") + Math.abs(op);
-        if (op > 0) { shoo(); for (var j = 0; j < op; j++) { var p = newWalker(640 + j * 24); p.m.to(slotX(j), 318); st.crowd.push(p); } }
+        if (op > 0) { shoo(); for (var j = 0; j < op; j++) { var p = newWalker(640 + j * 24); p.m.k = 0.08; p.m.to(slotX(j), 318); st.crowd.push(p); } }
+      }
+      /* #75: xe chạy theo thời gian (không nhảy): drive(x0 → x1, ms, kiểu) – nhanh dần khi đi, chậm dần khi đến */
+      var LEAVE = 1600, ARRIVE = 1800, PER = 800, tw = null;
+      function easeIn(u) { return u * u; }
+      function easeOut(u) { return 1 - (1 - u) * (1 - u); }
+      K.frame(function (dt) {
+        if (!tw) return;
+        tw.t += dt; var u = Math.min(1, tw.t / tw.ms);
+        busM.set(tw.x0 + (tw.x1 - tw.x0) * tw.ease(u), 0);
+        if (u >= 1) { var d = tw.done; tw = null; if (d) d(); }
+      });
+      function drive(x0, x1, ms, ease, done) {
+        if (K.reduced) { tw = null; busM.set(x1, 0); if (done) K.later(done, 30); return; }
+        busM.set(x0, 0); tw = { x0: x0, x1: x1, t: 0, ms: ms, ease: ease, done: done };
       }
       function run(i) {
-        var tok = ++st.tok, r = rowsP[i];
-        st.row = i; st.step = 1; st.on = Math.max(0, Math.min(SEATS, r[0])); st.busy = true;
-        shoo(); seatsPaint(); badge.setAttribute("opacity", 0); door.style.opacity = 0.45;
-        busM.set(-440, 0); busM.to(BUSX, 0, { arc: 0 });
-        K.later(function () { if (tok !== st.tok) return; st.busy = false; prep(); }, K.reduced ? 50 : 900);
+        var tok = ++st.tok, r = rowsP[i], first = !st.shown;
+        st.row = i; st.step = 1; st.busy = true; st.shown = true;
+        shoo(); badge.setAttribute("opacity", 0); door.style.opacity = 0.45;
+        function arrive() {
+          if (tok !== st.tok) return;
+          st.on = Math.max(0, Math.min(SEATS, r[0])); seatsPaint();
+          drive(-440, BUSX, ARRIVE, easeOut, function () { if (tok !== st.tok) return; st.busy = false; prep(); });
+        }
+        if (first) arrive();
+        else drive(busM.x, 640, LEAVE, easeIn, arrive);   // xe cũ (giữ khách cũ) chạy đi hết khung rồi xe mới đến
       }
       function stepNow() {
         var r = rowsP[st.row], op = r && r[st.step];
         if (st.busy || op == null) { K.pop(doorC); return; }
-        var tok = st.tok, n = Math.abs(op), gap = K.reduced ? 0 : Math.min(260, 1000 / n);
+        var tok = st.tok, n = Math.abs(op), gap = K.reduced ? 0 : PER;
         st.busy = true; K.pop(doorC); badge.setAttribute("opacity", 0);
         if (op < 0) shoo();
         for (var j = 0; j < n; j++) (function (j) {
@@ -166,15 +200,15 @@
             if (op < 0) {
               if (st.on <= 0) return;
               st.on--; seatsPaint();
-              var p = newWalker(DOORX()); p.m.to(slotX(st.crowd.length), 318); st.crowd.push(p);
+              var p = newWalker(DOORX()); p.m.k = 0.07; p.m.to(slotX(st.crowd.length), 318); st.crowd.push(p);
             } else {
               var q = st.crowd.shift(); if (!q) return;
-              q.m.k = 0.2; q.m.to(DOORX(), 318);
-              K.later(function () { drop(q); if (tok !== st.tok) return; st.on = Math.min(SEATS, st.on + 1); seatsPaint(); }, K.reduced ? 0 : 320);
+              q.m.k = 0.09; q.m.to(DOORX(), 318);
+              K.later(function () { drop(q); if (tok !== st.tok) return; st.on = Math.min(SEATS, st.on + 1); seatsPaint(); }, K.reduced ? 0 : 640);
             }
           }, j * gap);
         })(j);
-        K.later(function () { if (tok !== st.tok) return; st.step++; st.busy = false; prep(); }, n * gap + (K.reduced ? 20 : 520));
+        K.later(function () { if (tok !== st.tok) return; st.step++; st.busy = false; prep(); }, (n - 1) * gap + (K.reduced ? 20 : 900));   // #75: người cuối lên/xuống xong (~0,65 s) rồi mới sang bước sau
       }
       K.drag(door, { tap: stepNow });
       /* dòng phép tính */
@@ -182,12 +216,13 @@
         var ex = bl[i] && bl[i].before ? tidy(String(bl[i].before).replace(/^\s*[a-z]\)\s*/i, "")) : r.map(function (v, j) { return j ? (v < 0 ? "− " : "+ ") + Math.abs(v) : String(v); }).join(" ") + " =";
         return { id: ids[i], label: String.fromCharCode(97 + i) + ")", parts: [ex, "☐"] };
       });
+      snBig(K);
       var panel = snPanel(K, rows, function (i) { run(i); });
       K.cue([door]);
       return {
         reset: function (initial) { if (initial) setTimeout(panel.sync, 0); else run(Math.max(0, panel.cur())); },
         played: function () { K.pop(bus.firstChild); panel.pop(); },
-        state: function () { return { row: st.row, step: st.step, on: st.on, busy: st.busy, crowd: st.crowd.length, badge: badge.getAttribute("opacity") === "0" ? "" : badgeT.textContent }; }
+        state: function () { return { row: st.row, step: st.step, on: st.on, busy: st.busy, crowd: st.crowd.length, busX: Math.round(busM.x), driving: !!tw, badge: badge.getAttribute("opacity") === "0" ? "" : badgeT.textContent }; }
       };
     }
   });

@@ -4,7 +4,9 @@
    (thiếu rows → đọc số đầu ở before, số còn lại ở label).
    · Cảnh: đĩa cherry trên bàn, quái vật ló sau bàn (loé 3 lần lúc mở câu). Bên phải: 7 − ☐ = 3 · 8 − ☐ = 5 · 14 − ☐ = 6 + bàn phím số.
    · Dòng đang làm đổi (chạm dòng / gõ xong sang ô sau) → đĩa có đúng số cherry đầu (7 / 8 / 14).
-   · Chạm quái vật → há miệng, ăn từng quả (bay vào miệng, nhai ~1,2 s) – còn lại đúng 3 / 5 / 6 quả; quả bị ăn BIẾN MẤT HẲN (không để cuống, không lộ đáp án).
+   · Chạm quái vật → há miệng, ăn 1 quả (bay vào miệng) – chạm tiếp tới khi còn lại đúng 3 / 5 / 6 quả; quả bị ăn BIẾN MẤT HẲN (không để cuống, không lộ đáp án).
+   · #75 (M27): MỖI LẦN CHẠM quái vật ăn 1 quả (con đếm số lần chạm), tới khi còn đúng 3 / 5 / 6; cherry nằm gọn trong lòng đĩa; tai nối liền mặt;
+     chữ số phép tính to hơn (snBig).
    · ↻ = xem lại (đĩa đầy lại số đầu của dòng đó; số đã gõ giữ nguyên). Không chữ hướng dẫn, không báo đúng/sai. Sau Xong: quái vật nhún.
    Giá trị = multi_number {a:"4", b:"3", c:"8"}. */
 (function () {
@@ -71,13 +73,27 @@
   }
   function blanksOf(K, n) { var b = (K.q.blanks || []).map(function (x) { return x.id; }); if (b.length < n) throw new Error(K.play.kind + ": thiếu ô (blanks)"); return b; }
   /* ---------- hết phần dùng chung ---------- */
+  /* #75 (M27): chữ số phép tính TO HƠN cho câu 2 (xe_buyt) + câu 4 (quai_vat) – GIỐNG HỆT ở 2 file (style id "l1-sn-big-75"); câu 1 giữ cỡ cũ */
+  var CSS_BIG = [
+    ".l1-snp.sn-big .sn-row { font-size: 40px; }",
+    ".l1-snp.sn-big .sn-lb { font-size: .6em; }",
+    "@media (orientation: landscape) and (max-height: 599px) { .l1-snp.sn-big .sn-row { font-size: 30px; } }",
+    "@media (orientation: portrait) {",
+    "  .play-l1 .l1-body.l1-sn .l1-snp.sn-big .sn-row { font-size: 27px; padding: 3px 5px; }",
+    "  .play-l1 .l1-body.l1-sn .l1-snp.sn-big { gap: 8px; }",
+    "  .l1-sn .l1-snp.sn-big .keypad { --key: clamp(36px, 10.4vw, 44px); }",
+    "}"
+  ].join("\n");
+  function snBig(K) { K.style("l1-sn-big-75", CSS_BIG); K.panel.classList.add("sn-big"); }
+
 
   var INK = "#361D46";
   function tidy(s) { return String(s || "").replace(/-/g, "−").replace(/\s*([+−=])\s*/g, " $1 ").replace(/\s+/g, " ").trim(); }
   function num(s) { var m = String(s || "").match(/\d+/); return m ? +m[0] : null; }
-  function cherry(K, p) {
-    var el = K.el, g = el("g", { "class": "qv-cherry" }, p), a = el("g", { transform: "scale(1.1)" }, g);
-    el("path", { d: "M0 0 Q2 -14 8 -20", stroke: "#3E9474", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, a);
+  function cherry(K, p) {   // #75: quả NẰM trên đĩa – bóng dưới quả, cuống ngắn nghiêng (không dựng đứng như sắp bay)
+    var el = K.el, g = el("g", { "class": "qv-cherry" }, p), a = el("g", {}, g);
+    el("ellipse", { cx: 1, cy: 15.5, rx: 10, ry: 3.6, fill: "#4E9CC9", opacity: 0.35 }, a);
+    el("path", { d: "M0 -2 Q3 -11 10 -14", stroke: "#3E9474", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, a);
     el("circle", { cx: 0, cy: 6, r: 10, fill: "#D7263D", stroke: "#9E1729", "stroke-width": 2.5 }, a);
     el("circle", { cx: -3, cy: 2, r: 3, fill: "#fff", opacity: 0.6 }, a);
     return g;
@@ -95,60 +111,64 @@
       var MX = 462, MY = 196, mon = el("g", { "class": "qv-monster", role: "button", "aria-label": "Quái vật", transform: "translate(" + MX + " " + MY + ")" }, svg);
       el("rect", { x: -84, y: -78, width: 168, height: 140, fill: "transparent", "class": "pl-hit" }, mon);
       var body = el("g", { "class": "qv-body" }, mon);
+      /* #75: tai vẽ TRƯỚC thân, chân tai nằm trong đầu → tai nối liền mặt (không lơ lửng) */
+      el("path", { d: "M-56 -6 L-66 -72 L-20 -40Z M56 -6 L66 -72 L20 -40Z", fill: "#7FD18B", stroke: "#3E9474", "stroke-width": 3.5, "stroke-linejoin": "round", "class": "qv-ears" }, body);
+      el("path", { d: "M-52 -24 L-60 -60 L-36 -42Z M52 -24 L60 -60 L36 -42Z", fill: "#B6EBBE", "class": "qv-ears" }, body);
       el("path", { d: "M-70 70 Q-78 -40 0 -50 Q78 -40 70 70Z", fill: "#7FD18B", stroke: "#3E9474", "stroke-width": 4 }, body);
       [[-26, -18], [24, -22]].forEach(function (e) { el("circle", { cx: e[0], cy: e[1], r: 15, fill: "#fff", stroke: "#3E9474", "stroke-width": 3 }, body); el("circle", { cx: e[0] + 4, cy: e[1] + 2, r: 6, fill: INK }, body); });
-      el("path", { d: "M-50 -44 l-10 -20 l18 10 M50 -44 l10 -20 l-18 10", fill: "#7FD18B", stroke: "#3E9474", "stroke-width": 3, "stroke-linejoin": "round" }, body);
       var shut = el("path", { d: "M-26 18 Q0 34 26 18", stroke: "#2E7559", "stroke-width": 4, fill: "none", "stroke-linecap": "round" }, body);
       var open = el("g", { opacity: 0 }, body);
       el("path", { d: "M-34 12 Q0 66 34 12Z", fill: "#7a2a3a", stroke: "#3E9474", "stroke-width": 3 }, open);
       el("path", { d: "M-26 14 l6 8 l6 -8 l6 8 l6 -8 l6 8 l6 -8 l6 8 l4 -6", fill: "#fff", stroke: "none" }, open);
       /* bàn + đĩa */
       el("rect", { x: 0, y: 250, width: 600, height: 190, fill: "#C98F5A", "data-bg": 1 }, svg); el("rect", { x: 0, y: 250, width: 600, height: 14, fill: "#A8733F", "data-bg": 1 }, svg);
-      el("ellipse", { cx: 250, cy: 332, rx: 206, ry: 50, fill: "#9AD3F0", stroke: "#4E9CC9", "stroke-width": 4, "data-bg": 1 }, svg);
-      el("ellipse", { cx: 250, cy: 326, rx: 176, ry: 36, fill: "#C7E9FA", "data-bg": 1 }, svg);
+      el("ellipse", { cx: 250, cy: 344, rx: 214, ry: 72, fill: "#9AD3F0", stroke: "#4E9CC9", "stroke-width": 4, "data-bg": 1 }, svg);
+      el("ellipse", { cx: 250, cy: 340, rx: 182, ry: 56, fill: "#C7E9FA", stroke: "#B0DDF4", "stroke-width": 2, "data-bg": 1 }, svg);
       var layer = el("g", { "class": "qv-plate" }, svg);
-      var st = { row: -1, left: 0, busy: false, tok: 0, ch: [] };
-      function spot(j, n) {   // ≤ 8 quả: 1 hàng; nhiều hơn: 2 hàng so le
-        if (n <= 8) return { x: 250 + (j - (n - 1) / 2) * 44, y: 324 };
+      var st = { row: -1, left: 0, busy: false, tok: 0, ch: [], eaten: 0 };
+      function spot(j, n) {   // #75: mọi quả nằm GỌN trong lòng đĩa – ≤ 8 quả: 1 hàng; nhiều hơn: 2 hàng so le
+        if (n <= 8) return { x: 250 + (j - (n - 1) / 2) * (n > 7 ? 40 : 44), y: 334 };
         var per = Math.ceil(n / 2), r = j < per ? 0 : 1, k = r ? j - per : j, m = r ? n - per : per;
-        return { x: 250 + (k - (m - 1) / 2) * 44 + (r ? 22 : 0), y: r ? 352 : 306 };
+        return { x: 250 + (k - (m - 1) / 2) * 42 + (r ? 21 : 0) - 10, y: r ? 354 : 316 };
       }
       function fill(i) {
         var tok = ++st.tok, n = rowsP[i][0];
-        st.row = i; st.busy = false; st.left = n;
+        st.row = i; st.busy = false; st.left = n; st.eaten = 0;
         st.ch.splice(0).forEach(function (c) { if (c.parentNode) c.parentNode.removeChild(c); });
         open.setAttribute("opacity", 0); shut.setAttribute("opacity", 1); mon.style.opacity = 1;
         for (var j = 0; j < n; j++) { var s = spot(j, n), c = cherry(K, layer); c.setAttribute("transform", "translate(" + s.x + " " + s.y + ")"); st.ch.push(c); }
         st.ch.forEach(function (c, j) { K.later(function () { if (tok === st.tok) K.pop(c.firstChild); }, j * 30); });
       }
+      /* #75 (M27): MỖI LẦN CHẠM quái vật ăn ĐÚNG 1 QUẢ (con đếm số lần chạm). Ăn tới khi đĩa còn đúng số quả "còn lại" của dòng;
+         chạm thêm → quái vật nảy, không ăn nữa (đĩa luôn khớp phép tính). */
+      var shutT = 0;
       function eat() {
         var r = rowsP[st.row]; if (!r) return;
-        var n = st.left - r[1];
-        if (st.busy || n <= 0) { K.pop(body); return; }
-        var tok = st.tok, gap = K.reduced ? 0 : Math.min(260, 1100 / n);
-        st.busy = true; open.setAttribute("opacity", 1); shut.setAttribute("opacity", 0);
-        for (var j = 0; j < n; j++) (function (j) {
-          K.later(function () {
-            if (tok !== st.tok) return;
-            var c = st.ch.pop(); if (!c) return; st.left--;
-            var m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(c.getAttribute("transform") || "") || [0, 250, 320];
-            var mv = K.mover(c, +m[1], +m[2], { arc: 50 }); mv.to(MX, MY + 30, { s: 0.4 });
-            K.later(function () { if (c.parentNode) c.parentNode.removeChild(c); K.pop(body); }, K.reduced ? 0 : 360);
-          }, j * gap);
-        })(j);
-        K.later(function () { if (tok !== st.tok) return; st.busy = false; open.setAttribute("opacity", 0); shut.setAttribute("opacity", 1); mon.style.opacity = 0.75; }, n * gap + (K.reduced ? 30 : 650));
+        if (st.left <= r[1] || !st.ch.length) { K.pop(body); return; }
+        var tok = st.tok, c = st.ch.pop(); st.left--; st.eaten++;
+        open.setAttribute("opacity", 1); shut.setAttribute("opacity", 0);
+        var m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(c.getAttribute("transform") || "") || [0, 250, 320];
+        K.top(c); var mv = K.mover(c, +m[1], +m[2], { arc: 50 }); mv.to(MX, MY + 30, { s: 0.4 });
+        K.later(function () { if (c.parentNode) c.parentNode.removeChild(c); K.pop(body); }, K.reduced ? 0 : 360);
+        clearTimeout(shutT);
+        shutT = K.later(function () {
+          if (tok !== st.tok) return;
+          open.setAttribute("opacity", 0); shut.setAttribute("opacity", 1);
+          if (st.left <= r[1]) mon.style.opacity = 0.75;   // no rồi: mờ nhẹ
+        }, K.reduced ? 30 : 520);
       }
       K.drag(mon, { tap: eat });
       var rows = rowsP.map(function (r, i) {
         var b = bl[i] || {};
         return { id: ids[i], label: "", parts: [b.before ? tidy(String(b.before).replace(/^\s*[a-z]\)\s*/i, "")) : r[0] + " −", "☐", b.label || b.after ? tidy(b.label || b.after) : "= " + r[1]] };
       });
+      snBig(K);
       var panel = snPanel(K, rows, function (i) { fill(i); });
       K.cue([mon]);
       return {
         reset: function (initial) { if (initial) setTimeout(panel.sync, 0); else fill(Math.max(0, panel.cur())); },
         played: function () { mon.style.opacity = 1; K.pop(body); panel.pop(); },
-        state: function () { return { row: st.row, left: st.left, busy: st.busy, onPlate: layer.querySelectorAll(".qv-cherry").length }; }
+        state: function () { return { row: st.row, left: st.left, busy: st.busy, eaten: st.eaten, onPlate: layer.querySelectorAll(".qv-cherry").length }; }
       };
     }
   });

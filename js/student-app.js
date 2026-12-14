@@ -180,8 +180,12 @@
      nên trên màn rộng (máy tính, iPad) phần trên bị cắt mất nửa mặt cười. css/student.css đặt .land-me đứng đúng trên vành trăng. */
   function land() {
     var me = (!PREVIEW && hasAv(myAv()) ? avSvg(myAv(), S.user && S.user.name) : UI.mascotSVG("happy")).replace("<svg ", '<svg x="10" y="20" width="96" height="96" ');
-    return UI.svg('<svg class="land-moon" viewBox="0 0 1024 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><ellipse class="l-body" cx="512" cy="430" rx="760" ry="300"/><ellipse class="l-rim" cx="512" cy="430" rx="760" ry="300"/>' +
-      '<ellipse class="l-crater" cx="300" cy="200" rx="46" ry="12"/><ellipse class="l-crater" cx="760" cy="215" rx="30" ry="8"/><ellipse class="l-crater" cx="610" cy="180" rx="18" ry="5"/></svg>' +
+    /* #75 (M27): hành tinh dưới chân mặt cười cầm cờ là QUẢ CẦU TRÒN (đường kính ≥ 1,5 bề ngang màn) – trước là elip dẹt "slice",
+       trên đt dọc / iPad đỉnh gần như phẳng (Minh: "bị móp phía trên"). Khung .land-clip cắt phần cầu tràn ngang, KHÔNG cắt mặt cười. */
+    return UI.svg('<span class="land-clip"><svg class="land-moon" viewBox="0 0 1000 1000" aria-hidden="true"><circle class="l-body" cx="500" cy="500" r="494"/>' +
+      '<ellipse class="l-crater" cx="400" cy="62" rx="34" ry="9"/><ellipse class="l-crater" cx="612" cy="58" rx="20" ry="6"/><ellipse class="l-crater" cx="290" cy="150" rx="40" ry="11"/>' +
+      '<ellipse class="l-crater" cx="730" cy="170" rx="28" ry="8"/><ellipse class="l-crater" cx="190" cy="262" rx="30" ry="9"/><ellipse class="l-crater" cx="560" cy="210" rx="16" ry="5"/>' +
+      '<circle class="l-rim" cx="500" cy="500" r="494"/></svg></span>' +
       '<svg class="land-me" viewBox="0 0 160 120" aria-hidden="true"><path class="l-pole" d="M108 100 V10"/><path class="l-flag" d="M110 12 h46 l-10 13 l10 13 h-46z"/>' + me + "</svg>", "land");
   }
   var ICO = {
