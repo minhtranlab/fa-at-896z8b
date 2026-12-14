@@ -523,8 +523,10 @@
     var played = view && view.classList.contains("c20");
     /* #58A (DAC-TA-L1 luật 5): lớp 1 – hoạt hình riêng của cảnh (api.played) + sao bay, ~1,2 s rồi tự sang câu sau */
     var l1 = view && view.classList.contains("play-l1");
-    if (l1 && view._onPlayed) view._onPlayed();
-    if (!st || !xong || !document.body.animate) { setTimeout(then, l1 ? 1200 : played ? 1500 : 300); return; }
+    var hold = 0;   // #77: cảnh lớp 1 báo hoạt hình dài hơn (played() trả số ms, vd câu 6 xe chạy ~3,5 s) → chờ xem hết rồi mới sang câu (tối đa 6 s)
+    if (l1 && view._onPlayed) { var r = view._onPlayed(); hold = typeof r === "number" && r > 0 ? Math.min(6000, r) : 0; }
+    var l1ms = Math.max(1200, hold);
+    if (!st || !xong || !document.body.animate) { setTimeout(then, l1 ? l1ms : played ? 1500 : 300); return; }
     var a = xong.getBoundingClientRect(), b = st.getBoundingClientRect();
     var star = el("div.c20-fly", UI.icon("star")); document.body.appendChild(star);
     var x0 = a.left + a.width / 2 - 28, y0 = a.top + a.height / 2 - 28, x1 = b.left + b.width / 2 - 28, y1 = b.top + b.height / 2 - 28;
@@ -536,7 +538,7 @@
       star.remove(); st.classList.add("done", "c20-pop");
       if (!reduce) burst(b.left + b.width / 2, b.top + b.height / 2);
     };
-    setTimeout(then, reduce ? 700 : l1 ? 1200 : played ? 2100 : 1300);
+    setTimeout(then, l1 && hold ? l1ms : reduce ? 700 : l1 ? 1200 : played ? 2100 : 1300);
   }
   function burst(cx, cy) {
     var cols = ["var(--c-yel)", "var(--c-cyan)", "var(--c-green)", "var(--c-coral)"];

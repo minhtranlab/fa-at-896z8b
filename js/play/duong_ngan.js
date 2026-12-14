@@ -11,7 +11,13 @@
    · Sau Xong: hai xe chạy theo tuyến của mình từ A tới B.
    · #76 (M27): thước BÁM ĐÚNG CHỖ NGÓN TAY CẦM (điểm cầm trên thước nằm dưới ngón tay suốt lúc kéo, kể cả khi thước đang nghiêng).
      Thả ở đâu → thước bay về ĐOẠN GẦN CHỖ THẢ NHẤT (đo từ ngón tay), nằm dọc đoạn, vạch 0 ở một đầu đoạn; thân thước luôn nằm phía TRONG hình,
-     ô số đo nằm phía NGOÀI (cách đường 40) → thước không bao giờ đè ô số. Vùng cầm thước to hơn (dễ cầm trên đt). */
+     ô số đo nằm phía NGOÀI (cách đường 40) → thước không bao giờ đè ô số. Vùng cầm thước to hơn (dễ cầm trên đt).
+   · #77 (M28): thước LUÔN đọc TRÁI → PHẢI – vạch 0 ở đầu BÊN TRÁI của đoạn, chữ số luôn đứng xuôi. Để thân thước vẫn nằm phía trong hình,
+     thước có 2 mặt: thân TRÊN vạch đo (side "up") hoặc thân DƯỚI vạch đo (side "down") – vạch đo luôn nằm sát đường.
+     Thả thước ở VÙNG DƯỚI bản đồ (dưới đường thấp nhất) hoặc xa mọi đoạn → thước về chỗ cũ (nằm ngang dưới bản đồ).
+     BẤM–BẤM (lõi #77): bấm thước → thước nhấc lên (chuột: theo con trỏ) → bấm gần đoạn = đặt lên đoạn; bấm vùng dưới = cất thước; bấm lại thước = hủy.
+     Bảng trả lời theo thứ tự: xe vàng = ☐ · xe xanh = ☐ · dòng "Xe buýt nào đi quãng đường ngắn hơn?" + NÚT LOA (play.ask.audio, mp3 gTTS) · 2 hình xe.
+     Sau Xong: 2 xe chạy TỪ TỪ A → B theo đường của mình, CÙNG tốc độ (xe đường ngắn về trước), ~3,5 s; played() trả số ms để lõi chờ xem hết rồi mới sang câu. */
 (function () {
   "use strict";
   var W = 600, H = 420, INK = "#361D46", OUT = 40;   // #76: ô số đo cách đường 40 (cũ 30) – xa thước
@@ -29,10 +35,14 @@
     ".play-duong-ngan .dn-bus svg { width: 72px; height: 48px; pointer-events: none; }",
     ".play-duong-ngan .dn-bus.on { border-color: #FCB515; background: rgba(252,181,21,.22); box-shadow: 0 0 0 4px rgba(252,181,21,.35); }",
     ".play-duong-ngan .dn-ruler { cursor: grab; }",
+    ".play-duong-ngan .dn-ask { display: flex; align-items: center; gap: 10px; max-width: 330px; font: 800 20px/1.2 var(--f-kid, inherit); color: var(--c-txt); }",
+    ".play-duong-ngan .dn-ask .dn-say { width: 44px; height: 44px; }",
+    ".play-duong-ngan .dn-ask .dn-say svg { width: 22px; height: 22px; }",
     ".play-duong-ngan .play-svg { touch-action: none; }",
     "@media (orientation: portrait), (max-height: 520px) {",
-    "  .play-duong-ngan .dn-top { flex-direction: row; gap: 14px; }",
-    "  .play-duong-ngan .dn-pick { flex-direction: column; gap: 8px; }",
+    "  .play-duong-ngan .dn-top { gap: 6px; }",
+    "  .play-duong-ngan .dn-rows { flex-direction: row; gap: 18px; }",
+    "  .play-duong-ngan .dn-ask { font-size: 17px; gap: 8px; max-width: 360px; } .play-duong-ngan .dn-ask .dn-say { width: 40px; height: 40px; }",
     "  .play-duong-ngan .dn-bus { width: 72px; height: 46px; } .play-duong-ngan .dn-bus svg { width: 56px; height: 36px; }",
     "  .play-duong-ngan .dn-row { font-size: 26px; } .play-duong-ngan .dn-row svg { width: 52px; height: 36px; }",
     "  .stage .play-duong-ngan .keypad { --key: clamp(40px, 11vw, 50px); gap: 6px; }",
@@ -111,27 +121,51 @@
       /* thước */
       var HOME = { x: 44, y: 404, a: 0 };
       var rg = el("g", { "class": "dn-ruler", "data-ov": "thuoc" }, svg), rIn = el("g", {}, rg), rLab = [], rFlip = false;
-      el("rect", { x: -12, y: -34, width: LEN * U + 24, height: 34, rx: 6, fill: "#FFE7A3", stroke: "#C9A21A", "stroke-width": 2.5, opacity: 0.95 }, rIn);
-      for (var i = 0; i <= LEN; i++) {
-        el("line", { x1: i * U, y1: 0, x2: i * U, y2: i % 5 === 0 ? -13 : -8, stroke: INK, "stroke-width": 2 }, rIn);
-        rLab.push(K.text(rIn, i * U, -17, String(i), { "font-size": 12, fill: INK }));
+      /* #77: 2 mặt thước – "up": thân trên vạch đo (y −34…0) · "down": thân dưới vạch đo (y 0…34). Vạch đo (y = 0) luôn nằm sát đường; chữ số luôn xuôi. */
+      var faces = {};
+      ["up", "down"].forEach(function (sd) {
+        var sg = sd === "up" ? -1 : 1, fg = el("g", { "data-side": sd }, rIn), lab = [];
+        el("rect", { x: -12, y: sd === "up" ? -34 : 0, width: LEN * U + 24, height: 34, rx: 6, fill: "#FFE7A3", stroke: "#C9A21A", "stroke-width": 2.5, opacity: 0.95 }, fg);
+        for (var i = 0; i <= LEN; i++) {
+          el("line", { x1: i * U, y1: 0, x2: i * U, y2: sg * (i % 5 === 0 ? 13 : 8), stroke: INK, "stroke-width": 2 }, fg);
+          lab.push(K.text(fg, i * U, sd === "up" ? -17 : 28, String(i), { "font-size": 12, fill: INK }));
+        }
+        faces[sd] = { g: fg, lab: lab, cy: sd === "up" ? -21.5 : 23.5 };
+      });
+      var rHit = el("rect", { x: -16, y: -60, width: LEN * U + 32, height: 76, fill: "transparent", "class": "pl-hit" }, rg);   // #76: vùng cầm to hơn (thân thước 34)
+      var ru = { x: HOME.x, y: HOME.y, a: 0, tx: HOME.x, ty: HOME.y, ta: 0, drag: false, on: null, grab: null, last: null, side: "up", flip: false, prev: null };
+      rLab = faces.up.lab;
+      function setSide(sd) {
+        ru.side = sd; faces.up.g.style.display = sd === "up" ? "" : "none"; faces.down.g.style.display = sd === "down" ? "" : "none";
+        rHit.setAttribute("y", sd === "up" ? -60 : -16);
+        if (rLab !== faces[sd].lab) { rLab.forEach(function (t) { t.removeAttribute("transform"); }); rLab = faces[sd].lab; rFlip = false; }
       }
-      el("rect", { x: -16, y: -60, width: LEN * U + 32, height: 72, fill: "transparent", "class": "pl-hit" }, rg);   // #76: vùng cầm to hơn (thân thước 34)
-      var ru = { x: HOME.x, y: HOME.y, a: 0, tx: HOME.x, ty: HOME.y, ta: 0, drag: false, on: null, grab: null, last: null };
+      setSide("up");
       function paintRuler() {
         rg.setAttribute("transform", "translate(" + ru.x.toFixed(1) + " " + ru.y.toFixed(1) + ") rotate(" + ru.a.toFixed(2) + ")");
         /* #76: thước quay quá 90° → số trên thước tự quay lại cho con đọc xuôi (không lộn ngược) */
         var f = Math.cos(ru.a * Math.PI / 180) < -0.02;
-        if (f !== rFlip) { rFlip = f; rLab.forEach(function (t, i) { if (f) t.setAttribute("transform", "rotate(180 " + i * U + " -21.5)"); else t.removeAttribute("transform"); }); }
+        if (f !== rFlip) { rFlip = f; var cy = faces[ru.side].cy; rLab.forEach(function (t, i) { if (f) t.setAttribute("transform", "rotate(180 " + i * U + " " + cy + ")"); else t.removeAttribute("transform"); }); }
       }
       /* #76: điểm cầm tính theo TOẠ ĐỘ TRÊN THƯỚC (lx, ly) lúc chạm – kéo: đặt thước sao cho điểm đó luôn ở dưới ngón tay (giữ góc thước) */
       function toLocal(p) { var r = ru.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), dx = p.x - ru.x, dy = p.y - ru.y; return { x: dx * c + dy * sn, y: -dx * sn + dy * c }; }
       function follow(p) { var r = ru.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), g = ru.grab; ru.x = ru.tx = p.x - (g.x * c - g.y * sn); ru.y = ru.ty = p.y - (g.x * sn + g.y * c); }
       K.on(rg, "pointerdown", function (e) { ru.grab = toLocal(K.pt(e)); }, true);   // nhớ điểm cầm NGAY lúc chạm
       K.drag(rg, {
-        start: function (p0) { K.select(null); ru.drag = true; if (!ru.grab) ru.grab = toLocal(p0); ru.last = p0; setOn(null); K.top(rg); follow(p0); },
+        start: function (p0) { K.select(null); ru.prev = { x: ru.tx, y: ru.ty, a: ru.ta, on: ru.on, side: ru.side, flip: ru.flip }; ru.drag = true; if (!ru.grab) ru.grab = toLocal(p0); ru.last = p0; setOn(null); K.top(rg); follow(p0); },
         move: function (p) { ru.last = p; follow(p); },
         drop: function () { ru.drag = false; var p = ru.last || { x: ru.x, y: ru.y }; ru.grab = null; ru.last = null; snapNear(p); },
+        carry: true,   // #77 bấm–bấm (lõi): hủy → thước về đúng chỗ trước khi nhấc
+        /* chạm lại "chính thước" = chạm trúng THÂN thước (không phải vùng cầm trong suốt) và không sát một đoạn khác → hủy; còn lại = đặt */
+        self: function (p) {
+          var l = toLocal(p), inBody = l.x > -14 && l.x < LEN * U + 14 && (ru.side === "up" ? l.y > -38 && l.y < 4 : l.y > -4 && l.y < 38);
+          if (!inBody) return false;
+          var was = ru.prev && ru.prev.on; return !segs.some(function (s) { return s !== was && dSeg(p, s) < 22; });
+        },
+        cancel: function () {
+          var o = ru.prev; ru.drag = false; ru.grab = null; ru.last = null; if (!o) { goHome(); return; }
+          ru.tx = o.x; ru.ty = o.y; ru.ta = o.a; setSide(o.side); setOn(o.on, o.flip);
+        },
         tap: function (p) {
           if (K.sel !== "thuoc") { K.select("thuoc", rg); return; }
           K.select(null);
@@ -141,9 +175,9 @@
         }
       });
       K.onPlace(function (id, p) { if (id === "thuoc") snapNear(p); });   // #76: chạm thước → chạm chỗ nào → đoạn gần chỗ chạm nhất
-      function fits(s, from) {
-        var to = from === s.a ? s.b : s.a, an = Math.atan2(to.y - from.y, to.x - from.x), c = Math.cos(an), sn = Math.sin(an), ok = true;
-        [[-12, 6], [LEN * U + 12, 6], [-12, -40], [LEN * U + 12, -40]].forEach(function (v) {
+      function fits(s, from, sd) {
+        var to = from === s.a ? s.b : s.a, an = Math.atan2(to.y - from.y, to.x - from.x), c = Math.cos(an), sn = Math.sin(an), ok = true, k = sd === "down" ? -1 : 1;
+        [[-12, 6 * k], [LEN * U + 12, 6 * k], [-12, -40 * k], [LEN * U + 12, -40 * k]].forEach(function (v) {
           var x = from.x + v[0] * c - v[1] * sn, y = from.y + v[0] * sn + v[1] * c;
           if (x < 4 || x > W - 4 || y < 4 || y > H - 4) ok = false;
         });
@@ -155,27 +189,33 @@
       }
       /* #76: thả → đoạn GẦN CHỖ THẢ NHẤT (khoảng cách từ ngón tay tới đoạn). Vạch 0 ở đầu đoạn sao cho thân thước nằm phía trong hình
          (không đè ô số) và thước không ra ngoài cảnh; hai đầu đều được thì lấy đầu theo chiều xe chạy (A → đỉnh → B). */
+      /* #77 (M28): vạch 0 LUÔN ở đầu BÊN TRÁI của đoạn (đọc trái → phải, số xuôi). Chọn mặt thước (thân trên / thân dưới vạch đo) sao cho
+         thân thước nằm phía TRONG hình và không ra ngoài cảnh; không được thì nằm phía ngoài (ô số của đoạn đó trượt vào trong). */
       function orient(s) {
-        var best = null, bs = 1e9;
-        [s.a, s.b].forEach(function (e, j) {
-          var to = e === s.a ? s.b : s.a, an = Math.atan2(to.y - e.y, to.x - e.x), body = { x: Math.sin(an), y: -Math.cos(an) };
-          var outside = (body.x * s.out.x + body.y * s.out.y) > 0, sc = (fits(s, e) ? 0 : 1000) + (outside ? 100 : 0) + j;
-          if (sc < bs) { bs = sc; best = { s: s, e: e, an: an * 180 / Math.PI, flip: outside }; }
+        var e = s.a.x <= s.b.x ? s.a : s.b, to = e === s.a ? s.b : s.a, an = Math.atan2(to.y - e.y, to.x - e.x), best = null, bs = 1e9;
+        ["up", "down"].forEach(function (sd, j) {
+          var k = sd === "down" ? -1 : 1, body = { x: k * Math.sin(an), y: -k * Math.cos(an) };
+          var outside = (body.x * s.out.x + body.y * s.out.y) > 0, sc = (fits(s, e, sd) ? 0 : 1000) + (outside ? 100 : 0) + j;
+          if (sc < bs) { bs = sc; best = { s: s, e: e, an: an * 180 / Math.PI, flip: outside, side: sd }; }
         });
         return best;
       }
+      /* #77: vùng dưới bản đồ (dưới đường thấp nhất + ô số) hoặc xa mọi đoạn → thước về chỗ cũ */
+      var LOW = Math.max.apply(null, segs.map(function (s) { return Math.max(s.a.y, s.b.y); })) + 36;
       function snapNear(p) {
         var s0 = null, d0 = 1e9;
         segs.forEach(function (s) { var d = dSeg(p, s); if (d < d0 - 0.01) { d0 = d; s0 = s; } });
+        if (p.y > LOW || d0 > 150) { goHome(); return; }
         putOn(orient(s0));
       }
+      function goHome() { ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = ru.a + (((0 - ru.a) % 360 + 540) % 360 - 180); setSide("up"); setOn(null); }
       function putOn(best) {
         ru.tx = best.e.x; ru.ty = best.e.y; ru.ta = ru.a + (((best.an - ru.a) % 360 + 540) % 360 - 180);
-        setOn(best.s, best.flip);
+        setSide(best.side); setOn(best.s, best.flip);
       }
       /* #76: flip = thước phải nằm phía ngoài (phía trong không đủ chỗ cho thước 13 vạch) → ô số của đoạn đó trượt vào phía trong, không bị đè */
       function setOn(s, flip) {
-        ru.on = s;
+        ru.on = s; ru.flip = !!(s && flip);
         segs.forEach(function (x) { x.glow.setAttribute("opacity", x === s ? 0.9 : 0); var p = x === s && flip ? x.pIn : x.pOut; if (x.cell.m.tx !== p.x || x.cell.m.ty !== p.y) x.cell.m.to(p.x, p.y, { arc: 0 }); });
         if (s) activate(s.cell);
       }
@@ -194,7 +234,19 @@
       });
       var pad = h("div.ans-pad");
       if (!(K.q && K.q.readOnly)) pad.appendChild(UI.keypad(key));
-      panel.appendChild(h("div.dn-panel", h("div.dn-top", rows, pickBox), pad));
+      /* #77 (M28): dòng hỏi + NÚT LOA giữa 2 tổng và 2 hình xe (chữ do cô duyệt – play.ask; mp3 gTTS play.ask.audio) */
+      var ASK = P.ask || {}, askText = ASK.text || "Xe buýt nào đi quãng đường ngắn hơn?", askAudio = ASK.audio || "", own = null;
+      var say = h("button.icon-btn.speak-l1.dn-say", { type: "button", "aria-label": "Nghe câu hỏi" }, UI.icon("speaker"));
+      say.addEventListener("click", function () {
+        var a = { audio: askAudio, read: askText };
+        if (window.L1Voice && askAudio) { window.L1Voice.play(a, true); return; }   // màn con: dùng chung bộ giọng đọc (dừng giọng đề đang đọc)
+        try { if (own) own.pause(); } catch (e) {}
+        var spoken = false, sp = function () { if (!spoken && UI.hasViVoice && UI.hasViVoice()) { spoken = true; UI.speak(askText); } };
+        if (!askAudio || !window.Audio) { sp(); return; }
+        try { own = new Audio(askAudio); own.onerror = sp; var pr = own.play(); if (pr && pr.catch) pr.catch(function (e) { if (!(e && e.name === "AbortError")) sp(); }); } catch (e) { sp(); }
+      });
+      var ask = h("div.dn-ask", say, h("span.dn-ask-t", askText));
+      panel.appendChild(h("div.dn-panel", h("div.dn-top", rows, ask, pickBox), pad));
       var unbind = UI.bindKeys(key);
       function paintPick() { keys.forEach(function (k) { bbtn[k].classList.toggle("on", pick === k); bbtn[k].setAttribute("aria-pressed", pick === k ? "true" : "false"); }); }
 
@@ -229,14 +281,31 @@
         }
         paintRuler();
       });
-      var driving = [];
+      /* #77: xe chạy đều (không dùng mover – mover chậm dần): mỗi khung hình đặt xe theo quãng đã đi = v × t */
+      var drive = null, arrive = el("circle", { cx: B.x, cy: B.y, r: 24, fill: "none", stroke: "#FCB515", "stroke-width": 6, opacity: 0, "pointer-events": "none" }, svg);
+      function atLen(ps, d) {
+        var l1 = Math.hypot(ps[1].x - ps[0].x, ps[1].y - ps[0].y);
+        if (d <= l1) { var t = d / l1; return { x: ps[0].x + (ps[1].x - ps[0].x) * t, y: ps[0].y + (ps[1].y - ps[0].y) * t }; }
+        var l2 = Math.hypot(ps[2].x - ps[1].x, ps[2].y - ps[1].y), t2 = Math.min(1, (d - l1) / l2);
+        return { x: ps[1].x + (ps[2].x - ps[1].x) * t2, y: ps[1].y + (ps[2].y - ps[1].y) * t2 };
+      }
+      K.frame(function (dt) {
+        if (!drive) return;
+        drive.t += dt; var d = drive.v * drive.t;
+        buses.forEach(function (b, i) {
+          var p = atLen(drive.paths[i], Math.min(d, drive.lens[i])); b.m.set(p.x, p.y); b.m.drag = true;
+          if (d >= drive.lens[i] && !drive.done[b.k]) { drive.done[b.k] = drive.t; if (Object.keys(drive.done).length === 1) arrive.setAttribute("opacity", 1); }
+        });
+        if (Object.keys(drive.done).length === buses.length) { buses.forEach(function (b) { b.m.drag = false; }); drive.fin = true; }
+        if (drive.fin) { arrive.setAttribute("opacity", Math.max(0, +arrive.getAttribute("opacity") - dt / 600)); }
+      });
       return {
         reset: function (initial) {
           K.select(null);
-          ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = 0; if (initial) { ru.x = HOME.x; ru.y = HOME.y; ru.a = 0; paintRuler(); }
+          ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = 0; ru.drag = false; ru.prev = null; setSide("up"); if (initial) { ru.x = HOME.x; ru.y = HOME.y; ru.a = 0; paintRuler(); }
           setOn(null);
           cells.forEach(function (c) { if (c.map) { c.value = ""; K.blink(c.r, false); paint(c); } });
-          buses.forEach(function (b) { b.m.set(b.x0, b.y0); });
+          drive = null; buses.forEach(function (b) { b.m.drag = false; b.m.set(b.x0, b.y0); }); arrive.setAttribute("opacity", 0);
           if (initial) {
             var sv = K.saved && typeof K.saved === "object" ? K.saved : {};
             keys.forEach(function (k) { sums[k].value = sv[sumId[k]] != null ? String(sv[sumId[k]]) : ""; paint(sums[k]); });
@@ -245,17 +314,23 @@
           }
           activate(segs[0].cell);
         },
-        destroy: function () { unbind(); },
+        destroy: function () { unbind(); try { if (own) own.pause(); } catch (e) {} },
         getValue: function () { var o = {}; keys.forEach(function (k) { o[sumId[k]] = sums[k].value; }); o[pickId] = pick || ""; return o; },
         isComplete: function () { return keys.every(function (k) { return sums[k].value !== ""; }) && !!pick; },
-        played: function () {   // hai xe chạy theo tuyến của mình tới B
-          buses.forEach(function (b, i) {
-            var pts = [A, apex[i], B], j = 0;
-            (function go() { if (j >= pts.length) return; var p = pts[j++]; b.m.to(p.x, p.y - 4, { arc: 0 }); K.later(go, K.reduced ? 0 : 340); })();
-          });
+        /* #77 (M28): sau Xong hai xe chạy TỪ TỪ A → B theo đường của mình, CÙNG tốc độ → xe đường ngắn về trước (B sáng lên khi xe đầu tới).
+           Nhảy từ bến ra A 0,35 s, đường dài nhất chạy 3,2 s. Trả số ms → lõi (Canh.reward) chờ xem hết rồi mới sang câu. */
+        played: function () {
+          var paths = buses.map(function (b, i) { return [A, apex[i], B].map(function (p) { return { x: p.x, y: p.y - 4 }; }); });
+          var lens = paths.map(function (ps) { return Math.hypot(ps[1].x - ps[0].x, ps[1].y - ps[0].y) + Math.hypot(ps[2].x - ps[1].x, ps[2].y - ps[1].y); });
+          if (K.reduced) { buses.forEach(function (b, i) { b.m.set(paths[i][2].x, paths[i][2].y); }); return 0; }
+          var HOP = 350, RUN = 3200, v = Math.max.apply(null, lens) / RUN;
+          buses.forEach(function (b, i) { b.m.to(A.x, A.y - 4 + (i ? 6 : -6), { arc: 18 }); });
+          K.later(function () { drive = { t: 0, v: v, paths: paths, lens: lens, done: {} }; buses.forEach(function (b) { b.m.drag = true; }); }, HOP);
+          return HOP + RUN + 350;
         },
         state: function () {
-          return { U: U, A: A, B: B, apex: apex, home: HOME, ruler: { x: +ru.x.toFixed(1), y: +ru.y.toFixed(1), a: +ru.a.toFixed(1), on: ru.on ? ru.on.id : null },
+          return { U: U, A: A, B: B, apex: apex, home: HOME, low: LOW, ruler: { x: +ru.x.toFixed(1), y: +ru.y.toFixed(1), a: +ru.a.toFixed(1), on: ru.on ? ru.on.id : null, side: ru.side, carry: !!K.carrying },
+            buses: buses.map(function (b) { return { k: b.k, x: +b.m.x.toFixed(1), y: +b.m.y.toFixed(1) }; }), arrived: drive ? Object.assign({}, drive.done) : null,
             segs: segs.map(function (s) { return { id: s.id, a: s.a, b: s.b, len: s.len, mm: +(Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) / U).toFixed(3), box: s.cell.value }; }),
             act: act ? act.id : null, pick: pick, sel: K.sel, sums: keys.map(function (k) { return sums[k].value; }) };
         }

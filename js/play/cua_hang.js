@@ -114,7 +114,8 @@
         var gh = null;   // #75: bản sao theo ngón tay khi kéo
         K.drag(g, {
           tap: function () { add(o); },
-          start: function () { gh = ghost(o.k, o.x, o.y); },
+          carry: true,   // #77 bấm–bấm: bấm món → bản sao nhấc lên (chuột: theo con trỏ) → bấm giỏ = thả vào giỏ; bấm lại món / ra ngoài → hủy
+          start: function () { gh = ghost(o.k, o.x, o.y); return gh.g; },
           move: function (p) { if (gh) gh.m.set(p.x, p.y - 6); },
           drop: function (p) { var b = gh; gh = null; if (b) land(b, o, basketAt(p)); }
         });
@@ -156,6 +157,7 @@
         b.ins.push(c); var s = slot(b, b.ins.length - 1); c.m.to(s.x, s.y, { arc: 40 });
         K.drag(c.g, {
           tap: function () { remove(c); },
+          carry: true,   // #77: bấm món trong giỏ → nhấc lên → bấm giỏ kia = chuyển giỏ · bấm ngoài giỏ = bỏ ra · bấm lại = hủy
           start: function () { c.m.drag = true; K.top(c.g); c.art.setAttribute("transform", "scale(1.1)"); },
           move: function (p) { c.m.set(p.x, p.y - 6); },
           drop: function (p) {

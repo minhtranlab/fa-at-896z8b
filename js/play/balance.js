@@ -65,6 +65,7 @@
           start: function () { K.select(null); drag = id; },
           move: function (p) { dp = p; },
           drop: function (p) { loc[id] = where(p); drag = null; dp = null; },
+          carry: true, cancel: function () { drag = null; dp = null; },   // #77: lớp 1 bấm–bấm (lõi chỉ bật cho lớp 1); hủy → quả cân về chỗ cũ
           tap: function () { if (K.sel === id) K.select(null); else K.select(id, g); }
         });
       });

@@ -15,7 +15,8 @@
      Play.register("<kind>", { W: 600, H: 400, build: function (K) { …vẽ vào K.svg…; return { reset: fn, destroy?: fn }; } });
    reset() được gọi ngay sau build (trạng thái đầu) và mỗi lần bấm ↻.
    K: q · play (= q.play) · svg · box · W · H · el(tag, attrs, parent) · text(parent, x, y, chữ, attrs) · pt(event) → toạ độ cảnh
-      drag(node, {start(p0), move(p, p0), drop(p, p0), tap(p)}) · top(node) · select(id, node) / sel · onPlace(fn(id, p))
+      drag(node, {start(p0), move(p, p0), drop(p, p0), tap(p), carry?, place?(p), cancel?(p0), self?(p)}) · top(node) · select(id, node) / sel · onPlace(fn(id, p))
+        #77 lớp 1: carry: true → chạm (không kéo) = BẤM–BẤM (nhấc vật lên, chạm chỗ đích = thả) thay cho tap; xem "BẤM – BẤM" trong makeKit
       later(fn, ms) · frame(fn(dt)) · on(target, ev, fn, opts) · tool(svgMarkup, nhãn, onClick) → nút dưới ↻ (góc trên trái) · uid(tiền tố)
       style(id, cssText) (CSS riêng của kind, nạp 1 lần) · reduced (máy bật giảm chuyển động) · answerHost (nút/thẻ trả lời của loại câu không phải số)
    Màu: lớp k-…, s-…, t-… của canh.css, hoặc attrs fill/stroke = "--tên" → var(--tên) (token theme C + bảng --p-* trong css/play.css).
@@ -102,7 +103,9 @@
             node.classList.remove("pl-dragging");
             if (!alive) return;
             var p = K.pt(ev);
-            if (moved) { if (h.drop) h.drop(p, p0); } else if (h.tap) h.tap(p);
+            if (moved) { if (h.drop) h.drop(p, p0); }
+            else if (canCarry(h)) carryStart(node, h, p0, ev);   // #77: lớp 1 BẤM–BẤM – chạm (không kéo) → nhấc vật lên
+            else if (h.tap) h.tap(p);
           }
           window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
           off.push(function () { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); });
@@ -179,6 +182,53 @@
       frames.forEach(function (f) { try { f(dt); } catch (e) { if (window.console) console.warn(e); } });
       raf = requestAnimationFrame(loop);
     }
+    /* ---- #77 (M28): lớp 1 "BẤM – BẤM" thay kéo (kind bật bằng K.drag(node, {carry: true | fn, start, move, drop, place?, cancel?})) ----
+       bấm vật (không kéo) → vật NHẤC LÊN: chuột/bút → vật đi theo con trỏ (vật không nhận chuột, bấm trúng chỗ dưới nó);
+       chạm màn hình → vật nổi lên + sáng, viền nhấp nháy (đứng tại chỗ). Bấm một chỗ trong cảnh → thả đúng như kéo thả ở đó
+       (move(p) rồi drop(p); chạm màn hình + kind có place(p) → place(p)). Chạm lại chính vật / bấm ra ngoài cảnh / Esc / ↻ → HỦY:
+       cancel(p0) hoặc move(p0) + drop(p0) = vật về chỗ cũ. Kéo vẫn như cũ. Chỉ lớp 1 (K.L1) – lớp 3 không đổi. */
+    var carry = null, eatClick = 0;
+    function canCarry(h) { var c = typeof h.carry === "function" ? h.carry() : h.carry; return !!(K.L1 && c && h.drop); }
+    function carryCls(c, on) {
+      [c.node, c.vis].forEach(function (n) { if (n && n.classList) { n.classList.toggle("pl-carry", on); n.classList.toggle(c.mouse ? "pl-carry-m" : "pl-carry-t", on); } });
+      svg.classList.toggle("pl-carrying", on);
+    }
+    function carryStart(node, h, p0, ev) {
+      carryEnd(null, true);
+      var mouse = ev.pointerType === "mouse" || ev.pointerType === "pen" || !ev.pointerType;
+      var c = carry = { node: node, h: h, p0: p0, mouse: mouse, vis: null };
+      K.carrying = true;
+      var v = h.start ? h.start(p0) : null; if (v && v.nodeType === 1) c.vis = v;
+      if (h.move) h.move(mouse ? p0 : { x: p0.x, y: p0.y - 8 }, p0);   // chạm: nhích lên 8 (nổi lên)
+      carryCls(c, true);
+    }
+    function carryEnd(p, cancel) {
+      var c = carry; if (!c) return; carry = null; K.carrying = false;
+      carryCls(c, false);
+      if (!alive) return;
+      var h = c.h;
+      if (cancel) { if (h.cancel) h.cancel(c.p0); else { if (h.move) h.move(c.p0, c.p0); h.drop(c.p0, c.p0); } }
+      else if (!c.mouse && h.place) h.place(p, c.p0);
+      else { if (h.move) h.move(p, c.p0); h.drop(p, c.p0); }
+    }
+    K.carrying = false;
+    K.uncarry = function () { carryEnd(null, true); };
+    on(window, "pointermove", function (e) {
+      if (!carry || !carry.mouse || e.pointerType === "touch") return;
+      if (carry.h.move) carry.h.move(K.pt(e), carry.p0);
+    }, true);
+    on(window, "pointerdown", function (e) {
+      eatClick = 0;   // cờ "nuốt click" chỉ sống tới lần chạm sau (chạm có khi không sinh click)
+      if (!carry) return;
+      var t = e.target, inScene = svg.contains(t) && !(t.closest && t.closest(".play-tools"));
+      if (inScene) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); eatClick = Date.now(); }
+      var mine = (carry.node && carry.node.contains(t)) || (carry.vis && carry.vis.contains(t));
+      if (mine && inScene && carry.h.self) mine = !!carry.h.self(K.pt(e));   // vật to (thước): kind tự xét chạm có đúng "chạm lại chính vật" không
+      if (inScene && !(mine && !carry.mouse)) carryEnd(K.pt(e), false); else carryEnd(null, true);
+    }, true);
+    on(window, "click", function (e) { if (eatClick && Date.now() - eatClick < 700 && svg.contains(e.target)) { eatClick = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+    on(window, "keydown", function (e) { if (carry && (e.key === "Escape" || e.key === "Esc")) carryEnd(null, true); }, true);
+    off.push(function () { carry = null; });
     on(svg, "pointerdown", function (e) {
       if (sel == null || !placeFn || (e.target.closest && e.target.closest(".pl-drag"))) return;
       var id = sel; K.select(null); placeFn(id, K.pt(e));
@@ -438,7 +488,7 @@
       if (pad) body.appendChild(el("div.l1-side", pad));
       if (!html || def.redo) {
         var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
-        redo.addEventListener("click", function () { K.select(null); if (api && api.reset) api.reset(false); });
+        redo.addEventListener("click", function () { K.select(null); if (K.uncarry) K.uncarry(); if (api && api.reset) api.reset(false); });
         tools.appendChild(redo); B.box.appendChild(tools);
         K.tool = function (markup, label, onClick) {
           var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
@@ -450,7 +500,7 @@
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
       if (api.reset) api.reset(true);
       if (N) N.start();
-      view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { f.call(api); } catch (e) {} };
+      view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { return f.call(api); } catch (e) {} };   // #77: played() trả số ms (vd xe chạy ~3,5 s) → Canh.reward chờ đủ rồi mới sang câu
       view.classList.add("play-ready");
     }
     function toLegacy(why) {

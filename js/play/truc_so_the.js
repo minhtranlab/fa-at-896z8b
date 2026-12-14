@@ -68,6 +68,10 @@
           start: function (p0) { K.select(null); t.off = { x: t.m.x - p0.x, y: t.m.y - p0.y }; t.m.drag = true; K.top(g); },
           move: function (p) { t.m.x = t.m.tx = p.x + t.off.x; t.m.y = t.m.ty = p.y + t.off.y; aimAt(tipY(t) < DROP_Y ? near(t.m.x) : null); },
           drop: function () { t.m.drag = false; aimAt(null); var at = tipY(t) < DROP_Y ? near(t.m.x) : null; place(t, at); },   // #76: ĐẦU DÂY quyết vạch · vị trí kéo cuối (không dùng toạ độ lúc nhấc tay – có máy báo 0)
+          /* #77 bấm–bấm: chuột → thẻ theo con trỏ, bấm = thả (đầu dây quyết vạch như kéo); chạm → chạm vạch nào treo vạch đó (theo chỗ chạm), chạm khay → về khay */
+          carry: true,
+          place: function (p) { t.m.drag = false; aimAt(null); place(t, p.y < L.tray[1] - 18 ? near(p.x) : null); },
+          cancel: function () { t.m.drag = false; aimAt(null); place(t, t.at); },
           tap: function () {
             if (t.at != null) { K.select(null); place(t, null); return; }
             if (K.sel === t.id) K.select(null); else K.select(t.id, g);

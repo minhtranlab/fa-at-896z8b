@@ -26,6 +26,13 @@
 .pl-drag { cursor: grab; touch-action: none; }
 .pl-dragging { cursor: grabbing; }
 .pl-sel { filter: drop-shadow(0 0 5px var(--c-yel)) drop-shadow(0 0 2px var(--c-yel)); }
+/* #77 lớp 1 BẤM–BẤM: vật đang nhấc – chuột: đi theo con trỏ (không nhận chuột để bấm trúng chỗ dưới nó); chạm: nổi lên + sáng, viền nhấp nháy */
+.pl-carry { filter: drop-shadow(0 8px 6px rgba(54, 29, 70, .35)) drop-shadow(0 0 6px #FCB515) drop-shadow(0 0 2px #FCB515); }
+.pl-carry-m, .pl-carry-m * { pointer-events: none !important; }
+.pl-carrying { cursor: grabbing; }
+@keyframes pl-carry-t { 50% { filter: drop-shadow(0 8px 6px rgba(54, 29, 70, .35)) drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); } }
+.pl-carry-t { animation: pl-carry-t .7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pl-carry-t { animation: none; } }
 .pl-fly { transition: transform 1.2s ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .pl-fly { transition: none; } }
 
