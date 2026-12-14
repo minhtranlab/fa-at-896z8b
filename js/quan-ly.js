@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   var el = UI.el;
-  var ROLE = { teacher: "Cô / thầy", supervisor: "Thầy phụ trách", admin: "Admin" };
+  var ROLE = { teacher: "Giáo viên", supervisor: "Giáo viên phụ trách", admin: "Admin" };
   var GRADES = ["", "1", "2", "3", "4", "5"];
   var C = {};   // bộ nhớ trong trang (mất khi tải lại): tổng quan 15 giây
   function drop() { C = {}; }
@@ -189,8 +189,8 @@
       var name = txt(c ? c.name : "", { autocapitalize: "sentences", placeholder: "vd: L3 Thứ Ba 19h" });
       var g = select(GRADES.map(function (x) { return [x, x ? "Lớp " + x : "–"]; }), c ? c.grade : "");
       var ts = ov.teachers.filter(function (t) { return !t.locked || (c && t.id === c.teacherId); }).sort(sortVi);
-      var t = select([["", "Chưa có thầy cô"]].concat(ts.map(function (x) { return [x.id, x.name + (x.role === "supervisor" ? " (thầy phụ trách)" : "")]; })), c ? c.teacherId : "");
-      formBox(X, isNew ? "Thêm lớp" : "Sửa lớp", [field("Tên lớp", name), el("div.qtwo", field("Khối", g), field("Thầy cô của lớp", t))], function () {
+      var t = select([["", "Chưa có giáo viên"]].concat(ts.map(function (x) { return [x.id, x.name + (x.role === "supervisor" ? " (giáo viên phụ trách)" : "")]; })), c ? c.teacherId : "");
+      formBox(X, isNew ? "Thêm lớp" : "Sửa lớp", [field("Tên lớp", name), el("div.qtwo", field("Khối", g), field("Giáo viên của lớp", t))], function () {
         var p = { name: name.value, grade: g.value, teacherId: t.value }; if (!isNew) p.id = c.id;
         return X.api("saveClass", p).then(function (r) { done(X, isNew ? "Đã thêm lớp " + r["class"].name : "Đã lưu lớp " + r["class"].name); });
       });
@@ -216,7 +216,7 @@
         if (clsFld) clsFld.hidden = role === "admin";
         if (admNote) admNote.hidden = role !== "admin";
       }
-      var clsFld = null, admNote = el("p.mut.qadmnote", { hidden: true }, "Admin xem + quản lý mọi lớp, giao bài về nhà; không host phòng thi trên lớp. Chỉ thầy phụ trách thêm / sửa admin.");
+      var clsFld = null, admNote = el("p.mut.qadmnote", { hidden: true }, "Admin xem + quản lý mọi lớp, giao bài về nhà; không host phòng thi trên lớp. Chỉ giáo viên phụ trách thêm / sửa admin.");
       var pick = {}; (t ? t.classIds : []).forEach(function (id) { pick[id] = 1; });
       var cbox = el("div.chips.qcls");
       ov.classes.slice().sort(sortVi).forEach(function (c) {
@@ -226,9 +226,9 @@
       if (!ov.classes.length) cbox.appendChild(el("span.mut", "Chưa có lớp nào."));
       clsFld = el("div.fld.qclsfld", el("span.lbl", "Các lớp"), cbox);
       drawRole();
-      var rows = [field("Họ tên", name), el("div.qtwo", field("Tên đăng nhập", user), field(isNew ? "Mật khẩu" : "Đặt mật khẩu mới", pass, isNew ? null : (wasAdmin ? "Mật khẩu admin" : "Mật khẩu thầy cô") + " được mã hoá – không xem lại được.")),
+      var rows = [field("Họ tên", name), el("div.qtwo", field("Tên đăng nhập", user), field(isNew ? "Mật khẩu" : "Đặt mật khẩu mới", pass, isNew ? null : (wasAdmin ? "Mật khẩu admin" : "Mật khẩu giáo viên") + " được mã hoá – không xem lại được.")),
         el("div.fld", el("span.lbl", "Vai"), roleBox, admNote), clsFld];
-      formBox(X, isNew ? (role === "admin" ? "Thêm admin" : "Thêm thầy cô") : wasAdmin ? "Sửa admin" : "Sửa thầy cô", rows, function () {
+      formBox(X, isNew ? (role === "admin" ? "Thêm admin" : "Thêm giáo viên") : wasAdmin ? "Sửa admin" : "Sửa giáo viên", rows, function () {
         var p = { name: name.value, username: user.value };
         if (role !== "admin") p.classIds = Object.keys(pick).filter(function (k) { return pick[k]; });
         if (!me && !wasAdmin) p.role = role;
@@ -258,7 +258,7 @@
       var rest = list.filter(function (c) { return !used[c.id]; }).sort(sortVi);
       if (rest.length) body.appendChild(block(X, null, rest));
       if (ov.canManageAdmins) body.appendChild(adminBlock(X, ov.admins || []));   // 4.7 (D73): chỉ thầy phụ trách
-      if (!ts.length && !list.length) body.appendChild(el("p.mut", "Chưa có thầy cô, chưa có lớp. Bấm “Thêm lớp” / “Thêm thầy cô”."));
+      if (!ts.length && !list.length) body.appendChild(el("p.mut", "Chưa có giáo viên, chưa có lớp. Bấm “Thêm lớp” / “Thêm giáo viên”."));
     });
   }
   function initials(n) { var w = String(n || "?").trim().split(/\s+/); return (w[w.length - 1] || "?").slice(0, 1).toUpperCase(); }
@@ -266,7 +266,7 @@
     var head = t ? el("div.qhead", el("span.qini" + (t.role === "supervisor" ? ".thay" : ""), initials(t.name)),
       el("div.qwho", el("b", t.name), el("span.qmeta", el("span.pill" + (t.role === "supervisor" ? ".home" : ".lop"), ROLE[t.role] || t.role), " ", el("code.qun", t.username), t.locked ? [" ", el("span.pill.warn", "đang khoá")] : null)),
       el("div.sp"), el("button.gb.sm", { type: "button", on: { click: function () { teacherForm(X, t); } } }, X.ic("pen"), "Sửa"))
-      : el("div.qhead", el("span.qini.none", "?"), el("div.qwho", el("b", "Chưa có thầy cô"), el("span.qmeta", "Bấm lớp → Sửa lớp để gắn thầy cô")));
+      : el("div.qhead", el("span.qini.none", "?"), el("div.qwho", el("b", "Chưa có giáo viên"), el("span.qmeta", "Bấm lớp → Sửa lớp để gắn giáo viên")));
     /* #62 (M26): lớp dạng ô như trang chủ của cô – bấm ô là vào lớp (bỏ nút "Mở lớp") */
     var g = el("div.ctiles.qtiles");
     cs.forEach(function (c) { g.appendChild(X.classTile(c, false)); });
@@ -282,11 +282,11 @@
     });
     if (!admins.length) rows.appendChild(el("p.mut.qempty", "Chưa có admin."));
     var add = el("button.gb.sm.qaddadm", { type: "button", on: { click: function () { teacherForm(X, null, "admin"); } } }, X.ic("plus"), "Thêm admin");
-    return el("section.qblk.qadmblk", el("div.titlerow.qadmtitle", el("h2", "Admin"), el("span.mut", "xem + quản lý mọi lớp, giao bài về nhà · chỉ thầy phụ trách thêm / sửa"), el("div.sp"), add), rows);
+    return el("section.qblk.qadmblk", el("div.titlerow.qadmtitle", el("h2", "Admin"), el("span.mut", "xem + quản lý mọi lớp, giao bài về nhà · chỉ giáo viên phụ trách thêm / sửa"), el("div.sp"), add), rows);
   }
   function homeButtons(X) {
     return [el("button.gb", { type: "button", on: { click: function () { classForm(X, null); } } }, X.ic("plus"), "Thêm lớp"),
-      el("button.gb", { type: "button", on: { click: function () { teacherForm(X, null); } } }, X.ic("plus"), "Thêm thầy cô")];
+      el("button.gb", { type: "button", on: { click: function () { teacherForm(X, null); } } }, X.ic("plus"), "Thêm giáo viên")];
   }
   /* nút trên đầu trang lớp */
   function classButtons(X, cid) {

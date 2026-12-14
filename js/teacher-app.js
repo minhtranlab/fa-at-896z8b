@@ -21,7 +21,7 @@
   var el = UI.el, app = document.getElementById("app"), LS = window.localStorage;
   var G = { token: null, user: null };
   var timers = [], keyOff = [];
-  var ROLE_TAG = { teacher: ["Giáo viên", ""], supervisor: ["Thầy phụ trách", "thay"], admin: ["Admin", "adm"] };
+  var ROLE_TAG = { teacher: ["Giáo viên", ""], supervisor: ["Giáo viên phụ trách", "thay"], admin: ["Admin", "adm"] };
   var APP_NAME = APP_CONFIG.appName || "Trạm Kiểm Tra Không Gian";
   /* #62 (M26, D67): màn cô gọn – TẠM ẨN mọi phần kỹ năng (trang lớp: chấm tuần / số vững; Hồ sơ: lộ trình, bảng kỹ năng, các lần).
      Code giữ nguyên. Bật lại: config.js thêm  showSkills: true  (hoặc thử nhanh: teacher.html?kynang=1). */
@@ -133,7 +133,7 @@
   function header() {
     var r = ROLE_TAG[G.user.role] || ROLE_TAG.teacher;
     var atHome = /^#?\/?$/.test(location.hash);   // #62 (M26): nút "Trang chủ" cạnh tên – về màn các lớp (bấm logo cũng vậy)
-    /* #78: điện thoại – tên app ẩn (giữ logo, title/aria vẫn có tên), "Trang chủ" còn icon (≤ 400 px), mọi chữ 1 dòng (css/teacher.css "#78") */
+    /* #78: điện thoại – tên app ẩn (giữ logo, title/aria vẫn có tên), "Trang chủ" còn icon (≤ 410 px), mọi chữ 1 dòng (css/teacher.css "#78") */
     return el("header.top", el("a.logo", { href: "#/", title: APP_NAME, "aria-label": APP_NAME }, UI.svg(LOGO), el("span.appname", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
       el("div.sp"), el("a.hlink" + (atHome ? ".on" : ""), { href: "#/", title: "Trang chủ", "aria-current": atHome ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("home"), el("span.hl-t", "Trang chủ")),
       el("span.who", G.user.name), el("button.lnk.out", { type: "button", on: { click: logout } }, "Đăng xuất"));

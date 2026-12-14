@@ -158,6 +158,11 @@ table.t { width: 100%; border-collapse: collapse; background: var(--gv-card); }
 .seat > div { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border: 1.6px solid var(--gv-rule); border-radius: var(--r-xs); background: var(--gv-card); font-weight: 700; font-size: 17px; min-width: 0; }
 .seat > div .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat > div small { margin-left: auto; font-weight: 600; font-size: 12.5px; color: var(--gv-muted); white-space: nowrap; }
+/* #80 (5c): laptop ~1180 px ô bạn cắt tên "Bì…" (vì thêm "vào 15:52") → mọi cỡ: tên 1 dòng riêng (xuống dòng nếu dài, không "…"), giờ vào ở dòng dưới */
+.seat > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 0; align-items: center; }
+.seat > div > :first-child:not(.nm) { grid-row: span 2; }
+.seat > div .nm { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; }
+.seat > div small { margin-left: 0; }
 .seat > div.on2 { border-color: var(--c-green); background: var(--gv-ok-soft); }
 .side2 { background: var(--gv-card); border-top: 1.5px solid var(--gv-ink); padding: 16px 18px; }
 .side2 .big2 b { font: 800 64px/1 var(--f-gv-h); color: var(--gv-accent); letter-spacing: -.03em; }
@@ -288,6 +293,8 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
   i.q, i.h { width: 15px; height: 15px; margin-right: 2px; } i.h { height: auto; font-size: 10px; } i.g { margin-left: 6px; }
   .t td, .t th { padding-left: 8px; padding-right: 8px; }
 }
+/* #80 (5c): trang Bài đã thi ở laptop (~1180 px) – bảng 6 cột cần ~1000 px; cột "Câu cần xem lại" xuống dưới bảng để thấy "Xem bài" không cần cuộn */
+@media (max-width: 1440px) { .t-sess .cols { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* #24 (D44f): Tẩy 2 chế độ – bấm Tẩy hiện "Từng nét" / "Xoá hết" bên cạnh thanh bút */
@@ -376,7 +383,7 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
 @media (max-width: 700px) { .hlink { padding: 7px 10px; } .top .who { display: none; } }
 
 /* ---------- #78 điện thoại / iPad dọc (đội web mở trên iPhone: tên app 4 dòng đè "Các lớp › …", Đăng xuất 2 dòng) ----------
-   thanh trên luôn 1 dòng: chữ không xuống dòng, tên app cắt "…" rồi ẩn (≤ 560 px, giữ logo), "Trang chủ" còn icon (≤ 400 px), tên người ẩn (≤ 900 px)
+   thanh trên luôn 1 dòng: chữ không xuống dòng, tên app cắt "…" rồi ẩn (≤ 560 px, giữ logo), "Trang chủ" còn icon (≤ 410 px), tên người ẩn (≤ 900 px)
    · breadcrumb 1 dòng, phần dài cắt "…" · tiêu đề co trên đt · bảng rộng cuộn ngang TRONG khung (.tscroll, teacher-app.js) · chữa bài gọn trên đt */
 .top { min-width: 0; }
 .top > * { flex-shrink: 0; white-space: nowrap; }
@@ -430,7 +437,7 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
   .ovstats span { font-size: 14px; }
   .qbar { padding: 8px 12px 10px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 410px) {
   .top .hlink .hl-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .top .hlink { padding: 6px; }
 }

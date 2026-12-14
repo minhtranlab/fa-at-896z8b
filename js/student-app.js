@@ -254,7 +254,7 @@
       closed: ["Phòng đã đóng rồi", "happy"],
       net: ["Mạng đang yếu. Đợi một chút rồi bấm Thử lại nhé.", "wait"],
       kicked: ["Tài khoản của bạn vừa được dùng để vào bài trên máy khác", "wow"],
-      nopreview: ["Chưa mở được đề – đăng nhập trang thầy cô rồi bấm Làm thử lại nhé", "wait"]
+      nopreview: ["Chưa mở được đề – đăng nhập trang giáo viên rồi bấm Làm thử lại nhé", "wait"]
     }[kind] || ["Có trục trặc nhỏ", "wait"];
     var btn = null;
     if (kind === "net") btn = el("button.btn.yellow.big#retry", { type: "button", on: { click: retry } }, "Thử lại");
