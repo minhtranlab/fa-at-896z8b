@@ -46,6 +46,8 @@
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z M14.5 6l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     eraser: '<svg viewBox="0 0 24 24"><path d="M8.5 20H20M4.6 15.4l9.2-9.2a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H8.5l-3.9-3.9a.5.5 0 0 1 0-.7zM9 11l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    user: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M2.8 19.5c.8-3.4 3.3-5.2 6.2-5.2s5.4 1.8 6.2 5.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="17" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.6 14.4c2.4.1 4 1.6 4.6 4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',   // #82
+    star: '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z" fill="currentColor"/></svg>',   // #82
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
   };
   function ic(n) { return UI.svg(SVGI[n] || "", "ico"); }
@@ -61,7 +63,8 @@
   function clearAll() { timers.splice(0).forEach(clearInterval); keyOff.splice(0).forEach(function (f) { f(); }); var v = document.querySelector(".veil"); if (v) v.remove(); }
   function toastErr(e) { UI.toast(errText(e), "warn"); }
   function errText(e) {
-    var c = UI.errCode(e), M = { ROOM_OPEN: "Lớp này đang có phòng mở.", NOT_ALLOWED: "Tài khoản này chỉ được xem.", ROOM_CLOSED: "Phòng đã đóng.", NETWORK: "Mạng chậm – thử lại nhé." };
+    var c = UI.errCode(e), M = { ROOM_OPEN: "Lớp này đang có phòng mở.", NOT_ALLOWED: "Tài khoản này chỉ được xem.", ROOM_CLOSED: "Phòng đã đóng.", NETWORK: "Mạng chậm – thử lại nhé.",
+      ROOM_CANCELLED: "Phòng này đã được huỷ.", ROOM_STARTED: "Phòng đã bắt đầu – không huỷ được, bấm Kết thúc nhé.", UNKNOWN_FN: "Máy chủ chưa cập nhật (cần Code.gs 4.9)." };
     return M[c] || UI.errText(e);
   }
   function hhmm(ms) { if (!ms) return ""; var d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -69,6 +72,7 @@
   function ddmm(ms) { if (!ms) return ""; var d = new Date(ms); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function mins(ms) { return ms == null ? "–" : Math.max(0, Math.round(ms / 60000)) + " phút"; }
+  function secs(ms) { var t = Math.max(0, Math.round(ms / 1000)); return t >= 60 ? Math.floor(t / 60) + " phút" + (t % 60 ? " " + (t % 60) + " giây" : "") : t + " giây"; }   // #82: "x giây"
   function mmss(ms) { if (ms == null) return "–"; var s = Math.round(ms / 1000); return s >= 60 ? Math.floor(s / 60) + "'" + pad(s % 60) : s + '"'; }
   function shortTitle(t) { return String(t || "").replace(/^Toán lớp \d+\s*[–-]\s*/, ""); }
   var PDFOK = {};
@@ -121,6 +125,17 @@
   function guard(p) { var g = NAV; return new Promise(function (ok, bad) { p.then(function (v) { if (g === NAV) ok(v); }, function (e) { if (g === NAV) bad(e); }); }); }
   function apiRaw(name) { var a = Array.prototype.slice.call(arguments, 1); return UI.call.apply(UI, [name, G.token].concat(a)); }
   function api() { return guard(apiRaw.apply(null, arguments)); }
+  /* Máy chủ đã có Code.gs 4.9 chưa (cancelRoom + reviewAnswers)? Hỏi thử reviewAnswers với mã phòng giả – không ghi gì.
+     4.8 trả UNKNOWN_FN → ẨN "Huỷ phòng" + "Đáp án các bạn" (không hiện nút bấm ra lỗi); 4.9 → hiện. Chỉ nhớ "có" (dán 4.9 xong, tải lại là thấy). */
+  var V49 = null, V49P = null;
+  function has49() {
+    if (V49 === true) return Promise.resolve(true);
+    try { if (sessionStorage.getItem("apptest.gv.v49") === "1") { V49 = true; return Promise.resolve(true); } } catch (e) {}
+    if (!V49P) V49P = apiRaw("reviewAnswers", "000000", "-").then(function () { return true; }, function (e) { return !!e && UI.errCode(e) !== "UNKNOWN_FN" && !/NETWORK|TIMEOUT|OFFLINE/.test(UI.errCode(e) || ""); }).then(function (y) {
+      V49P = null; if (y) { V49 = true; try { sessionStorage.setItem("apptest.gv.v49", "1"); } catch (e) {} } return y; });
+    return V49P;
+  }
+  function when49(node) { if (V49 !== true) { node.classList.add("hidden"); has49().then(function (y) { node.classList.toggle("hidden", !y); }); } return node; }
   var getTest = function (id) { return guard(cached("test:" + id, 3600e3, function () { return apiRaw("getTest", id); })); };
   var myClasses = function (tid) { return guard(cached("cls:" + (tid || ""), 15e3, function () { return apiRaw("listMyClasses", tid ? { teacherId: tid } : {}); })); };
   var roster = function () { return guard(cached("roster", 60e3, function () { return apiRaw("listClasses"); })); };
@@ -479,6 +494,10 @@
   }
   function showRoom(code) {
     var rs = null, sk = 0, mode = null, startingAt = 0, V = {};
+    var RKEY = "apptest.gv.showres." + code, showRes = false;   // #82 (M30.4): "Hiện kết quả" mặc định TẮT, nhớ theo phòng
+    try { showRes = localStorage.getItem(RKEY) === "1"; } catch (e) {}
+    var peekK = null, peekInst = null;                           // #82 (M30.5): câu đang mở dưới bảng (chơi thử, không lưu)
+    keyOff.push(function () { if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {} peekInst = null; });
     var strip = el("div"), titleRow = el("div.titlerow", el("h1", "…")), bar = el("section.hostbar"), body = el("div", el("p.loading", "Đang tải…"));
     var upd = el("span.upd", { title: "Làm mới", on: { click: function () { refresh(); } } }, "");
     page("t-room", [header(), strip, el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/"], ["…", ""]]), titleRow, bar, body)]);
@@ -488,9 +507,23 @@
       var a = app.querySelectorAll(".crumb a"); a[1].textContent = rs.className || "Lớp"; a[1].href = "#/lop/" + rs.classId;
       app.querySelector(".crumb b").textContent = shortTitle(rs.testTitle);
       UI.clear(titleRow); titleRow.appendChild(el("h1", (rs.className ? rs.className + " · " : "") + shortTitle(rs.testTitle)));
-      titleRow.appendChild(el("div.sp")); titleRow.appendChild(mode === "run" ? upd : el("span.mut", rs.nQuestions + " câu · " + rs.minutes + " phút"));
+      titleRow.appendChild(el("div.sp")); titleRow.appendChild(pdfBtns()); titleRow.appendChild(mode === "run" ? upd : el("span.mut", rs.nQuestions + " câu · " + rs.minutes + " phút"));
       UI.clear(strip);
       if (!cc()) strip.appendChild(el("div.ctl-strip.view", el("b", "CHỈ XEM"), el("span", (rs.hostName || "Người dạy") + " đang điều khiển phòng này.")));
+    }
+    /* #82 (M30.6): đang host vẫn mở được PDF đề + đáp án (tab mới) – như trang Chọn đề */
+    var pdfBox = null;
+    function pdfBtns() {
+      if (pdfBox) return pdfBox;
+      var de = el("a.gb.sm.pdf-de.hidden", { target: "_blank", rel: "noopener" }, ic("pdf"), "Đề (PDF)");
+      var key = el("button.gb.sm.pdf-key.hidden", { type: "button", on: { click: function () { openKey(rs.testId, key); } } }, ic("pdf"), "Đáp án (PDF)");
+      pdfBox = el("div.pdfbtns", de, key);
+      testsFor(rs.classId).then(function (ts) { return (ts || []).filter(function (x) { return x.id === rs.testId; })[0] || { id: rs.testId }; }, function () { return { id: rs.testId }; }).then(function (t) {
+        var url = pdfOf(t); de.href = url;
+        hasPdf(url).then(function (y) { de.classList.toggle("hidden", !y); });
+        keyAvail(t).then(function (y) { key.classList.toggle("hidden", !y); });
+      });
+      return pdfBox;
     }
     /* ---- chờ: mã to + ô từng bạn + Start ---- */
     function paintWait() {
@@ -505,6 +538,7 @@
           Object.assign(rs, { status: "running", phase: "countdown", startsAt: nowS + 12000, endsAt: nowS + 12000 + (rs.minutes || 40) * 60e3 }); sk = nowS - Date.now(); paintRun();
           api("startRoom", code).then(function (r) { Object.assign(rs, r, { status: "running" }); sk = skew(r); paintTime(); }, function (e) { Object.assign(rs, old); paintWait(); toastErr(e); });
         } } }, ic("play"), "Start");
+        bar.appendChild(when49(el("button.gb.cancelroom", { type: "button", on: { click: function (e) { cancelFlow(e.currentTarget); } } }, ic("x"), "Huỷ phòng")));   // #81 (M29): cạnh Start, màu phụ
         bar.appendChild(start);
       }
       V.seat = el("div.seat"); V.count = el("b"); V.total = el("span");
@@ -519,6 +553,17 @@
         V.seat.appendChild(el("div" + (s.joined ? ".on2" : ""), avatar(s.avatar, s.name), el("span.nm", s.name), el("small", s.joined ? "vào " + hhmm(s.joinedAt) : "chưa vào")));
       });
       V.count.textContent = String(n); V.total.textContent = "/" + S.length + " bạn";
+    }
+    /* #81 (M29, Code.gs 4.9): Huỷ phòng TRƯỚC Start – hỏi lại 1 lần → máy chủ xoá sạch (phòng + bài + sự kiện), các con đang chờ về ô gõ mã */
+    function cancelFlow(btn) {
+      var v = sheet("Huỷ phòng này?", el("p.cxmsg", "Các con đang chờ sẽ ra ngoài, không lưu gì."),
+        [el("button.gb.big", { type: "button", on: { click: function () { v._close(); } } }, "Không"),
+          el("button.gb.danger.solid.big.cxyes", { type: "button", on: { click: function (e) {
+            e.currentTarget.disabled = true; if (btn) btn.disabled = true; v._close(); UI.toast("Đang huỷ phòng…");
+            var cid = rs && rs.classId;
+            api("cancelRoom", code).then(function (r) { drop("rooms:"); drop("cls:"); drop("home"); UI.toast("Đã huỷ phòng", "good"); clearAll(); go("#/lop/" + ((r && r.classId) || cid || "")); },
+              function (e2) { if (btn) btn.disabled = false; toastErr(e2); if (UI.errCode(e2) === "ROOM_STARTED") refresh(); });
+          } } }, ic("x"), "Huỷ phòng")], true);
     }
     /* ---- đang làm: đếm ngược + bảng tiến độ ---- */
     function plus5() {
@@ -535,8 +580,12 @@
         bar.appendChild(el("button.gb", { type: "button", on: { click: plus5 } }, ic("plus"), "5 phút"));
         bar.appendChild(el("button.gb.danger", { type: "button", on: { click: function () { endFlow(code, rs, true, refresh); } } }, ic("stop"), "Kết thúc"));
       }
-      V.status = el("section.status"); V.tbl = el("div.tblwrap");
-      body.appendChild(V.status); body.appendChild(V.tbl);
+      V.status = el("section.status"); V.tbl = el("div.tblwrap"); V.peek = el("section.peek.hidden", { "aria-live": "polite" });
+      body.appendChild(V.status); body.appendChild(V.tbl); body.appendChild(V.peek);
+      V.tbl.addEventListener("click", function (e) {   // #82: bấm chấm (hoặc số câu ở đầu cột) → hiện câu đó dưới bảng
+        var t = e.target && e.target.closest ? e.target.closest("[data-k]") : null;
+        if (t) openPeek(Number(t.getAttribute("data-k")));
+      });
       paintTime(); paintProgress();
     }
     function paintTime() {
@@ -558,15 +607,20 @@
       V.status.appendChild(el("b", nj + "/" + S.length + " bạn đã vào")); V.status.appendChild(el("span.s", ns + " bạn đã nộp"));
       if (w.length) V.status.appendChild(el("span.s.warn", w.join(" · ")));
       V.status.appendChild(el("div.sp"));
-      [["ok", "đúng"]].concat(rs.pointsMode ? [["nua", "đúng một phần"]] : [], [["sai", "sai"], ["dang", "đang làm"], ["", "chưa tới"]]).forEach(function (x) { V.status.appendChild(el("span.leg", el("i.q" + (x[0] ? "." + x[0] : "")), x[1])); });
+      (showRes ? [["ok", "đúng"]].concat(rs.pointsMode ? [["nua", "đúng một phần"]] : [], [["sai", "sai"], ["dang", "đang làm"], ["", "chưa tới"]])
+        : [["lam", "đã làm"], ["dang", "đang làm"], ["", "chưa tới"]]).forEach(function (x) { V.status.appendChild(el("span.leg", el("i.q" + (x[0] ? "." + x[0] : "")), x[1])); });
+      V.status.appendChild(el("button.gb.sm.restoggle" + (showRes ? ".on" : ""), { type: "button", "aria-pressed": showRes ? "true" : "false", title: "Bật / tắt chấm đúng – sai và cột điểm",
+        on: { click: function () { showRes = !showRes; try { localStorage.setItem(RKEY, showRes ? "1" : "0"); } catch (e) {} paintProgress(); } } }, el("span.sw2"), "Hiện kết quả"));
       var hdr = el("th.qs");
-      for (var i = 1; i <= n; i++) hdr.appendChild(el("i.h" + (i > 1 && (i - 1) % 5 === 0 ? ".g" : ""), (i === 1 || i % 5 === 0) ? String(i) : ""));
+      for (var i = 1; i <= n; i++) hdr.appendChild(el("i.h" + (i > 1 && (i - 1) % 5 === 0 ? ".g" : "") + (peekK === i - 1 ? ".sel" : ""), { "data-k": String(i - 1), title: "Câu " + i + " – bấm để xem câu", role: "button" }, (i === 1 || i % 5 === 0) ? String(i) : ""));
       var tb = el("tbody");
       S.forEach(function (s) {
         var cell = el("td.qs"), marks = s.marks || [];
         for (var k = 0; k < n; k++) {
-          var m = marks[k], cls = m && m.correct != null ? (m.correct ? "ok" : nua(m) ? "nua" : "sai") : (!s.submitted && s.joined && i0(s) === k ? "dang" : "");
-          cell.appendChild(el("i.q" + (cls ? "." + cls : "") + (k && k % 5 === 0 ? ".g" : ""), { title: "Câu " + (k + 1) + (m && m.timeMs ? " · " + mmss(m.timeMs) : "") }));
+          var m = marks[k], here = !s.submitted && s.joined && i0(s) === k, cls;
+          if (showRes) cls = m && m.correct != null ? (m.correct ? "ok" : nua(m) ? "nua" : "sai") : (here ? "dang" : "");
+          else cls = here ? "dang" : (m && m.correct != null ? "lam" : "");   // #82 (M30.4): trung tính – đã làm / đang làm / chưa tới
+          cell.appendChild(el("i.q" + (cls ? "." + cls : "") + (k && k % 5 === 0 ? ".g" : ""), { "data-k": String(k), title: "Câu " + (k + 1) + (m && m.timeMs ? " · " + mmss(m.timeMs) : "") + " – bấm để xem câu" }));
         }
         var stt, pills = [];
         if (s.submitted) stt = el("span.st.nop", "Đã nộp");
@@ -578,13 +632,34 @@
         if (!s.submitted && s.fullscreen === false) pills.push(el("span.st.fs", "⚠ thoát toàn màn hình"));
         var wrong = (s.answered || 0) - (s.correct || 0);
         tb.appendChild(el("tr", el("td", el("div.who2", avatar(s.avatar, s.name, "sm"), el("a.ten", { href: "#/bai/" + code + "/" + s.id, target: "_blank", rel: "noopener" }, s.name))), el("td", el("div.stcell", stt, pills.length ? el("span", pills) : null)), cell,
-          el("td.num", el("b", diem(scoreOf(s, rs))), el("span", "/" + diem(maxOf(rs, n)))), el("td.num.sai-n", wrong > 0 ? String(wrong) : "–"),
+          showRes ? el("td.num", el("b", diem(scoreOf(s, rs))), el("span", "/" + diem(maxOf(rs, n)))) : null, showRes ? el("td.num.sai-n", wrong > 0 ? String(wrong) : "–") : null,
           el("td.tm", s.submitted && s.submittedAt && st ? "nộp lúc " + Math.max(1, Math.round((s.submittedAt - st) / 60000)) + "'" : s.timeMs ? mins(s.timeMs) : "–")));
       });
       UI.clear(V.tbl);
-      V.tbl.appendChild(el("table.t.lop", el("thead", el("tr", el("th", "Học sinh"), el("th", "Trạng thái"), hdr, el("th.num", rs.pointsMode ? "Điểm" : "Đúng"), el("th.num", "Sai"), el("th", "Thời gian"))), tb));
+      V.tbl.appendChild(el("table.t.lop" + (showRes ? ".res" : ".neutral"), el("thead", el("tr", el("th", "Học sinh"), el("th", "Trạng thái"), hdr, showRes ? el("th.num", rs.pointsMode ? "Điểm" : "Đúng") : null, showRes ? el("th.num", "Sai") : null, el("th", "Thời gian"))), tb));
       upd.textContent = "Cập nhật " + hms(Date.now());
     }
+    /* #82 (M30.5): một câu của đề dưới bảng – chơi được như màn con (bộ vẽ câu của chữa bài), KHÔNG lưu, KHÔNG gửi máy chủ, không đúng / sai */
+    function openPeek(k) {
+      if (!rs || !(k >= 0)) return;
+      getTest(rs.testId).then(function (t) {
+        var q = t.questions[k]; if (!q) return;
+        if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {}
+        peekK = k; UI.clear(V.peek); V.peek.classList.remove("hidden");
+        var host = el("div.qhost");
+        V.peek.appendChild(el("div.peekhead", el("b", "Câu " + (k + 1)), el("span.mut", "Làm mẫu cho các con – không lưu, không chấm"), el("div.sp"),
+          el("button.gb.sm.peekx", { type: "button", "aria-label": "Đóng câu", title: "Đóng", on: { click: closePeek } }, ic("x"))));
+        V.peek.appendChild(el("div.kid-q.peekq", host));
+        peekInst = (window.Canh && Canh.mount(q, host, undefined, {})) || QTypes.mount(q, host, undefined, {});
+        paintSel();
+        if (V.peek.scrollIntoView) try { V.peek.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+      }, toastErr);
+    }
+    function closePeek() {
+      if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {}
+      peekInst = null; peekK = null; UI.clear(V.peek); V.peek.classList.add("hidden"); paintSel();
+    }
+    function paintSel() { Array.prototype.forEach.call(V.tbl.querySelectorAll("th.qs i.h"), function (x) { x.classList.toggle("sel", Number(x.getAttribute("data-k")) === peekK); }); }
     function i0(s) { return Math.max(0, Math.min((rs.nQuestions || 20) - 1, s.current != null ? s.current : (s.answered || 0))); }
     var refresh = roomPoll(code, function () { return mode === "run" ? (APP_CONFIG.pollTeacherMs || 4000) : 3000; /* D50: nhanh hơn – 💻 #38 làm roomStatus nhẹ (bộ nhớ đệm) */ }, function (r) {
       if (rs && r.status === "waiting" && mode === "run" && Date.now() - startingAt < 20000) return;   // đã bấm Start, máy chủ chưa kịp ghi
@@ -593,7 +668,10 @@
       if (r.status === "ended") { clearAll(); return showReview(code, true); }
       if (r.phase === "waiting" || r.status === "waiting") { if (mode !== "wait") paintWait(); else paintSeats(); }
       else { if (mode !== "run") paintRun(); else { paintTime(); paintProgress(); } }
-    }, onFail(body));
+    }, function (e) {
+      if (UI.errCode(e) === "ROOM_CANCELLED") { clearAll(); drop("rooms:"); drop("cls:"); UI.toast("Phòng này đã được huỷ.", "warn"); return go("#/lop/" + ((e.detail && e.detail.classId) || (rs && rs.classId) || "")); }   // #81: huỷ ở tab / máy khác
+      onFail(body)(e);
+    });
     every(paintTime, 1000);
   }
 
@@ -621,14 +699,44 @@
         String(n), el("small", miss ? miss + " sai" : mmss(s.medianTimeMs)));
     }
     function paintBar() {
-      UI.clear(bar);
+      UI.clear(bar); var scr = el("div.qscroll"); bar.appendChild(scr);   // #82: nhóm câu cuộn ngang trong .qscroll; menu chữa bài luôn đứng ở góc phải
       [["Nhiều bạn sai", function (s) { return (s.nMissed || 0) >= thr; }], ["Ít bạn sai", function (s) { var m = s.nMissed || 0; return m > 0 && m < thr; }], ["Cả lớp đúng", function (s) { return !(s.nMissed || 0); }]].forEach(function (g) {
         var ids = order.filter(function (id) { return g[1](S[id] || {}); });
         if (!ids.length) return;
-        bar.appendChild(el("div.qgrp", el("span.lbl", g[0]), el("div.row", ids.map(chip))));
+        scr.appendChild(el("div.qgrp", el("span.lbl", g[0]), el("div.row", ids.map(chip))));
       });
-      bar.appendChild(el("div.navs", el("button.gb.sm", { type: "button", "aria-label": "Câu trước", on: { click: function () { step(-1); } } }, ic("back")),
+      scr.appendChild(el("div.navs", el("button.gb.sm", { type: "button", "aria-label": "Câu trước", on: { click: function () { step(-1); } } }, ic("back")),
         el("button.gb.sm", { type: "button", "aria-label": "Câu sau", on: { click: function () { step(1); } } }, ic("chev"))));
+      bar.appendChild(menu); paintMenu();   // #82 (M30.7): menu chữa bài dưới cùng bên phải – không đè đề
+    }
+    /* #82 (M30.7–9): [Hiện đáp án] [Đáp án các bạn] [Kết thúc chữa bài] */
+    var bAns = el("button.gb.rvans", { type: "button", on: { click: function () { if (cur && curToggle) curToggle(); } } });
+    var bKids = el("button.gb.rvkids", { type: "button", on: { click: function () { if (cur) kidsAnswers(cur); } } }, ic("user"), "Đáp án các bạn");
+    var bEnd = el("button.gb.primary.rvend", { type: "button", on: { click: endReview } }, ic("stop"), "Kết thúc chữa bài");
+    var menu = el("div.rvmenu", bAns, when49(bKids), bEnd), curToggle = null;
+    function paintMenu() {
+      UI.clear(bAns); bAns.appendChild(ic("eye")); bAns.appendChild(document.createTextNode(showAns ? "Ẩn đáp án" : "Hiện đáp án"));
+      bAns.classList.toggle("on", !!(cur && showAns)); bAns.setAttribute("aria-pressed", cur && showAns ? "true" : "false");
+      bAns.disabled = !cur; bKids.disabled = !cur;
+    }
+    function kidsAnswers(id) {
+      var q = Q[id], list = el("div.kansw", el("p.loading", "Đang tải…"));
+      var v = sheet("Đáp án các bạn · Câu " + (q.i + 1), list, [el("button.gb.big", { type: "button", on: { click: function () { v._close(); } } }, "Đóng")]);
+      v.querySelector(".sheet").classList.add("kansheet");
+      api("reviewAnswers", code, id).then(function (rows) {
+        UI.clear(list);
+        var shown = (rows || []).filter(function (x) { return x.joined || x.answered; });
+        if (!shown.length) { list.appendChild(el("p.mut", "Chưa bạn nào vào phòng.")); return; }
+        shown.forEach(function (x) {   // theo tên (máy chủ đã xếp) – KHÔNG màu đúng / sai, không thứ tự đúng / sai
+          list.appendChild(el("div.karow", avatar(x.avatar, x.name, "sm"), el("b.kn", x.name),
+            el("span.kv" + (x.answered ? "" : ".none"), x.answered ? fmt(q.q, x.value).replace(/\[\s*([^\]]*?)\s*\]/g, "$1") : "chưa làm"), el("span.kt", x.answered && x.timeMs != null ? secs(x.timeMs) : "")));
+        });
+      }, function (e) { UI.clear(list); list.appendChild(el("p.err", UI.errCode(e) === "UNKNOWN_FN" ? "Máy chủ chưa cập nhật (cần Code.gs 4.9)." : errText(e))); });
+    }
+    function endReview() {
+      var v = sheet("Kết thúc chữa bài", el("p.cxmsg", "Hiện tổng kết cho cả lớp?"),
+        [el("button.gb.big.rvno", { type: "button", on: { click: function () { v._close(); go(rs.classId ? "#/lop/" + rs.classId : "#/"); } } }, "Không, về trang lớp"),
+          el("button.gb.primary.big.rvsum", { type: "button", on: { click: function () { v._close(); go("#/tongket/" + code); } } }, ic("star"), "Hiện tổng kết")]);
     }
     function step(d) { var i = order.indexOf(cur); i = i < 0 ? (d > 0 ? 0 : order.length - 1) : Math.max(0, Math.min(order.length - 1, i + d)); openQ(order[i]); }
     function paintHead() {
@@ -637,13 +745,15 @@
       if (cur) {
         var s = S[cur] || {}, q = Q[cur];
         head.appendChild(el("h1", "Câu " + (q.i + 1)));
-        head.appendChild(el("div.sp")); head.appendChild(el("span.mut", (s.nMissed || 0) + "/" + taken + " bạn sai" + (s.medianTimeMs ? " · trung bình " + mmss(s.medianTimeMs) : "")));
+        head.appendChild(el("div.sp"));
+        if (showAns) head.appendChild(el("span.pill.cpill", (s.nCorrect || 0) + " bạn đúng · " + (s.nMissed || 0) + " bạn sai"));   // #82: thay khung "Cả lớp ở câu này" (đè đề)
+        else head.appendChild(el("span.mut", (s.nMissed || 0) + "/" + taken + " bạn sai" + (s.medianTimeMs ? " · trung bình " + mmss(s.medianTimeMs) : "")));
       } else { head.appendChild(el("h1", (rs.className ? rs.className + " · " : "") + shortTitle(rs.testTitle))); head.appendChild(el("div.sp")); }
       if (rs.status !== "ended") head.appendChild(el("a.gb.sm", { href: "#/phong/" + code }, "Về phòng"));
       head.appendChild(el("a.lnk", { href: rs.classId ? "#/lop/" + rs.classId : "#/" }, "Về trang lớp"));
     }
     function overview() {
-      cur = null; destroy(); UI.clear(stage); stage.appendChild(stars(70, 1440, 700, 11));
+      cur = null; showAns = false; curToggle = null; destroy(); UI.clear(stage); stage.appendChild(stars(70, 1440, 700, 11));
       var avg = 0; stats.questions.forEach(function (s) { avg += s.avgTimeMs || 0; });
       var allOk = stats.questions.filter(function (s) { return taken && !(s.nMissed || 0); }).length;
       stage.appendChild(el("div.ov", el("h2", "Cùng chữa bài!"), el("div.ovstats",
@@ -659,22 +769,62 @@
       var q = Q[id], s = S[id] || {};
       UI.clear(stage);
       var host = el("div.qhost"), kq = el("div.kid-q", el("p.qlbl", "Câu " + (q.i + 1)), host);
-      var ansB = el("button.ansbtn", { type: "button", on: { click: function () { showAns = !showAns; mountQ(); paintAns(); } } });
       var nOk = s.nCorrect || 0, nBad = s.nMissed || 0, tot = Math.max(1, nOk + nBad);
       var cp = el("div.classpick.hidden", el("b", "Cả lớp ở câu này"), el("div.bar", el("i", { style: "width:" + (nOk / tot * 100) + "%;background:var(--c-green)" }), el("i", { style: "width:" + (nBad / tot * 100) + "%;background:var(--c-coral)" })),
         el("span", nOk + " bạn đúng · " + nBad + " bạn sai"));
-      function paintAns() { UI.clear(ansB); ansB.appendChild(ic("eye")); ansB.appendChild(document.createTextNode(showAns ? " Ẩn đáp án" : " Hiện đáp án")); ansB.classList.toggle("off", showAns); cp.classList.toggle("hidden", !showAns); }
+      function paintAns() { cp.classList.toggle("hidden", !showAns); paintMenu(); paintHead(); }
+      curToggle = function () { showAns = !showAns; mountQ(); paintAns(); };   // #82 (M30.7): nút Hiện đáp án ở menu dưới phải
       function mountQ() {
         if (inst && inst.destroy) try { inst.destroy(); } catch (e) {}
         var saved = showAns ? JSON.parse(JSON.stringify(q.key.answer == null ? null : q.key.answer)) : undefined;
         inst = (window.Canh && Canh.mount(q.q, host, saved, {})) || QTypes.mount(q.q, host, saved, {});
       }
-      stage.appendChild(kq); stage.appendChild(ansB); stage.appendChild(cp);
+      stage.appendChild(kq); stage.appendChild(cp);
       pen = penBar(stage); mountQ(); paintAns(); paintHead(); paintBar();
     }
     keyOff.push(UI.bindKeys ? (function () { function f(e) { if (e.target && /input|textarea/i.test(e.target.tagName)) return; if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "Escape") overview(); } document.addEventListener("keydown", f); return function () { document.removeEventListener("keydown", f); }; })() : function () {});
     overview();
   }
+  /* ---------- #82 (M30.9) TỔNG KẾT – màn để share, vui, chữ to: bục 3 bạn đứng đầu (điểm cao nhất; bằng điểm → tổng thời gian ít hơn)
+     + "Cả lớp" (icon + tên + sao, KHÔNG điểm, KHÔNG thứ hạng – xếp theo tên); nút "Hiện điểm cả lớp" bật thêm điểm. Sao như màn con. ---------- */
+  function starsOf(nCorrect, nQ) { if (!(nQ > 0)) return 1; return 20 * nCorrect >= 13 * nQ ? 3 : 20 * nCorrect >= 6 * nQ ? 2 : 1; }   // = starsFor của màn con (≥ 65% → 3, ≥ 30% → 2, còn lại 1)
+  function starRow(k) { var r = el("span.sstars", { "aria-label": k + " sao" }); for (var i = 0; i < 3; i++) r.appendChild(el("i" + (i < k ? ".on" : ""), "★")); return r; }
+  function showSummary(code) {
+    var box = el("div.sumbox", el("p.loading", "Đang tải…"));
+    page("t-sum", [header(), box]);
+    api("roomStatus", code).then(function (rs) {
+      var n = rs.nQuestions || 20, mx = maxOf(rs, n), KEY = "apptest.gv.sumscore." + code, showAll = false;
+      try { showAll = sessionStorage.getItem(KEY) === "1"; } catch (e) {}
+      var took = rs.students.filter(function (s) { return s.joined || s.answered; }).map(function (s) {
+        return { s: s, sc: Number(scoreOf(s, rs)) || 0, t: s.timeMs || 0, st: starsOf(s.correct || 0, n) };
+      });
+      var top = took.slice().sort(function (a, b) { return (b.sc - a.sc) || ((a.t || 9e15) - (b.t || 9e15)) || String(a.s.name).localeCompare(String(b.s.name), "vi"); }).slice(0, 3);
+      var byName = took.slice().sort(function (a, b) { return String(a.s.name).localeCompare(String(b.s.name), "vi"); });
+      UI.clear(box);
+      box.appendChild(stars(90, 1440, 900, 5));
+      if (!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) box.appendChild(el("div.fw", [1, 2, 3, 4, 5].map(function (i) { return el("span.fw" + i, [0, 1, 2, 3, 4, 5, 6, 7].map(function (j) { return el("i", { style: "--a:" + (j * 45) + "deg" }); })); })));
+      box.appendChild(el("div.sumhead", el("h1", "Tổng kết"), el("p", (rs.className || "") + " · " + shortTitle(rs.testTitle))));
+      var pod = el("div.podium");
+      [1, 0, 2].forEach(function (i) {
+        var x = top[i]; if (!x) return;
+        pod.appendChild(el("div.pod.p" + (i + 1), el("div.pwho", avatar(x.s.avatar, x.s.name, "lg"), el("b.pn", x.s.name), starRow(x.st), el("span.psc", diem(x.sc), el("small", "/" + diem(mx)))),
+          el("div.pblock", el("span", String(i + 1)))));
+      });
+      if (top.length) box.appendChild(pod);
+      box.appendChild(el("p.cheer", took.length ? "Cả lớp đã làm bài rất chăm chỉ – giỏi lắm!" : "Chưa có bạn nào làm bài."));
+      var grid = el("div.sumgrid");
+      function paintAll() {
+        UI.clear(grid);
+        byName.forEach(function (x) { grid.appendChild(el("div.stile", avatar(x.s.avatar, x.s.name), el("b.sn", x.s.name), starRow(x.st), showAll ? el("span.ssc", diem(x.sc) + "/" + diem(mx)) : null)); });
+        tg.classList.toggle("on", showAll); tg.setAttribute("aria-pressed", showAll ? "true" : "false");
+      }
+      var tg = el("button.gb.restoggle.sumtoggle", { type: "button", on: { click: function () { showAll = !showAll; try { sessionStorage.setItem(KEY, showAll ? "1" : "0"); } catch (e) {} paintAll(); } } }, el("span.sw2"), "Hiện điểm cả lớp");
+      box.appendChild(el("section.sumall", el("div.sumallh", el("h2", "Cả lớp"), el("div.sp"), tg), grid));
+      box.appendChild(el("div.sumfoot", el("a.gb.primary.big.sumdone", { href: rs.classId ? "#/lop/" + rs.classId : "#/" }, "Xong")));
+      paintAll();
+    }, onFail(box));
+  }
+
   /* Bút 3 màu (D41: hồng neon · xanh chanh · vàng tươi) – Bút ra bút; Tẩy = chạm nét nào xoá CẢ nét đó; Thùng rác (nút riêng, D50) = xoá hết;
      ✕ = tắt bút. Nét không lưu, đổi câu là mất. */
   function penBar(stage) {
@@ -1068,6 +1218,7 @@
     if (p[0] === "bai" && p[1] && p[2]) return showKid(p[1], p[2]);
     if (p[0] === "bai" && p[1]) return showSession(p[1]);
     if (p[0] === "nha" && p[1]) return showHomeResult(p[1]);
+    if (p[0] === "tongket" && p[1]) return showSummary(p[1]);   // #82 (M30.9)
     if (p[0] === "ban" && p[1] && p[2]) return showProfile(p[1], p[2]);
     return showHome();
   }

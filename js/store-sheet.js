@@ -32,6 +32,7 @@
      (tự gửi deviceId; token phòng trả về dùng cho getSession/saveAnswer/poll/finish/startMine như bản 3 – hàng đợi giữ theo bạn + phòng).
    Bản 4.2 (#38, D50): roomProgress (tiến độ nhẹ, {v} → {same:true}) · answerKey / answerKeyUrl (PDF đáp án chỉ cho cô/thầy/admin) · praise.nCorrect.
    Bản 4.3 (#49, D55): manageOverview · manageClass (mật khẩu học sinh) · saveStudent · saveTeacher · saveClass – admin + thầy phụ trách.
+   Bản 4.9 (#81): cancelRoom (huỷ phòng chưa Start – xoá sạch; token phòng cũ → ROOM_CANCELLED) · reviewAnswers (đáp án các bạn cho 1 câu).
    Bản 4.5 (#60, D64): deleteStudent – admin + thầy phụ trách xoá hẳn 1 học sinh ({check:true} = chỉ xem số bài + có đang trong phòng).
    Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
      thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
@@ -487,6 +488,9 @@
       saveClass: function (token, p) { return call("saveClass", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
       /* 4.5 (#60, D64): xoá hẳn 1 học sinh – {id, check:true} chỉ xem (thử lại an toàn); xoá thật chỉ thử lại khi BUSY. */
       deleteStudent: function (token, p) { p = typeof p === "string" ? { id: p } : (p || {}); return call("deleteStudent", [token, p], p.check ? { tries: 3, timeout: 30000 } : { tries: 3, onlyBusy: true, timeout: 45000 }); },
+      /* 4.9 (#81): huỷ phòng chưa Start (xoá sạch) – gọi lại không sao (already) · câu trả lời của mọi bạn cho 1 câu (chữa bài, không đúng/sai) */
+      cancelRoom: function (token, code) { return call("cancelRoom", [token, code], { tries: 3, timeout: 45000 }); },
+      reviewAnswers: function (token, code, qid) { return call("reviewAnswers", [token, code, qid], { tries: 3, timeout: 30000 }); },
 
       /* 3.2: làm nóng máy chủ – 1 lần mỗi khoá ({}, {linkKey}, {code}). Chạy nền, lỗi bỏ qua (máy chủ 3.1 chưa có warmUp). */
       warmUp: function (o) {

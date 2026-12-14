@@ -56,6 +56,8 @@
     NO_PASSWORD: "Tài khoản chưa có mật khẩu. Bạn hỏi thầy cô nhé.",
     DISABLED: "Tài khoản này đang tạm ngừng hoạt động. Bạn hỏi thầy cô nhé.",
     ROOM_OPEN: "Lớp này đang có phòng mở.",
+    ROOM_CANCELLED: "Cô đã huỷ phòng.",   // 4.9 (#81)
+    ROOM_STARTED: "Phòng đã bắt đầu – bấm Kết thúc nhé.",   // 4.9 (#81): huỷ phòng sau Start
     ERROR: "Có trục trặc nhỏ. Bạn thử lại nhé."
   };
   UI.errCode = function (e) { return (e && (e.code || e.error)) || "ERROR"; };
