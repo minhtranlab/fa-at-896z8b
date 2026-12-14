@@ -60,8 +60,10 @@
         el("path", { d: "M-23 0 L-12 -10 H12 L23 0 V48 Q23 56 15 56 H-15 Q-23 56 -23 48Z", fill: "#FFD9C4", stroke: "#B5714E", "stroke-width": 3, "stroke-linejoin": "round" }, body);
         el("circle", { cx: 0, cy: -1, r: 4, fill: "#fff", stroke: "#B5714E", "stroke-width": 2 }, body);
         K.text(body, 0, 38, String(num), { "font-size": 28, fill: INK });
-        el("rect", { x: -32, y: -16 - STR, width: 64, height: 80 + STR, fill: "transparent", "class": "pl-hit" }, g);
-        var t = { id: ids[i], num: num, g: g, str: str, knot: knot, body: body, home: home, at: null, m: K.mover(g, home.x, home.y), off: null };
+        el("rect", { x: -32, y: -16, width: 64, height: 80, fill: "transparent", "class": "pl-hit" }, g);
+        /* #76: cầm được cả sợi dây (dải hẹp) – CHỈ khi thẻ ở khay; thẻ đã treo thì tắt, để không che vạch bên cạnh khi chạm–chạm */
+        var strHit = el("rect", { x: -12, y: -10 - STR, width: 24, height: STR - 6, fill: "transparent", "class": "pl-hit" }, g);
+        var t = { id: ids[i], num: num, g: g, str: str, knot: knot, strHit: strHit, body: body, home: home, at: null, m: K.mover(g, home.x, home.y), off: null };
         K.drag(g, {
           start: function (p0) { K.select(null); t.off = { x: t.m.x - p0.x, y: t.m.y - p0.y }; t.m.drag = true; K.top(g); },
           move: function (p) { t.m.x = t.m.tx = p.x + t.off.x; t.m.y = t.m.ty = p.y + t.off.y; aimAt(tipY(t) < DROP_Y ? near(t.m.x) : null); },
@@ -96,6 +98,7 @@
           var hang = t.at != null && !t.m.drag, y2 = -1 - STR;
           if (hang) y2 = Math.min(-1 - STR, Y - t.m.y);
           t.str.setAttribute("y2", y2.toFixed(1)); t.knot.setAttribute("cy", y2.toFixed(1));
+          t.strHit.style.display = t.at != null ? "none" : "";
         });
       });
       return {
