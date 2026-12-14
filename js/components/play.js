@@ -280,6 +280,7 @@
        def.answer = true    → kind TỰ GIỮ câu trả lời (chạm thẻ trong cảnh = trả lời): trả {getValue(), isComplete()} trong api;
                               gọi K.changed() mỗi khi câu trả lời đổi; câu đã làm (quay lại câu) ở K.saved. K.panel = chỗ HTML dưới cảnh (vd ô ☐ ☐ ☐ = ☐ + 12 thẻ).
        (không khai)         → ô trả lời là thành phần cũ: number → 1 ô dưới cảnh + bàn phím; choice/tap/… → thẻ cũ ở K.answerHost.
+       def.num = true (#71, cảnh SVG) + multi_number/number → K.num như dưới + K.panel (chỗ dòng phép tính) + K.numPad (bàn phím, kind tự gắn vào K.panel)
        html + loại câu multi_number/number → K.num: cell(blankId) → ô số (span) để kind đặt vào đâu tuỳ ý · value(id) · on(fn) (gõ số → fn())
                               bàn phím số do lõi gắn; GÕ SỐ LỚP 1: 1 chữ số → tự sang ô sau; "1" thì chờ ("0" → 10, số khác → ô sau).
      api.reset(initial): initial = true lần đầu (dựng lại câu đã làm từ K.saved); false = bấm ↻ (cảnh về đầu).
@@ -306,6 +307,7 @@
       var i = d.active, c = d.cells[i], last = i >= d.cells.length - 1;
       if (!c) return;
       if (fresh) { c.value = ""; fresh = false; }
+      if (d.teens && c.value === "1" && c.value.length < c.width) { c.value += k; d.paint(c); if (!last) go(i + 1); changed(); return; }   // #71 (def.teens): số 11–19 – "1" chờ chữ số thứ hai bất kỳ
       if (c.value === "1" && k !== "0" && !last) {   // "1" rồi số khác 0: "1" ở lại ô này, số mới sang ô sau
         var c2 = d.cells[i + 1]; set0(i + 1); c2.value = k; d.paint(c2); fresh = false;
         if (k !== "1" && i + 1 < d.cells.length - 1) go(i + 2);
@@ -403,6 +405,9 @@
         ans = el("div.play-panel"); K.panel = ans;
         inst = { getValue: function () { try { return api && api.getValue ? api.getValue() : saved; } catch (e) { return saved; } },
           isComplete: function () { try { return !!(api && api.isComplete && api.isComplete()); } catch (e) { return false; } } };
+      } else if (def.num && !html && (q.type === "multi_number" || q.type === "number")) {   // #71: cảnh SVG + ô số kind tự đặt (K.panel) + bàn phím lõi (K.numPad – kind gắn vào đâu tuỳ ý)
+        N = numKit(ctx); K.num = N.api; K.numPad = N.pad; inst = N.inst; ans = el("div.play-panel.l1-snp"); K.panel = ans;
+        N.api.digits.teens = !!def.teens;   // #71: tổng tới 18 (cửa hàng), 12 (xe buýt), 14 (cherry) – "1" chờ chữ số thứ hai
       } else if (html && (q.type === "multi_number" || q.type === "number")) {
         N = numKit(ctx); K.num = N.api; pad = N.pad; inst = N.inst;
       } else if (q.type === "number") {
@@ -427,6 +432,7 @@
       }
       cur = inst;
       body.classList.add(html ? "l1-html" : "l1-svg", own ? "l1-own" : pad ? "l1-num" : "l1-cards");
+      if (def.num && K.numPad) body.classList.add("l1-sn");   // #71: bố cục cảnh | (dòng phép tính + bàn phím) – CSS ở file kind
       body.appendChild(el("div.l1-main", hold, ans));
       if (pad) body.appendChild(el("div.l1-side", pad));
       if (!html || def.redo) {
