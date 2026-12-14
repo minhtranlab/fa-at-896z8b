@@ -1,7 +1,8 @@
 {
   "apiUrl": "https://script.google.com/macros/s/AKfycbzZbZKFSmEJaJjx9m6OsSHu9cv2QCkkX4KuigvNI_WRJLjRyApwV-U-Uiz29lJsE77d/exec",
-  "builtAt": "2026-12-14T12:11:03.179Z",
+  "builtAt": "2026-12-14T18:16:30.493Z",
   "files": 119,
-  "bytes": 5590555,
-  "sha256": "6f015e3df1564eb7"
+  "bytes": 5622025,
+  "sha256": "a4cec57c85489690",
+  "note": "#83: chỉ màn con – màn giáo viên / ui.js / store-sheet.js giữ bản #80 (Terminal A chưa đẩy #81/#82)"
 }

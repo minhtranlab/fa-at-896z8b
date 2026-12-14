@@ -261,11 +261,17 @@
     if ((kind === "kicked" || kind === "closed") && !PREVIEW) btn = homeBtn();
     screen("s-msg s-" + kind, el("div.center-screen", hills(), el("div.wait-card.calm-card", UI.mascot(T[1], "bob big"), el("h1", T[0]), btn)));
   }
+  function onCancelled() {   // #81: phòng bị huỷ (trước Start) – không lưu gì, về trang gõ mã + báo nhẹ
+    stopPoll(); dropSession(); forgetLast(); S.finished = false; S.ended = false;
+    if (UI.fullscreen.is()) UI.fullscreen.exit();
+    showHub(); UI.toast("Cô đã huỷ phòng", "warn");
+  }
   function onKicked() { dropSession(); forgetLast(); S.finished = false; S.ended = false; showMsg("kicked"); }
   /* Lỗi chung cho mọi lượt gọi sau khi vào: true = đã xử lý (màn đã đổi). */
   function handleErr(e, retry) {
     var c = UI.errCode(e);
     if (c === "KICKED") { onKicked(); return true; }
+    if (c === "ROOM_CANCELLED") { onCancelled(); return true; }   // #81
     if (c === "BAD_TOKEN") { dropSession(); forgetLast(); showHub(); return true; }
     if (c === "ROOM_CLOSED" && !S.token) { showMsg("closed"); return true; }
     if (retry && (c === "NETWORK" || c === "TIMEOUT" || c === "BUSY" || c === "ERROR")) { showMsg("net", retry); return true; }
@@ -506,6 +512,7 @@
     }, function (e) {
       var c = UI.errCode(e);
       if (c === "KICKED" || c === "BAD_TOKEN") return handleErr(e);
+      if (c === "ROOM_CANCELLED") return onCancelled();   // #81 (M29): cô huỷ phòng lúc chờ → về ô gõ mã
       netCheck();   // #61: poll hỏng không phải lần gửi bài hỏng → dải chỉ theo hàng đợi gửi bài
     });
   }
@@ -540,9 +547,10 @@
   /* 4.1 (D47b): các bạn đã vào phòng – icon + tên gọi, vào trước đứng trước, bạn mới nảy nhẹ lên (+ "pụp" rất nhỏ nếu đang bật tiếng).
      Không id, không điểm. Danh sách đến từ joinByCode / poll (lúc chờ + 3-2-1). Máy chủ cũ không gửi → không hiện phần này. */
   var crewShown = [];
-  function sigOf(c) { return (c.me ? "*" : "") + c.firstName + "|" + (c.avatar || ""); }
+  function crewName(c) { return c.name || c.firstName || ""; }   // #81 (M29, Code.gs 4.9): họ tên đầy đủ; máy chủ cũ chỉ có firstName
+  function sigOf(c) { return (c.me ? "*" : "") + crewName(c) + "|" + (c.avatar || ""); }
   function crewTile(c, isNew) {
-    var t = el("div.crew-tile" + (c.me ? ".me" : "") + (isNew ? ".new" : ""), el("span.av.crew-av"), el("span.crew-name", c.firstName || ""));
+    var t = el("div.crew-tile" + (c.me ? ".me" : "") + (isNew ? ".new" : ""), el("span.av.crew-av"), el("span.crew-name", crewName(c)));
     t.firstChild.innerHTML = avSvg(c.avatar, c.firstName);
     return t;
   }
@@ -839,7 +847,7 @@
     var p1 = el("button.btn.yellow.big.play-btn.mg-go#mg-pairs", { type: "button", on: { click: function () { startGame("pairs"); } } }, UI.svg(MG_ICON.pairs, "ico"), "Ghép đôi bằng 10");
     var p2 = el("button.btn.big.play-btn.mg-go.cyan#mg-seq", { type: "button", on: { click: function () { startGame("seq"); } } }, UI.svg(MG_ICON.seq, "ico"), "Tàu theo dãy số");
     var stopBtn = el("button.btn.stop-btn", { type: "button", on: { click: function () { stopGame(); paint(); } } }, UI.icon("close"), "Dừng");
-    var card = el("div.wait-card.sub-card", UI.mascot("happy", "bob big"), el("h1", "Bạn đã nộp bài!"), el("p.mg-lead", "Chơi trò chơi Toán học"), el("div.mg-btns", p1, p2));
+    var card = el("div.wait-card.sub-card", UI.mascot("happy", "bob big"), el("h1", "Bạn đã nộp bài!"), againBtns(true), el("p.mg-lead", "Chơi trò chơi Toán học"), el("div.mg-btns", p1, p2));
     var bar = el("div.game-bar", stopBtn);
     screen("s-sub in-test", el("div.center-screen.sub-screen", hills(), field, card, bar, clockNode("corner")));
     function paint() { var on = !!game; card.classList.toggle("hidden", on); bar.classList.toggle("hidden", !on); document.body.classList.toggle("playing", on); }
@@ -848,6 +856,114 @@
     startPoll(APP_CONFIG.pollStudentMs); startTick();
   }
   function stopGame() { if (game) { game.stop(); game = null; } document.body.classList.remove("playing"); }
+
+  /* ---------- #83 (M30.1, D82) SAU KHI NỘP: XEM LẠI BÀI + CHƠI LẠI CHO VUI ----------
+     · Xem lại: ◀ ▶ (hoặc chạm trạm) qua từng câu; câu hiện như lúc làm với CÂU TRẢ LỜI CỦA BẠN, KHOÁ (không chạm / kéo / gõ được),
+       không đúng / sai, không đáp án. Bài trên lớp (từ màn đã nộp) + bài về nhà (từ màn khen).
+     · Chơi lại (chỉ bài trên lớp, phòng chưa Kết thúc): làm lại cả đề từ câu 1 – câu trả lời chỉ giữ trong trang, KHÔNG lưu máy,
+       KHÔNG gửi máy chủ, không chấm; đầu màn có nhãn "Chơi lại – không tính điểm"; hết đề (hoặc Dừng) → về màn đã nộp.
+     · Bài trên lớp vẫn hỏi máy chủ như màn đã nộp → cô bấm Kết thúc phòng là về màn cuối như cũ. */
+  var RV = null;   // {mode: "review" | "replay", idx, answers (chơi lại)}
+  function againBtns(withReplay) {
+    if (!S.test || !S.test.questions || !S.test.questions.length) return null;
+    return el("div.again-btns",
+      el("button.btn.primary.big#rv-open", { type: "button", on: { click: function () { RV = { mode: "review", idx: 0 }; showReview(0); } } }, UI.icon("eye"), "Xem lại bài"),
+      withReplay ? el("button.btn.coral.big#rp-open", { type: "button", on: { click: function () { RV = { mode: "replay", idx: 0, answers: {} }; showReplay(0); } } }, UI.icon("play"), "Chơi lại cho vui") : null);
+  }
+  function closeAux() {
+    RV = null; Voice.stop();
+    if (S.ended || S.phase === "ended") return showEnd();
+    if (HOME || PREVIEW) return showEnd(true);
+    showSubmitted();
+  }
+  function auxJourney(idx, done, onGo) {
+    var box = el("div.journey.rv-journey", { role: "navigation", "aria-label": "Các câu" });
+    box.appendChild(el("div.journey-line"));
+    S.test.questions.forEach(function (q, i) {
+      var cur = i === idx, b = el("button.station" + (done(q) ? ".done" : "") + (cur ? ".cur" : ""), { type: "button", disabled: cur, "aria-label": "Câu " + (i + 1), on: { click: function () { onGo(i); } } }, el("span.dot"));
+      if (cur) b.appendChild(UI.mascot("happy", "rider"));
+      box.appendChild(b);
+    });
+    box.appendChild(el("span.station.finish", { "aria-hidden": "true" }, UI.icon("star")));
+    return box;
+  }
+  function auxTop(tag, idx, done, onGo) {
+    var top = el("header.topbar.rv-top", tag, el("div.journey-wrap", auxJourney(idx, done, onGo)), clockNode("top"), hasVoice(S.test) ? voiceBtn() : SND ? SND.button("in-bar") : null);
+    setTimeout(function () { var jw = top.querySelector(".journey-wrap"), cur = top.querySelector(".station.cur"); if (jw && cur && jw.scrollWidth > jw.clientWidth) jw.scrollLeft = cur.offsetLeft - jw.clientWidth / 2; }, 0);
+    return top;
+  }
+  function addSpeak(host, q) {   // loa cam bên trái đề (như lúc làm bài)
+    if (!q.audio) return;
+    var qp = host.querySelector(".q-prompt");
+    if (!qp || qp.querySelector(".speak-l1")) return;
+    qp.classList.add("has-voice");
+    qp.insertBefore(el("button.icon-btn.speak-l1", { type: "button", "aria-label": "Nghe đọc đề", on: { click: function () { Voice.play(q, true); } } }, UI.icon("speaker")), qp.firstChild);
+  }
+  function auxLive() { if (!HOME && !PREVIEW && S.token) startPoll(APP_CONFIG.pollStudentMs); startTick(); }   // trên lớp: cô Kết thúc → onEnded → màn cuối
+
+  /* khoá câu khi xem lại: cảnh + ô + bàn phím + ↻ không nhận chạm (inert; CSS pointer-events dự phòng); gõ phím do khoá chung bên dưới */
+  function lockView(host) {
+    function lock() { Array.prototype.forEach.call(host.querySelectorAll(".c20-body, .play-body, .ans-pad, .keypad, .play-tools, .play-panel"), function (n) { n.inert = true; n.setAttribute("aria-disabled", "true"); }); }
+    lock(); setTimeout(lock, 0); setTimeout(lock, 500);   // kind nạp chậm / về bản cũ → khoá lại phần mới vẽ
+  }
+  window.addEventListener("keydown", function (e) {
+    if (!document.body.classList.contains("s-review") || !RV) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); var n = RV.idx + (e.key === "ArrowRight" ? 1 : -1); if (n >= 0 && n < S.test.questions.length) showReview(n); return; }
+    if (/^[0-9]$/.test(e.key) || e.key === "Backspace" || e.key === "Delete" || e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  function showReview(i) {
+    if (!S.test) return closeAux();
+    var qs = S.test.questions, n = qs.length; i = Math.max(0, Math.min(i || 0, n - 1));
+    RV = { mode: "review", idx: i };
+    var q = qs[i], stageInner = el("div.stage-inner"), last = i === n - 1;
+    var tag = el("span.rv-tag", UI.icon("eye"), el("span.rv-tag-t", "Xem lại bài"));
+    var top = auxTop(tag, i, function (x) { return S.answers[x.id] !== undefined; }, function (k) { showReview(k); });
+    var prev = el("button.btn.back#rv-prev", { type: "button", disabled: i === 0, "aria-label": "Câu trước", on: { click: function () { showReview(i - 1); } } }, UI.icon("back"));
+    var count = el("span.rv-count", (i + 1) + " / " + n);
+    var nxt = last ? el("button.btn.primary.big.rv-next.rv-fin#rv-next", { type: "button", on: { click: closeAux } }, "Xem xong ", UI.icon("check"))
+      : el("button.btn.primary.big.rv-next#rv-next", { type: "button", "aria-label": "Câu sau", on: { click: function () { showReview(i + 1); } } }, "Câu sau ", UI.icon("next"));
+    var quit = el("button.btn.ghost.to-end.rv-quit#rv-quit", { type: "button", "aria-label": "Thoát xem lại", on: { click: closeAux } }, UI.icon("close"), el("span.to-end-t", "Thoát"));
+    var foot = el("footer.footbar.rv-foot", prev, quit, el("div.foot-right", count, nxt));
+    screen("s-test in-test s-review", el("div.test-screen", top, el("main.stage", stageInner), foot));
+    var answer = S.answers[q.id];
+    var inst = (window.Canh && Canh.mount(q, stageInner, answer, { keyboard: false })) || QTypes.mount(q, stageInner, answer, { readOnly: true, keyboard: false });
+    S.inst = inst;
+    if (answer === undefined) stageInner.classList.add("rv-blank");
+    addSpeak(stageInner, q); setTimeout(function () { if (S.inst === inst) addSpeak(stageInner, q); }, 400);
+    lockView(stageInner);
+    auxLive();
+  }
+
+  function showReplay(i) {
+    if (!S.test || !RV || RV.mode !== "replay") RV = { mode: "replay", idx: 0, answers: {} };
+    var qs = S.test.questions, n = qs.length; i = Math.max(0, Math.min(i || 0, n - 1));
+    RV.idx = i;
+    var q = qs[i], stageInner = el("div.stage-inner");
+    var xong = el("button.btn.primary.big.xong", { type: "button" }, "Xong ", UI.icon("check"));
+    var later = el("button.btn.ghost.later", { type: "button", on: { click: function () { after(); } } }, "Để sau ", UI.icon("next"));
+    var back = el("button.btn.back", { type: "button", disabled: i === 0, "aria-label": "Câu trước", on: { click: function () { showReplay(i - 1); } } }, UI.icon("back"));
+    var stop = el("button.btn.ghost.to-end.rp-stop#rp-stop", { type: "button", "aria-label": "Dừng chơi", on: { click: closeAux } }, UI.icon("close"), el("span.to-end-t", "Dừng"));
+    var tag = el("span.rv-tag.rp-tag", UI.icon("play"), el("span.rv-tag-t", "Chơi lại – không tính điểm"));
+    var top = auxTop(tag, i, function (x) { return RV.answers[x.id] !== undefined; }, function (k) { showReplay(k); });
+    var foot = el("footer.footbar.rp-foot", back, stop, el("div.foot-right", later, xong));
+    screen("s-test in-test s-replay", el("div.test-screen", top, el("main.stage", stageInner), foot));
+    var inst = (window.Canh && Canh.mount(q, stageInner, RV.answers[q.id], { onChange: refresh })) || QTypes.mount(q, stageInner, RV.answers[q.id], { onChange: refresh });
+    S.inst = inst;
+    function refresh() { addSpeak(stageInner, q); var okv = inst.isComplete(); xong.disabled = !okv; later.classList.toggle("hidden", okv); }
+    refresh();
+    if (q.audio) setTimeout(function () { if (S.inst === inst && RV) Voice.play(q, false); }, 300);
+    function after() { if (!RV || S.inst !== inst) return; if (i < n - 1) showReplay(i + 1); else closeAux(); }
+    xong.addEventListener("click", function () {
+      if (!inst.isComplete() || xong.classList.contains("sent") || !RV) return;
+      RV.answers[q.id] = inst.getValue();   // chỉ trong trang: không saveLocal, không send, không chấm
+      xong.classList.add("sent"); snd("done"); Voice.stop();
+      var scr = app.querySelector(".test-screen");
+      if (!window.Canh || !scr) return after();
+      Canh.reward(scr, inst.view || stageInner.querySelector(".qview"), xong, function () { if (scr.isConnected) after(); });
+    });
+    auxLive();
+  }
   var MG_ICON = {
     pairs: '<svg viewBox="0 0 24 24"><path d="M8 3.2l1.6 3.4 3.7.4-2.8 2.5.8 3.6L8 11.3l-3.3 1.8.8-3.6L2.7 7l3.7-.4z" fill="currentColor"/><path d="M16 10.2l1.6 3.4 3.7.4-2.8 2.5.8 3.6-3.3-1.8-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="currentColor"/></svg>',
     seq: '<svg viewBox="0 0 24 24"><circle cx="4" cy="15" r="2.6" fill="currentColor"/><circle cx="11" cy="15" r="2.6" fill="currentColor"/><circle cx="18" cy="15" r="2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.4 1.8"/><path d="M11 3.5c2 1.6 2.8 3.6 2.8 6l-1.2 1.6h-3.2l-1.2-1.6c0-2.4.8-4.4 2.8-6z" fill="currentColor"/></svg>'
@@ -1000,13 +1116,14 @@
     card.querySelector(".time-num").textContent = "Làm trong " + mins + " phút";
     card.dataset.stars = r.final ? r.stars : "";
   }
-  function showEnd() {
+  function showEnd(again) {   // again = quay lại từ Xem lại bài (#83) – không hát lời khen lần nữa
     S.ended = S.ended || S.phase === "ended";
+    RV = null;
     var ring = UI.ring("static"); ring._set(0.72);
     screen("s-done", el("div.center-screen.s-done-c", land(),
       el("div.wait-card.praise-card", el("div.praise-stars"), el("h1"), el("p.praise-line"), el("span.time-chip", ring, el("span.time-num")),
-        PREVIEW ? null : el("div.end-actions", homeBtn()))));
-    praiseSung = false;
+        PREVIEW ? null : el("div.end-actions", HOME ? againBtns(false) : null, homeBtn()))));   // #83: bài về nhà – thêm "Xem lại bài"
+    if (again !== true) praiseSung = false;
     if (praiseTimer) clearTimeout(praiseTimer);
     praiseTimer = setTimeout(function () { praiseTimer = null; if (!S.praise || starsFor(S.praise.nCorrect, S.praise.nQuestions || 1) == null) { S.praiseGaveUp = true; paintPraise(); } }, 9000);
     paintPraise();

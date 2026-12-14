@@ -6,7 +6,13 @@
    · Bên phải (đt dọc: dưới): 🍎 = ☐ · 🍊 = ☐ · 🍍 = ☐ + bàn phím số (lõi #71 def.num – gõ số lớp 1 như mọi câu).
    · Ô đang gõ → mọi quả cùng loại trong cảnh sáng lên. Chạm một quả trong cảnh → gõ vào ô của quả đó. Chạm dòng → ô dòng đó.
    · Không báo đúng/sai. ↻: chỉ bỏ sáng, về ô đầu (số đã gõ giữ – như các câu gõ số). Sau Xong: các quả nảy lần lượt.
-   CSS riêng (style id "do-qua-76") – không dùng chung CSS của #71 (Terminal khác đang sửa). */
+   CSS riêng (style id "do-qua-76") – không dùng chung CSS của #71 (Terminal khác đang sửa).
+   · #83 (M30.3, D82 – cô muốn CÓ CÁI CÂN): dưới 3 dòng phép tính hình là CÂN ĐĨA (dáng như kind balance câu 9) + KHAY 3 loại quả (táo, cam, dứa).
+     Bấm–bấm (hoặc kéo) một quả trong khay → quả mới nhấc lên → bấm đĩa trái / phải = đặt lên (mỗi đĩa tối đa 8 quả, mỗi loại bao nhiêu cũng được).
+     Quả trên đĩa: bấm → nhấc → bấm đĩa kia = chuyển đĩa · bấm chỗ khác = trả về khay. "Nặng" của mỗi quả = giá của nó, KHÔNG hiện số:
+     máy tự giải từ 3 dòng phép tính của đề (không thêm đáp án vào đề; play.weights {tao:3,…} nếu muốn đặt tay; giải không ra → không có cân).
+     Cân nghiêng CỐ ĐỊNH ±9° về bên nặng hơn (như câu 9 – không đoán số qua độ nghiêng); hai đĩa bằng nhau (có quả) → nằm ngang + đòn cân sáng xanh.
+     ↻ = dọn cân (quả về khay), số đã gõ giữ nguyên. Cân là giấy nháp: không lưu, không gửi, không chấm. */
 (function () {
   "use strict";
   var INK = "#361D46";
@@ -63,8 +69,156 @@
   var ALIAS = { apple: "tao", orange: "cam", pineapple: "dua", thom: "dua", khom: "dua" };
   function fk(k) { k = String(k || "").toLowerCase(); return FRUIT[k] ? k : ALIAS[k] || null; }
 
+  function rowsOf(P) { return (P.rows || []).map(function (r) { return { q: (r[0] || r.q || []).map(fk), sum: +(r[1] != null ? r[1] : r.sum) }; }); }
+  function kindsOf(q) { var P = q.play || {}; return (q.blanks || []).map(function (b, i) { return fk(b.id) || fk((P.ask || [])[i]); }); }
+  /* #83: "nặng" mỗi quả cho cân = nghiệm của các dòng phép tính (khử Gauss); sai / thiếu dòng → null (không có cân) */
+  function weightsOf(q) {
+    var P = q.play || {}, ks = kindsOf(q);
+    if (P.balance === false || !ks.length || ks.some(function (k) { return !k; })) return null;
+    if (P.weights && typeof P.weights === "object") { var w0 = {}; ks.forEach(function (k) { w0[k] = +P.weights[k]; }); return ks.every(function (k) { return w0[k] > 0; }) ? w0 : null; }
+    var rows = rowsOf(P), n = ks.length;
+    if (rows.length < n || rows.some(function (r) { return isNaN(r.sum) || r.q.some(function (k) { return ks.indexOf(k) < 0; }); })) return null;
+    var M = rows.map(function (r) { var v = ks.map(function (k) { return r.q.filter(function (x) { return x === k; }).length; }); v.push(r.sum); return v; });
+    for (var c = 0; c < n; c++) {
+      var pv = -1; for (var i = c; i < M.length; i++) if (Math.abs(M[i][c]) > 1e-9) { pv = i; break; }
+      if (pv < 0) return null;
+      var t = M[c]; M[c] = M[pv]; M[pv] = t;
+      var d = M[c][c]; M[c] = M[c].map(function (x) { return x / d; });
+      for (var j = 0; j < M.length; j++) if (j !== c && Math.abs(M[j][c]) > 1e-12) { var f = M[j][c]; M[j] = M[j].map(function (x, k) { return x - f * M[c][k]; }); }
+    }
+    var w = {}; ks.forEach(function (k, i) { w[k] = Math.round(M[i][n] * 1000) / 1000; });
+    var ok = ks.every(function (k) { return w[k] > 0; }) && rows.every(function (r) { return Math.abs(r.q.reduce(function (a, k) { return a + w[k]; }, 0) - r.sum) < 1e-6; });
+    return ok ? w : null;
+  }
+
+  /* ---------- #83: CÂN ĐĨA + KHAY QUẢ (phần dưới cảnh, y 266–616; dáng như kind balance câu 9) ---------- */
+  function balance(K, kinds, W8) {
+    var el = K.el, svg = K.svg, PV = { x: 300, y: 330 }, HALF = 150, RIM = 92, MAXP = 8, GAPX = 36, GAPY = 30;
+    el("rect", { x: 14, y: 266, width: 572, height: 348, rx: 22, fill: "#FFF1DC", stroke: "#EBD9BC", "stroke-width": 2.5, "data-bg": 1 }, svg);
+    el("rect", { x: 70, y: 520, width: 460, height: 10, rx: 5, fill: "--p-shelf", "data-bg": 1 }, svg);   // mặt đất
+    el("polygon", { points: "300,488 262,520 338,520", fill: "--p-ink" }, svg);
+    el("rect", { x: 294, y: 330, width: 12, height: 166, rx: 4, fill: "--p-ink" }, svg);
+    var halo = el("rect", { x: 136, y: 314, width: 328, height: 32, rx: 16, fill: "#7CF2A0", opacity: 0, "pointer-events": "none" }, svg);   // thăng bằng → sáng
+    var beam = el("rect", { x: 150, y: 324, width: 300, height: 12, rx: 6, fill: "--p-ink" }, svg);
+    var pivot = el("circle", { cx: 300, cy: 330, r: 12, fill: "--c-yel" }, svg);
+    var bowl = "M-88 " + RIM + " H88 Q76 " + (RIM + 24) + " 0 " + (RIM + 24) + " Q-76 " + (RIM + 24) + " -88 " + RIM + "Z";
+    var pans = {};
+    ["L", "R"].forEach(function (sd) {
+      var g = el("g", { "class": "dq-pan", "data-side": sd }, svg);
+      el("path", { d: "M0 0 V12 M-84 " + RIM + " V30 L0 12 L84 30 V" + RIM, fill: "none", stroke: "--p-ink", "stroke-width": 3, "stroke-linejoin": "round" }, g);
+      el("path", { d: bowl, fill: "--p-pan", stroke: "--p-pan-d", "stroke-width": 2 }, g);
+      el("path", { d: "M-100 20 H100 V" + (RIM + 34) + " H-100Z", fill: "transparent", "class": "pl-hit" }, g);   // bấm cả vùng đĩa
+      pans[sd] = { g: g };
+    });
+    /* khay: mỗi loại một đống 3 quả – lấy bao nhiêu cũng được */
+    el("rect", { x: 92, y: 540, width: 416, height: 66, rx: 18, fill: "#F3E2B8", stroke: "#C9A869", "stroke-width": 3, "data-bg": 1 }, svg);
+    var layer = null, on = { L: [], R: [] }, fly = [], ghost = null, ang = 0, PP = { L: { x: PV.x - HALF, y: PV.y }, R: { x: PV.x + HALF, y: PV.y } };
+    var src = kinds.map(function (k, i) {
+      var x = 300 + (i - (kinds.length - 1) / 2) * 130, y = 574;
+      var g = el("g", { "class": "dq-src", "data-k": k, "data-ov": "khay-" + k, role: "button", "aria-label": k, transform: "translate(" + x + " " + y + ")" }, svg);
+      [[-21, 8], [21, 8], [0, -9]].forEach(function (d) { var a = el("g", { transform: "translate(" + d[0] + " " + d[1] + ") scale(0.6)" }, g); FRUIT[k](el, a); });
+      el("rect", { x: -58, y: -34, width: 116, height: 66, fill: "transparent", "class": "pl-hit" }, g);
+      var o = { k: k, g: g, x: x, y: y - 4 };
+      K.drag(g, {
+        carry: true,   // bấm–bấm (lõi #77): bấm khay → quả mới nhấc lên (chuột: theo con trỏ) → bấm đĩa = đặt lên; bấm chỗ khác / bấm lại khay → quả về khay
+        start: function (p0) { var c = mk(k); c.drag = true; c.x = c.px = p0.x; c.y = c.py = p0.y - 6; put(c); ghost = c; return c.g; },
+        move: function (p) { if (ghost) { ghost.px = p.x; ghost.py = p.y - 6; } },
+        drop: function (p) { var c = ghost; ghost = null; if (c) { c.drag = false; land(c, panAt(p), o); } },
+        tap: function () { var c = mk(k); c.x = o.x; c.y = o.y; land(c, sum("L") <= sum("R") ? "L" : "R", o); }   // (lớp 3 – không dùng) chạm = đặt lên đĩa nhẹ hơn
+      });
+      return o;
+    });
+    layer = el("g", { "class": "dq-bal" }, svg);   // quả trên cân nằm trên cùng
+    function mk(k) {
+      var g = el("g", { "class": "dq-w", "data-k": k }, layer);
+      el("circle", { r: 19, fill: "transparent", "class": "pl-hit" }, g);
+      var art = el("g", { transform: "scale(0.56)" }, g); FRUIT[k](el, art);
+      return { k: k, g: g, art: art, x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, drag: false, bound: false };
+    }
+    function put(c) { c.g.setAttribute("transform", "translate(" + c.x.toFixed(1) + " " + c.y.toFixed(1) + ")"); }
+    function sum(sd) { return on[sd].reduce(function (a, c) { return a + W8[c.k]; }, 0); }
+    function sideOf(c) { return on.L.indexOf(c) >= 0 ? "L" : on.R.indexOf(c) >= 0 ? "R" : null; }
+    function panAt(p) {
+      var best = null, bd = 1e9;
+      ["L", "R"].forEach(function (sd) { var d = Math.hypot(p.x - PP[sd].x, p.y - (PP[sd].y + RIM - 24)); if (d < bd) { bd = d; best = sd; } });
+      return bd < 112 ? best : null;
+    }
+    function srcOf(k) { return src.filter(function (o) { return o.k === k; })[0]; }
+    function goBack(c) {   // về khay rồi biến
+      var o = srcOf(c.k); c.drag = false; c.tx = o.x; c.ty = o.y; c.g.style.pointerEvents = "none"; fly.push(c);
+      K.later(function () { c.g.style.transition = "opacity .2s"; c.g.style.opacity = "0"; }, 300);
+      K.later(function () { var i = fly.indexOf(c); if (i >= 0) fly.splice(i, 1); if (c.g.parentNode) c.g.parentNode.removeChild(c.g); }, 520);
+    }
+    function land(c, sd, o) {
+      if (!sd) { goBack(c); return; }
+      if (on[sd].length >= MAXP) { K.pop(pans[sd].g.lastChild.previousSibling); goBack(c); return; }   // đĩa đầy → quả về khay
+      on[sd].push(c); bind(c); if (o) K.pop(o.g);
+    }
+    function bind(c) {
+      if (c.bound) return; c.bound = true;
+      K.drag(c.g, {
+        carry: true,   // quả trên đĩa: bấm → nhấc → bấm đĩa kia = chuyển · bấm ngoài đĩa = về khay · bấm lại = hủy
+        start: function () { c.drag = true; c.px = c.x; c.py = c.y; K.top(c.g); c.art.setAttribute("transform", "scale(0.66)"); return c.g; },
+        move: function (p) { c.px = p.x; c.py = p.y - 6; },
+        drop: function (p) {
+          c.drag = false; c.art.setAttribute("transform", "scale(0.56)");
+          var to = panAt(p), from = sideOf(c);
+          if (to === from) return;
+          if (from) on[from].splice(on[from].indexOf(c), 1);
+          if (!to) { goBack(c); return; }
+          if (on[to].length >= MAXP) { if (from) on[from].push(c); return; }
+          on[to].push(c);
+        },
+        cancel: function () { c.drag = false; c.art.setAttribute("transform", "scale(0.56)"); },
+        tap: function () { var f = sideOf(c); if (f) on[f].splice(on[f].indexOf(c), 1); goBack(c); }
+      });
+    }
+    function step(dt, snap) {
+      var L = sum("L"), R = sum("R"), tg = L === R ? 0 : (R > L ? 9 : -9), f = Math.min(1, 0.12 * dt / 16);
+      ang = K.reduced || snap ? tg : ang + (tg - ang) * f;
+      if (Math.abs(tg - ang) < 0.01) ang = tg;
+      var a = ang * Math.PI / 180, rot = "rotate(" + ang.toFixed(3) + " " + PV.x + " " + PV.y + ")", lit = L === R && L > 0;
+      beam.setAttribute("transform", rot); halo.setAttribute("transform", rot); halo.setAttribute("opacity", lit ? 0.8 : 0);
+      pivot.style.fill = lit ? "var(--c-green)" : "var(--c-yel)";
+      PP = { L: { x: PV.x - HALF * Math.cos(a), y: PV.y - HALF * Math.sin(a) }, R: { x: PV.x + HALF * Math.cos(a), y: PV.y + HALF * Math.sin(a) } };
+      ["L", "R"].forEach(function (sd) {
+        pans[sd].g.setAttribute("transform", "translate(" + PP[sd].x.toFixed(2) + " " + PP[sd].y.toFixed(2) + ")");
+        var list = on[sd].filter(function (c) { return !c.drag; });
+        list.forEach(function (c, j) {
+          var row = Math.floor(j / 4), inRow = Math.min(4, list.length - row * 4), col = j % 4;
+          c.tx = PP[sd].x + (col - (inRow - 1) / 2) * GAPX; c.ty = PP[sd].y + RIM - 17 - row * GAPY;
+        });
+      });
+      var g2 = Math.min(1, 0.22 * dt / 16);
+      on.L.concat(on.R, fly, ghost ? [ghost] : []).forEach(function (c) {
+        if (c.drag) { c.x = c.px; c.y = c.py; }
+        else if (K.reduced || snap) { c.x = c.tx; c.y = c.ty; }
+        else { c.x += (c.tx - c.x) * g2; c.y += (c.ty - c.y) * g2; if (Math.abs(c.tx - c.x) < 0.05) c.x = c.tx; if (Math.abs(c.ty - c.y) < 0.05) c.y = c.ty; }
+        put(c);
+      });
+    }
+    K.frame(step);
+    svg.style.touchAction = "none";
+    return {
+      cues: src.map(function (o) { return o.g; }),
+      clear: function (first) {   // ↻ = dọn cân: quả về khay
+        if (K.uncarry) K.uncarry();
+        on.L.splice(0).concat(on.R.splice(0)).forEach(function (c) { if (first) { if (c.g.parentNode) c.g.parentNode.removeChild(c.g); } else goBack(c); });
+        if (first) { ang = 0; step(16, true); }
+      },
+      played: function () { K.pop(pivot); },
+      state: function () {
+        var pos = function (c) { return { k: c.k, x: Math.round(c.x), y: Math.round(c.y) }; };
+        return { L: on.L.map(function (c) { return c.k; }), R: on.R.map(function (c) { return c.k; }), sumL: sum("L"), sumR: sum("R"), ang: +ang.toFixed(2),
+          lit: +halo.getAttribute("opacity") > 0, pans: { L: { x: +PP.L.x.toFixed(1), y: +(PP.L.y + RIM - 24).toFixed(1) }, R: { x: +PP.R.x.toFixed(1), y: +(PP.R.y + RIM - 24).toFixed(1) } },
+          src: src.map(function (o) { return { k: o.k, x: o.x, y: o.y }; }), onPan: on.L.concat(on.R).map(pos), w: W8 };
+      }
+    };
+  }
+
   Play.register("do_qua", {
     W: 600, H: 400, num: true,
+    size: function (q) { return weightsOf(q) ? { W: 600, H: 620 } : { W: 600, H: 400 }; },   // #83: có cân → cảnh cao hơn (3 dòng trên, cân + khay dưới)
     build: function (K) {
       K.style("do-qua-76", CSS);
       var el = K.el, svg = K.svg, P = K.play, h = K.h, bl = K.q.blanks || [];
@@ -74,24 +228,26 @@
       var kinds = bl.map(function (b, i) { return fk(b.id) || fk((P.ask || [])[i]); });
       if (kinds.some(function (k) { return !k; })) throw new Error("do_qua: ô không rõ quả");
 
-      el("rect", { x: 0, y: 0, width: 600, height: 400, fill: "#FFF8EC", "data-bg": 1 }, svg);
-      /* 3 dòng: quả + quả (+ quả) = số. Mỗi quả có quầng sáng (ô của quả đó đang gõ → sáng) */
-      var fruits = [], FW = 84, PW = 46, EQ = 50, NW = 70, rowH = 400 / rowsP.length;
+      var WTS = weightsOf(K.q), HH = WTS ? 620 : 400, TOPH = WTS ? 258 : 400;
+      el("rect", { x: 0, y: 0, width: 600, height: HH, fill: "#FFF8EC", "data-bg": 1 }, svg);
+      /* 3 dòng: quả + quả (+ quả) = số. Mỗi quả có quầng sáng (ô của quả đó đang gõ → sáng). #83: có cân → 3 dòng gọn ở phần trên */
+      var fruits = [], SC = WTS ? 1 : 1.2, FW = WTS ? 76 : 84, PW = WTS ? 40 : 46, EQ = WTS ? 44 : 50, NW = WTS ? 62 : 70, rowH = TOPH / rowsP.length, FS = WTS ? 38 : 44, NS2 = WTS ? 42 : 48;
       rowsP.forEach(function (r, ri) {
-        var y = rowH * (ri + 0.5), wTot = r.q.length * FW + (r.q.length - 1) * PW + EQ + NW, x = 300 - wTot / 2;
-        el("rect", { x: 300 - wTot / 2 - 18, y: y - rowH / 2 + 8, width: wTot + 36, height: rowH - 16, rx: 22, fill: "#fff", stroke: "#EBD9BC", "stroke-width": 2.5, "data-bg": 1 }, svg);
+        var CX = WTS ? 345 : 300;   // #83: có cân → dời 3 dòng sang phải một chút, nút ↻ góc trái trên không đè quả (màn điện thoại)
+        var y = rowH * (ri + 0.5), wTot = r.q.length * FW + (r.q.length - 1) * PW + EQ + NW, x = CX - wTot / 2;
+        el("rect", { x: CX - wTot / 2 - 18, y: y - rowH / 2 + 8, width: wTot + 36, height: rowH - 16, rx: 22, fill: "#fff", stroke: "#EBD9BC", "stroke-width": 2.5, "data-bg": 1 }, svg);
         r.q.forEach(function (k, j) {
-          var cx = x + FW / 2, g = el("g", { "class": "dq-fruit", "data-ov": "qua-" + ri + "-" + j, "data-k": k, role: "button", "aria-label": k, transform: "translate(" + cx + " " + y + ") scale(1.2)" }, svg);
+          var cx = x + FW / 2, g = el("g", { "class": "dq-fruit", "data-ov": "qua-" + ri + "-" + j, "data-k": k, role: "button", "aria-label": k, transform: "translate(" + cx + " " + y + ") scale(" + SC + ")" }, svg);
           var halo = el("circle", { r: 33, fill: "#FCB515", opacity: 0 }, g);
           var body = el("g", {}, g); FRUIT[k](el, body);
           el("rect", { x: -34, y: -34, width: 68, height: 68, fill: "transparent", "class": "pl-hit" }, g);
           fruits.push({ k: k, g: g, halo: halo, body: body });
           K.drag(g, { tap: function () { var i = kinds.indexOf(k); if (i >= 0) panel.pick(i); K.pop(body); } });
           x += FW;
-          if (j < r.q.length - 1) { K.text(svg, x + PW / 2, y + 15, "+", { "font-size": 44, fill: INK }); x += PW; }
+          if (j < r.q.length - 1) { K.text(svg, x + PW / 2, y + FS * 0.34, "+", { "font-size": FS, fill: INK }); x += PW; }
         });
-        K.text(svg, x + EQ / 2, y + 15, "=", { "font-size": 44, fill: INK }); x += EQ;
-        K.text(svg, x + NW / 2, y + 16, String(r.sum), { "font-size": 48, fill: INK, "data-ov": "tong-" + ri });
+        K.text(svg, x + EQ / 2, y + FS * 0.34, "=", { "font-size": FS, fill: INK }); x += EQ;
+        K.text(svg, x + NW / 2, y + NS2 * 0.34, String(r.sum), { "font-size": NS2, fill: INK, "data-ov": "tong-" + ri });
       });
 
       /* bảng: 🍎 = ☐ · 🍊 = ☐ · 🍍 = ☐ + bàn phím (lõi) */
@@ -118,15 +274,18 @@
       K.num.on(function () { sync(); });
       K.on(K.numPad, "click", function () { setTimeout(sync, 0); });
       K.on(document, "keyup", function () { setTimeout(sync, 0); });
-      K.cue(fruits.map(function (f) { return f.body; }));
+      var bal = WTS ? balance(K, kinds, WTS) : null;
+      K.cue(fruits.map(function (f) { return f.body; }).concat(bal ? bal.cues : []));
       return {
-        reset: function (initial) { if (initial) { setTimeout(sync, 0); return; } panel.pick(0); },
+        reset: function (initial) { if (bal) bal.clear(!!initial); if (initial) { setTimeout(sync, 0); return; } panel.pick(0); },
         played: function () {
+          if (bal) bal.played();
           fruits.forEach(function (f, i) { K.later(function () { K.pop(f.body); }, i * 90); });
           nodes.forEach(function (n, j) { K.later(function () { n.classList.remove("dq-pop"); void n.offsetWidth; n.classList.add("dq-pop"); }, j * 70); });
         },
         state: function () {
-          return { cur: cur, kinds: kinds, rows: rowsP, fruits: fruits.map(function (f) { var m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(f.g.getAttribute("transform")); return { k: f.k, x: +m[1], y: +m[2], lit: +f.halo.getAttribute("opacity") > 0 }; }) };
+          return { cur: cur, kinds: kinds, rows: rowsP, fruits: fruits.map(function (f) { var m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(f.g.getAttribute("transform")); return { k: f.k, x: +m[1], y: +m[2], lit: +f.halo.getAttribute("opacity") > 0 }; }),
+            bal: bal ? bal.state() : null };
         }
       };
     }

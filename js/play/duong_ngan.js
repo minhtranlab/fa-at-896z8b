@@ -17,7 +17,11 @@
      Thả thước ở VÙNG DƯỚI bản đồ (dưới đường thấp nhất) hoặc xa mọi đoạn → thước về chỗ cũ (nằm ngang dưới bản đồ).
      BẤM–BẤM (lõi #77): bấm thước → thước nhấc lên (chuột: theo con trỏ) → bấm gần đoạn = đặt lên đoạn; bấm vùng dưới = cất thước; bấm lại thước = hủy.
      Bảng trả lời theo thứ tự: xe vàng = ☐ · xe xanh = ☐ · dòng "Xe buýt nào đi quãng đường ngắn hơn?" + NÚT LOA (play.ask.audio, mp3 gTTS) · 2 hình xe.
-     Sau Xong: 2 xe chạy TỪ TỪ A → B theo đường của mình, CÙNG tốc độ (xe đường ngắn về trước), ~3,5 s; played() trả số ms để lõi chờ xem hết rồi mới sang câu. */
+     Sau Xong: 2 xe chạy TỪ TỪ A → B theo đường của mình, CÙNG tốc độ (xe đường ngắn về trước), ~3,5 s; played() trả số ms để lõi chờ xem hết rồi mới sang câu.
+   · #83 (M30.2, D82): thả thước → thước bay dọc đoạn gần nhất nhưng vạch 0 LỆCH đầu đoạn 0,6–1,2 vạch (ngẫu nhiên, lùi hoặc tiến) – như bài thước
+     lớp 3, con phải tự dịch cho trùng. Thước đang nằm trên đoạn: kéo (hoặc bấm thước → bấm chỗ khác) = TRƯỢT DỌC ĐOẠN (chỉ theo đoạn); kéo xa
+     khỏi đoạn (> 70) mới nhấc ra khỏi đoạn như cũ. Lệch < 0,15 vạch → HÍT VÀO (trùng hẳn), đoạn sáng rõ + chấm xanh ở vạch 0.
+     Ô số gõ được bất cứ lúc nào; chấm không đổi (số đo trên bản đồ vẫn là nháp). */
 (function () {
   "use strict";
   var W = 600, H = 420, INK = "#361D46", OUT = 40;   // #76: ô số đo cách đường 40 (cũ 30) – xa thước
@@ -133,7 +137,9 @@
         faces[sd] = { g: fg, lab: lab, cy: sd === "up" ? -21.5 : 23.5 };
       });
       var rHit = el("rect", { x: -16, y: -60, width: LEN * U + 32, height: 76, fill: "transparent", "class": "pl-hit" }, rg);   // #76: vùng cầm to hơn (thân thước 34)
-      var ru = { x: HOME.x, y: HOME.y, a: 0, tx: HOME.x, ty: HOME.y, ta: 0, drag: false, on: null, grab: null, last: null, side: "up", flip: false, prev: null };
+      var ru = { x: HOME.x, y: HOME.y, a: 0, tx: HOME.x, ty: HOME.y, ta: 0, drag: false, on: null, grab: null, last: null, side: "up", flip: false, prev: null,
+        seg: null, off: 0, lock: false, slide: null, ptype: "" };   // #83: seg = đoạn thước đang nằm {s, e, ux, uy} · off = vạch 0 cách đầu đoạn · slide = đang trượt dọc đoạn
+      var zero = el("circle", { cx: 0, cy: 0, r: 8, fill: "#2FD06A", stroke: "#fff", "stroke-width": 2.5, opacity: 0, "pointer-events": "none", "data-ov": "vach-0" }, rg);   // #83: vạch 0 trùng đầu đoạn → chấm xanh
       rLab = faces.up.lab;
       function setSide(sd) {
         ru.side = sd; faces.up.g.style.display = sd === "up" ? "" : "none"; faces.down.g.style.display = sd === "down" ? "" : "none";
@@ -150,21 +156,46 @@
       /* #76: điểm cầm tính theo TOẠ ĐỘ TRÊN THƯỚC (lx, ly) lúc chạm – kéo: đặt thước sao cho điểm đó luôn ở dưới ngón tay (giữ góc thước) */
       function toLocal(p) { var r = ru.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), dx = p.x - ru.x, dy = p.y - ru.y; return { x: dx * c + dy * sn, y: -dx * sn + dy * c }; }
       function follow(p) { var r = ru.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), g = ru.grab; ru.x = ru.tx = p.x - (g.x * c - g.y * sn); ru.y = ru.ty = p.y - (g.x * sn + g.y * c); }
-      K.on(rg, "pointerdown", function (e) { ru.grab = toLocal(K.pt(e)); }, true);   // nhớ điểm cầm NGAY lúc chạm
+      K.on(rg, "pointerdown", function (e) { ru.grab = toLocal(K.pt(e)); ru.ptype = e.pointerType || "mouse"; }, true);   // nhớ điểm cầm NGAY lúc chạm
       K.drag(rg, {
-        start: function (p0) { K.select(null); ru.prev = { x: ru.tx, y: ru.ty, a: ru.ta, on: ru.on, side: ru.side, flip: ru.flip }; ru.drag = true; if (!ru.grab) ru.grab = toLocal(p0); ru.last = p0; setOn(null); K.top(rg); follow(p0); },
-        move: function (p) { ru.last = p; follow(p); },
-        drop: function () { ru.drag = false; var p = ru.last || { x: ru.x, y: ru.y }; ru.grab = null; ru.last = null; snapNear(p); },
+        start: function (p0) {
+          K.select(null); ru.prev = { x: ru.tx, y: ru.ty, a: ru.ta, on: ru.on, side: ru.side, flip: ru.flip, seg: ru.seg, off: ru.off }; ru.drag = true; if (!ru.grab) ru.grab = toLocal(p0); ru.last = p0;
+          /* #83: thước đang nằm trên đoạn → TRƯỢT DỌC ĐOẠN (giữ đoạn, chỉ đổi chỗ vạch 0); chạm (bấm–bấm) thì cú nhích "nổi lên" đầu tiên bỏ qua */
+          if (ru.on && ru.seg) { ru.slide = { p0: p0, off0: ru.off, skip: K.carrying && ru.ptype !== "mouse" && ru.ptype !== "pen" }; K.top(rg); return; }
+          ru.slide = null; setOn(null); K.top(rg); follow(p0);
+        },
+        move: function (p) {
+          ru.last = p;
+          var sl = ru.slide;
+          if (sl) {
+            if (sl.skip) { sl.skip = false; return; }
+            /* còn trượt khi: tay không rời xa đoạn theo chiều vuông góc (> 60 so với lúc cầm) và không gần hẳn một đoạn KHÁC hơn đoạn đang nằm */
+            var g = ru.seg, perp = Math.abs((p.x - sl.p0.x) * g.uy - (p.y - sl.p0.y) * g.ux), dCur = dExt(p, ru.on), dOth = 1e9;
+            segs.forEach(function (x) { if (x !== ru.on) dOth = Math.min(dOth, dSeg(p, x)); });
+            var raw = sl.off0 + (p.x - sl.p0.x) * g.ux + (p.y - sl.p0.y) * g.uy;   // trượt quá 3 vạch khỏi đầu đoạn → coi như kéo thước đi chỗ khác
+            if (perp <= 60 && Math.abs(raw) <= 3 * U && !(dOth < 30 && dOth + 8 < dCur)) { setOff(raw, true); return; }
+            ru.slide = null; setOn(null);   // kéo xa khỏi đoạn / sang đoạn khác → nhấc thước ra (như cũ)
+          }
+          follow(p);
+        },
+        drop: function () {
+          ru.drag = false; var p = ru.last || { x: ru.x, y: ru.y }; ru.grab = null; ru.last = null;
+          if (ru.slide) { ru.slide = null; if (ru.on) activate(ru.on.cell); return; }   // #83: trượt xong – thước ở lại đoạn
+          snapNear(p);
+        },
         carry: true,   // #77 bấm–bấm (lõi): hủy → thước về đúng chỗ trước khi nhấc
         /* chạm lại "chính thước" = chạm trúng THÂN thước (không phải vùng cầm trong suốt) và không sát một đoạn khác → hủy; còn lại = đặt */
         self: function (p) {
+          if (ru.slide) return Math.hypot(p.x - ru.slide.p0.x, p.y - ru.slide.p0.y) < 12;   // #83: đang trượt – chạm lại đúng chỗ vừa chạm = hủy; chạm chỗ khác = dịch thước
           var l = toLocal(p), inBody = l.x > -14 && l.x < LEN * U + 14 && (ru.side === "up" ? l.y > -38 && l.y < 4 : l.y > -4 && l.y < 38);
           if (!inBody) return false;
           var was = ru.prev && ru.prev.on; return !segs.some(function (s) { return s !== was && dSeg(p, s) < 22; });
         },
         cancel: function () {
-          var o = ru.prev; ru.drag = false; ru.grab = null; ru.last = null; if (!o) { goHome(); return; }
-          ru.tx = o.x; ru.ty = o.y; ru.ta = o.a; setSide(o.side); setOn(o.on, o.flip);
+          var o = ru.prev; ru.drag = false; ru.grab = null; ru.last = null; ru.slide = null; if (!o) { goHome(); return; }
+          ru.ta = o.a; setSide(o.side); setOn(o.on, o.flip);
+          if (o.on && o.seg) { ru.seg = o.seg; setOff(o.off, false); paintLock(); }
+          ru.tx = o.x; ru.ty = o.y;
         },
         tap: function (p) {
           if (K.sel !== "thuoc") { K.select("thuoc", rg); return; }
@@ -175,13 +206,17 @@
         }
       });
       K.onPlace(function (id, p) { if (id === "thuoc") snapNear(p); });   // #76: chạm thước → chạm chỗ nào → đoạn gần chỗ chạm nhất
-      function fits(s, from, sd) {
-        var to = from === s.a ? s.b : s.a, an = Math.atan2(to.y - from.y, to.x - from.x), c = Math.cos(an), sn = Math.sin(an), ok = true, k = sd === "down" ? -1 : 1;
-        [[-12, 6 * k], [LEN * U + 12, 6 * k], [-12, -40 * k], [LEN * U + 12, -40 * k]].forEach(function (v) {
+      function fits(s, from, sd, off) {
+        var to = from === s.a ? s.b : s.a, an = Math.atan2(to.y - from.y, to.x - from.x), c = Math.cos(an), sn = Math.sin(an), ok = true, k = sd === "down" ? -1 : 1, o = off || 0;
+        [[o - 12, 6 * k], [o + LEN * U + 12, 6 * k], [o - 12, -40 * k], [o + LEN * U + 12, -40 * k]].forEach(function (v) {
           var x = from.x + v[0] * c - v[1] * sn, y = from.y + v[0] * sn + v[1] * c;
           if (x < 4 || x > W - 4 || y < 4 || y > H - 4) ok = false;
         });
         return ok;
+      }
+      function dExt(p, s) {   // #83: khoảng cách tới đoạn kéo dài thêm 3 vạch mỗi đầu (chỗ thước được trượt)
+        var dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, L = Math.hypot(dx, dy), e = 3 * U / L, t = Math.max(-e, Math.min(1 + e, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(p.x - s.a.x - t * dx, p.y - s.a.y - t * dy);
       }
       function dSeg(p, s) {
         var dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, t = Math.max(0, Math.min(1, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / (dx * dx + dy * dy)));
@@ -209,14 +244,34 @@
         putOn(orient(s0));
       }
       function goHome() { ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = ru.a + (((0 - ru.a) % 360 + 540) % 360 - 180); setSide("up"); setOn(null); }
+      /* #83: vạch 0 lệch đầu đoạn 0,6–1,2 vạch (lùi hoặc tiến – chiều nào thước còn nằm gọn trong cảnh) */
       function putOn(best) {
-        ru.tx = best.e.x; ru.ty = best.e.y; ru.ta = ru.a + (((best.an - ru.a) % 360 + 540) % 360 - 180);
-        setSide(best.side); setOn(best.s, best.flip);
+        var mag = (0.6 + Math.random() * 0.6) * U, sg = Math.random() < 0.5 ? -1 : 1;
+        if (!fits(best.s, best.e, best.side, sg * mag) && fits(best.s, best.e, best.side, -sg * mag)) sg = -sg;
+        var r = best.an * Math.PI / 180;
+        ru.seg = { s: best.s, e: best.e, ux: Math.cos(r), uy: Math.sin(r) };
+        ru.ta = ru.a + (((best.an - ru.a) % 360 + 540) % 360 - 180);
+        setSide(best.side); setOff(sg * mag, false); setOn(best.s, best.flip);
+      }
+      /* đặt vạch 0 cách đầu đoạn `off` (đơn vị cảnh, + = về phía đầu kia của đoạn) · |off| < 0,15 vạch → hít vào 0 */
+      function setOff(off, now) {
+        var g = ru.seg; if (!g) return;
+        off = Math.max(-2.5 * U, Math.min(2.5 * U, off));
+        var lock = Math.abs(off) < 0.15 * U; if (lock) off = 0;
+        ru.off = off; ru.tx = g.e.x + g.ux * off; ru.ty = g.e.y + g.uy * off;
+        if (now) { ru.x = ru.tx; ru.y = ru.ty; }
+        if (lock !== ru.lock) { ru.lock = lock; paintLock(); }
+      }
+      function paintLock() {
+        segs.forEach(function (x) { x.glow.setAttribute("opacity", x === ru.on ? (ru.lock ? 0.95 : 0.32) : 0); });
+        zero.setAttribute("opacity", ru.on && ru.lock ? 1 : 0);
       }
       /* #76: flip = thước phải nằm phía ngoài (phía trong không đủ chỗ cho thước 13 vạch) → ô số của đoạn đó trượt vào phía trong, không bị đè */
       function setOn(s, flip) {
         ru.on = s; ru.flip = !!(s && flip);
-        segs.forEach(function (x) { x.glow.setAttribute("opacity", x === s ? 0.9 : 0); var p = x === s && flip ? x.pIn : x.pOut; if (x.cell.m.tx !== p.x || x.cell.m.ty !== p.y) x.cell.m.to(p.x, p.y, { arc: 0 }); });
+        if (!s) { ru.seg = null; ru.off = 0; ru.lock = false; }
+        segs.forEach(function (x) { var p = x === s && flip ? x.pIn : x.pOut; if (x.cell.m.tx !== p.x || x.cell.m.ty !== p.y) x.cell.m.to(p.x, p.y, { arc: 0 }); });
+        paintLock();
         if (s) activate(s.cell);
       }
 
@@ -302,7 +357,7 @@
       return {
         reset: function (initial) {
           K.select(null);
-          ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = 0; ru.drag = false; ru.prev = null; setSide("up"); if (initial) { ru.x = HOME.x; ru.y = HOME.y; ru.a = 0; paintRuler(); }
+          ru.tx = HOME.x; ru.ty = HOME.y; ru.ta = 0; ru.drag = false; ru.prev = null; ru.slide = null; setSide("up"); if (initial) { ru.x = HOME.x; ru.y = HOME.y; ru.a = 0; paintRuler(); }
           setOn(null);
           cells.forEach(function (c) { if (c.map) { c.value = ""; K.blink(c.r, false); paint(c); } });
           drive = null; buses.forEach(function (b) { b.m.drag = false; b.m.set(b.x0, b.y0); }); arrive.setAttribute("opacity", 0);
@@ -329,7 +384,8 @@
           return HOP + RUN + 350;
         },
         state: function () {
-          return { U: U, A: A, B: B, apex: apex, home: HOME, low: LOW, ruler: { x: +ru.x.toFixed(1), y: +ru.y.toFixed(1), a: +ru.a.toFixed(1), on: ru.on ? ru.on.id : null, side: ru.side, carry: !!K.carrying },
+          return { U: U, A: A, B: B, apex: apex, home: HOME, low: LOW, ruler: { x: +ru.x.toFixed(1), y: +ru.y.toFixed(1), a: +ru.a.toFixed(1), on: ru.on ? ru.on.id : null, side: ru.side, carry: !!K.carrying,
+              off: +(ru.off / U).toFixed(3), lock: !!(ru.on && ru.lock), e: ru.seg ? { x: ru.seg.e.x, y: ru.seg.e.y } : null, u: ru.seg ? { x: +ru.seg.ux.toFixed(4), y: +ru.seg.uy.toFixed(4) } : null, tx: +ru.tx.toFixed(1), ty: +ru.ty.toFixed(1) },
             buses: buses.map(function (b) { return { k: b.k, x: +b.m.x.toFixed(1), y: +b.m.y.toFixed(1) }; }), arrived: drive ? Object.assign({}, drive.done) : null,
             segs: segs.map(function (s) { return { id: s.id, a: s.a, b: s.b, len: s.len, mm: +(Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) / U).toFixed(3), box: s.cell.value }; }),
             act: act ? act.id : null, pick: pick, sel: K.sel, sums: keys.map(function (k) { return sums[k].value; }) };

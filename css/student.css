@@ -510,6 +510,8 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
 .crew-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
 .crew-tile .crew-av { width: clamp(48px, 8.5vh, 64px); height: clamp(48px, 8.5vh, 64px); }
 .crew-name { font-weight: 700; font-size: clamp(14px, 2.3vh, 18px); line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.crew-name { white-space: normal; text-overflow: clip; overflow: visible; text-align: center; overflow-wrap: break-word; hyphens: none; }   /* #81 (M29): họ tên đầy đủ, xuống dòng (≤ 2 dòng), không cắt "…" */
+.crew-grid { grid-template-columns: repeat(auto-fill, minmax(min(124px, 44%), 1fr)); }   /* #81: ô rộng hơn cho họ tên 3–4 chữ */
 .crew-tile.me .crew-av svg > circle:first-of-type { stroke: var(--c-yel); stroke-width: 4; }
 .crew-tile.me .crew-name { color: var(--accent); }
 .crew-tile.new { animation: crewpop .55s cubic-bezier(.2, 1.5, .45, 1) both; }
@@ -688,3 +690,51 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
   .stage .c20-play .c20-body.col .play-console { padding-left: .7em; padding-right: .7em; }
   .stage .c20-play .c20-body.col .keypad { column-gap: 6px; }
 }
+
+/* ======================= 🎨 #83 (M30.1, D82) – sau khi nộp: XEM LẠI BÀI + CHƠI LẠI CHO VUI ======================= */
+/* màn đã nộp (bài trên lớp) + màn khen bài về nhà: 2 nút to ngay dưới tiêu đề (trò toán nhỏ giữ nguyên bên dưới) */
+.again-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 2px 0 6px; }
+.again-btns .btn.big { gap: 10px; min-height: 64px; font-size: 24px; padding: 8px 28px; }
+.again-btns .btn .ico svg { width: 30px; height: 30px; }
+.end-actions { gap: 14px; flex-wrap: wrap; align-items: center; }
+.end-actions .again-btns { margin: 0; }
+.end-actions .again-btns .btn.big { min-height: 56px; font-size: 22px; padding: 8px 24px; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .sub-card .again-btns { flex-direction: column; align-items: stretch; width: min(320px, 100%); gap: 10px; }
+  .sub-card .again-btns .btn.big { min-height: 58px; font-size: 22px; }
+  .sub-card { gap: 8px; } .sub-card .mascot.big { width: 96px; height: 96px; }
+}
+@media (max-height: 520px) {
+  .again-btns { flex-wrap: nowrap; margin: 0; } .again-btns .btn.big { min-height: 52px; font-size: 20px; padding: 0 18px; }
+  .sub-card .mascot.big { width: 64px; height: 64px; } .sub-card h1 { font-size: 26px; }
+}
+@media (min-height: 521px) and (max-height: 820px) and (orientation: landscape) { .sub-card .mascot.big { width: clamp(80px, 15vh, 120px); height: clamp(80px, 15vh, 120px); } }
+
+/* nhãn đầu màn: "Xem lại bài" / "Chơi lại – không tính điểm" (nhỏ, trước đường trạm) */
+.rv-tag { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; border-radius: var(--r-pill); font-weight: 800; font-size: 16px; line-height: 1.1;
+  background: var(--surface); color: var(--text); border: 2px solid var(--line-2); white-space: nowrap; }
+.rv-tag .ico svg { width: 20px; height: 20px; }
+.rp-tag { border-color: var(--warn); }
+.rp-tag .ico svg { color: var(--warn); }
+.s-review .rv-tag .ico svg { color: var(--ok); }
+/* xem lại: câu KHOÁ – không nhận chạm (inert + dự phòng), bàn phím mờ, không có ↻; câu chưa làm vẫn hiện như lúc mở câu */
+.s-review .stage .c20-body, .s-review .stage .play-body, .s-review .stage .ans-pad, .s-review .stage .play-panel { pointer-events: none; }
+.s-review .stage .q-prompt .speak-l1 { pointer-events: auto; }
+.s-review .stage .keypad { opacity: .45; }
+.s-review .stage .play-tools { visibility: hidden; }
+.s-review .stage .pl-cue, .s-review .stage .pl-next, .s-review .stage .pl-wig { animation: none !important; }
+.rv-count { font-weight: 800; font-size: 20px; color: var(--text-dim); white-space: nowrap; }
+.rv-next { min-width: clamp(150px, 18vw, 220px); min-height: clamp(52px, 11vh, 70px); }
+/* điện thoại dọc: nhãn thay đường trạm (đủ chỗ cho câu, không cuộn) */
+@media (orientation: portrait) and (max-width: 600px) {
+  .rv-top .journey-wrap { display: none; }
+  .rv-top .rv-tag { flex: 1 1 auto; min-width: 0; justify-content: center; font-size: 15px; padding: 6px 10px; }
+  .rv-top .rv-tag-t { overflow: hidden; text-overflow: ellipsis; }
+  .rv-top { min-height: 48px; }
+  .test-screen .footbar .rv-quit, .test-screen .footbar .rp-stop { min-height: 52px; }
+  .rv-foot .foot-right { gap: 10px; }
+  .rv-count { font-size: 18px; }
+  .rv-next { flex: 1; min-width: 0; max-width: 200px; min-height: 58px; font-size: 22px; padding: 0 12px; }
+}
+/* #81 (M29): họ tên đầy đủ ở phòng chờ – điện thoại ngang / màn thấp: ô đủ rộng cho 2 dòng */
+@media (max-height: 520px) { .crew-grid { grid-template-columns: repeat(auto-fill, minmax(min(118px, 46%), 1fr)); } }
