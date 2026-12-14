@@ -4,11 +4,13 @@
    Mật khẩu học sinh: chỉ nằm trong bộ nhớ của trang lúc đang xem (không localStorage, không trong mã trang); mặc định che,
    bấm "Hiện mật khẩu" mới đưa chữ vào màn. Mật khẩu thầy cô: không bao giờ hiện – chỉ "Đặt mật khẩu mới". Thầy cô / lớp: chỉ khoá.
    #62 (🖍️, M26): trang chủ – lớp dạng ô (X.classTile của teacher-app.js), bỏ nút "Mở lớp".
-   4.5 (💻 #60, D64): học sinh có nút "Xoá học sinh" (đỏ, dưới cùng hộp Sửa, xa nút Lưu) → hỏi lại 1 lần bằng hộp trong trang → deleteStudent. */
+   4.5 (💻 #60, D64): học sinh có nút "Xoá học sinh" (đỏ, dưới cùng hộp Sửa, xa nút Lưu) → hỏi lại 1 lần bằng hộp trong trang → deleteStudent.
+   4.7 (🎨 #69, D73): THẦY PHỤ TRÁCH thêm / sửa / khoá ADMIN (hộp "Thêm thầy cô" có vai "Admin"; trang chủ có khối "Admin").
+   Admin vào màn này không thấy vai Admin, không thấy danh sách admin (máy chủ cũng chặn). Admin không gắn lớp (thấy mọi lớp). */
 (function () {
   "use strict";
   var el = UI.el;
-  var ROLE = { teacher: "Cô / thầy", supervisor: "Thầy phụ trách" };
+  var ROLE = { teacher: "Cô / thầy", supervisor: "Thầy phụ trách", admin: "Admin" };
   var GRADES = ["", "1", "2", "3", "4", "5"];
   var C = {};   // bộ nhớ trong trang (mất khi tải lại): tổng quan 15 giây
   function drop() { C = {}; }
@@ -196,21 +198,25 @@
   }
 
   /* ---------- thầy cô ---------- */
-  function teacherForm(X, t) {
+  function teacherForm(X, t, preset) {
     return overview(X).then(function (ov) {
       var isNew = !t, me = ov.me && t && ov.me.id === t.id;
+      var canAdmin = !!ov.canManageAdmins, wasAdmin = !!t && t.role === "admin";   // 4.7: vai Admin chỉ thầy phụ trách thấy; admin đã có không đổi sang thầy cô (và ngược lại)
       var name = txt(t ? t.name : "", { autocapitalize: "words" });
       var user = txt(t ? t.username : "", { autocapitalize: "none", autocorrect: "off", inputmode: "email" });
       var pass = txt("", { autocapitalize: "none", autocorrect: "off", placeholder: isNew ? "" : "Để trống = giữ mật khẩu cũ" });
       var typed = !isNew;
       if (isNew) { user.addEventListener("input", function () { typed = !!user.value; }); name.addEventListener("input", function () { if (!typed) user.value = suggestUser(name.value); }); }
-      var role = t ? t.role : "teacher";
+      var role = t ? t.role : (preset === "admin" && ov.canManageAdmins ? "admin" : "teacher");
       var roleBox = el("div.chips.qroles");
       function drawRole() {
         UI.clear(roleBox);
-        ["teacher", "supervisor"].forEach(function (r) { roleBox.appendChild(el("button.gchip" + (role === r ? ".on" : ""), { type: "button", disabled: me ? true : null, on: { click: function () { role = r; drawRole(); } } }, ROLE[r])); });
+        var opts = wasAdmin ? ["admin"] : isNew && canAdmin ? ["teacher", "supervisor", "admin"] : ["teacher", "supervisor"];
+        opts.forEach(function (r) { roleBox.appendChild(el("button.gchip" + (role === r ? ".on" : "") + (r === "admin" ? ".qadm" : ""), { type: "button", "aria-pressed": role === r ? "true" : "false", disabled: me || wasAdmin ? true : null, on: { click: function () { role = r; drawRole(); } } }, ROLE[r])); });
+        if (clsFld) clsFld.hidden = role === "admin";
+        if (admNote) admNote.hidden = role !== "admin";
       }
-      drawRole();
+      var clsFld = null, admNote = el("p.mut.qadmnote", { hidden: true }, "Admin xem + quản lý mọi lớp, giao bài về nhà; không host phòng thi trên lớp. Chỉ thầy phụ trách thêm / sửa admin.");
       var pick = {}; (t ? t.classIds : []).forEach(function (id) { pick[id] = 1; });
       var cbox = el("div.chips.qcls");
       ov.classes.slice().sort(sortVi).forEach(function (c) {
@@ -218,14 +224,17 @@
         cbox.appendChild(b);
       });
       if (!ov.classes.length) cbox.appendChild(el("span.mut", "Chưa có lớp nào."));
-      var rows = [field("Họ tên", name), el("div.qtwo", field("Tên đăng nhập", user), field(isNew ? "Mật khẩu" : "Đặt mật khẩu mới", pass, isNew ? null : "Mật khẩu thầy cô được mã hoá – không xem lại được.")),
-        el("div.fld", el("span.lbl", "Vai"), roleBox), el("div.fld", el("span.lbl", "Các lớp"), cbox)];
-      formBox(X, isNew ? "Thêm thầy cô" : "Sửa thầy cô", rows, function () {
-        var p = { name: name.value, username: user.value, classIds: Object.keys(pick).filter(function (k) { return pick[k]; }) };
-        if (!me) p.role = role;
+      clsFld = el("div.fld.qclsfld", el("span.lbl", "Các lớp"), cbox);
+      drawRole();
+      var rows = [field("Họ tên", name), el("div.qtwo", field("Tên đăng nhập", user), field(isNew ? "Mật khẩu" : "Đặt mật khẩu mới", pass, isNew ? null : (wasAdmin ? "Mật khẩu admin" : "Mật khẩu thầy cô") + " được mã hoá – không xem lại được.")),
+        el("div.fld", el("span.lbl", "Vai"), roleBox, admNote), clsFld];
+      formBox(X, isNew ? (role === "admin" ? "Thêm admin" : "Thêm thầy cô") : wasAdmin ? "Sửa admin" : "Sửa thầy cô", rows, function () {
+        var p = { name: name.value, username: user.value };
+        if (role !== "admin") p.classIds = Object.keys(pick).filter(function (k) { return pick[k]; });
+        if (!me && !wasAdmin) p.role = role;
         if (isNew || pass.value.trim()) p.password = pass.value;
         if (!isNew) p.id = t.id;
-        return X.api("saveTeacher", p).then(function (r) { done(X, isNew ? "Đã thêm " + r.teacher.name + " – đăng nhập được ngay" : "Đã lưu " + r.teacher.name); });
+        return X.api("saveTeacher", p).then(function (r) { done(X, isNew ? "Đã thêm " + (r.teacher.role === "admin" ? "admin " : "") + r.teacher.name + " – đăng nhập được ngay" : "Đã lưu " + r.teacher.name); });
       }, isNew || me ? null : lockBtn(X, t.locked, t.name, function (lock) {
         return X.api("saveTeacher", { id: t.id, locked: lock }).then(function () { var v = document.querySelector(".veil"); if (v) v.remove(); done(X, (lock ? "Đã khoá " : "Đã mở khoá ") + t.name); });
       }));
@@ -248,6 +257,7 @@
       });
       var rest = list.filter(function (c) { return !used[c.id]; }).sort(sortVi);
       if (rest.length) body.appendChild(block(X, null, rest));
+      if (ov.canManageAdmins) body.appendChild(adminBlock(X, ov.admins || []));   // 4.7 (D73): chỉ thầy phụ trách
       if (!ts.length && !list.length) body.appendChild(el("p.mut", "Chưa có thầy cô, chưa có lớp. Bấm “Thêm lớp” / “Thêm thầy cô”."));
     });
   }
@@ -261,6 +271,18 @@
     var g = el("div.ctiles.qtiles");
     cs.forEach(function (c) { g.appendChild(X.classTile(c, false)); });
     return el("section.qblk" + (t && t.locked ? ".qoff" : ""), head, cs.length ? g : el("p.mut.qempty", "Chưa có lớp."));
+  }
+  /* 4.7 (D73): khối "Admin" cuối trang chủ của thầy phụ trách – mỗi admin 1 dòng + Sửa (tên, tên đăng nhập, mật khẩu, khoá) */
+  function adminBlock(X, admins) {
+    var rows = el("div.qadmins");
+    admins.slice().sort(function (a, b) { return (a.locked ? 1 : 0) - (b.locked ? 1 : 0) || sortVi(a, b); }).forEach(function (t) {
+      rows.appendChild(el("div.qhead.qadmrow" + (t.locked ? ".qoff" : ""), el("span.qini.adm", initials(t.name)),
+        el("div.qwho", el("b", t.name), el("span.qmeta", el("span.pill.dark", "Admin"), " ", el("code.qun", t.username), t.locked ? [" ", el("span.pill.warn", "đang khoá")] : null, !t.hasPassword ? [" ", el("span.pill.warn", "chưa có mật khẩu")] : null)),
+        el("div.sp"), el("button.gb.sm", { type: "button", "aria-label": "Sửa admin " + t.name, on: { click: function () { teacherForm(X, t); } } }, X.ic("pen"), "Sửa")));
+    });
+    if (!admins.length) rows.appendChild(el("p.mut.qempty", "Chưa có admin."));
+    var add = el("button.gb.sm.qaddadm", { type: "button", on: { click: function () { teacherForm(X, null, "admin"); } } }, X.ic("plus"), "Thêm admin");
+    return el("section.qblk.qadmblk", el("div.titlerow.qadmtitle", el("h2", "Admin"), el("span.mut", "xem + quản lý mọi lớp, giao bài về nhà · chỉ thầy phụ trách thêm / sửa"), el("div.sp"), add), rows);
   }
   function homeButtons(X) {
     return [el("button.gb", { type: "button", on: { click: function () { classForm(X, null); } } }, X.ic("plus"), "Thêm lớp"),

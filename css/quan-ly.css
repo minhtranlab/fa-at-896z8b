@@ -82,3 +82,12 @@ code.qpw { background: var(--gv-soft); color: var(--gv-accent); font-weight: 800
 /* #62 (M26): lớp dạng ô trong khối thầy cô */
 .qblk .qtiles { margin: 0; padding: 16px; }
 .qblk .qempty { padding: 14px 16px; margin: 0; }
+/* 4.7 (🎨 #69, D73): khối "Admin" của thầy phụ trách + vai Admin trong hộp thêm thầy cô */
+.qadmblk .qadmtitle { padding: 14px 16px 10px; margin: 0; border-bottom: 1.5px solid var(--gv-ink); gap: 10px; flex-wrap: wrap; }
+.qadmblk .qadmtitle h2 { margin: 0; }
+.qadmblk .qadmrow { border-bottom: 1px solid var(--gv-rule); }
+.qadmblk .qadmrow:last-child { border-bottom: 0; }
+.qadmblk .qadmrow.qoff { opacity: .62; }
+.qini.adm { background: var(--gv-muted); }
+.qclsfld[hidden], .qadmnote[hidden] { display: none !important; }
+.qadmnote { margin: 8px 0 0; font-size: 14px; }
