@@ -33,6 +33,7 @@
    Bản 4.2 (#38, D50): roomProgress (tiến độ nhẹ, {v} → {same:true}) · answerKey / answerKeyUrl (PDF đáp án chỉ cho cô/thầy/admin) · praise.nCorrect.
    Bản 4.3 (#49, D55): manageOverview · manageClass (mật khẩu học sinh) · saveStudent · saveTeacher · saveClass – admin + thầy phụ trách.
    Bản 4.9 (#81): cancelRoom (huỷ phòng chưa Start – xoá sạch; token phòng cũ → ROOM_CANCELLED) · reviewAnswers (đáp án các bạn cho 1 câu).
+   Bản 4.10 (#87): getReport / saveReport / markExported / getClassReport (báo cáo từng bạn, nhận xét lưu ở tab `reports`).
    Bản 4.5 (#60, D64): deleteStudent – admin + thầy phụ trách xoá hẳn 1 học sinh ({check:true} = chỉ xem số bài + có đang trong phòng).
    Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
      thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
@@ -491,6 +492,11 @@
       /* 4.9 (#81): huỷ phòng chưa Start (xoá sạch) – gọi lại không sao (already) · câu trả lời của mọi bạn cho 1 câu (chữa bài, không đúng/sai) */
       cancelRoom: function (token, code) { return call("cancelRoom", [token, code], { tries: 3, timeout: 45000 }); },
       reviewAnswers: function (token, code, qid) { return call("reviewAnswers", [token, code, qid], { tries: 3, timeout: 30000 }); },
+      /* 4.10 (#87, plan Báo cáo mục C): báo cáo từng bạn. Đọc → thử lại an toàn; Lưu = ghi đè cả dòng (gửi lại không sao); markExported chỉ ghi giờ xuất. */
+      getReport: function (token, code, studentId) { return call("getReport", [token, code, studentId], { tries: 3, timeout: 30000 }); },
+      getClassReport: function (token, code) { return call("getClassReport", [token, code], { tries: 3, timeout: 45000 }); },
+      saveReport: function (token, code, studentId, p) { return call("saveReport", [token, code, studentId, p || {}], { tries: 3, timeout: 30000 }); },
+      markExported: function (token, code, studentId) { return call("markExported", [token, code, studentId], { tries: 3, timeout: 30000 }); },
 
       /* 3.2: làm nóng máy chủ – 1 lần mỗi khoá ({}, {linkKey}, {code}). Chạy nền, lỗi bỏ qua (máy chủ 3.1 chưa có warmUp). */
       warmUp: function (o) {
