@@ -147,13 +147,13 @@
 
   /* ---------- #85: THÊM NHIỀU học sinh một lần (cùng lớp) – hộp dạng BẢNG ----------
      Mỗi dòng: Họ tên | Tên đăng nhập | Mật khẩu (+ ✕ xoá dòng). Sẵn 5 dòng trống, "+ Thêm dòng". Dán nhiều dòng từ Excel / Google Sheet / Zalo
-     (tách theo Tab, hoặc dấu phẩy khi dán vào ô Họ tên; mỗi dòng 1 bạn) → tự chia ra các dòng. Tên đăng nhập trống → tự gợi ý
-     (bỏ dấu, viết liền, thêm số nếu trùng), sửa được. Kiểm trước khi lưu (trùng trong bảng / đã có, thiếu mật khẩu…) → ô đỏ + lý do ngắn.
-     "Lưu tất cả": gọi saveStudent LẦN LƯỢT từng dòng (thanh "Đã lưu 3/8"); dòng xong biến mất, dòng lỗi ở lại để sửa; hộp chỉ tự đóng khi hết dòng.
-     Thêm 1 bạn kiểu cũ: chỉ điền 1 dòng. Không hàm máy chủ mới (Code.gs giữ nguyên). */
-  var BULK_ROWS = 5, BULK_MAX = 60;
+     (tách theo Tab, hoặc dấu phẩy khi dán vào ô Họ tên; mỗi dòng 1 bạn) → tự chia ra các dòng. #89: KHÔNG tự gợi ý tên đăng nhập nữa –
+     giáo viên tự gõ; ô trống khi bấm Lưu → đỏ "Thiếu tên đăng nhập". Kiểm trước khi lưu (trùng trong bảng / đã có, thiếu mật khẩu…) → ô đỏ + lý do ngắn.
+     "Lưu tất cả": #89 – gọi saveStudents (Code.gs 4.11) MỘT lần cho cả bảng (> 30 bạn thì chia lô 30), thanh "Đã lưu 8/8"; dòng xong biến mất,
+     dòng lỗi ở lại để sửa; hộp chỉ tự đóng khi hết dòng. Máy chủ chưa 4.11 (UNKNOWN_FN) → tự lùi về cách cũ: saveStudent LẦN LƯỢT từng dòng.
+     Thêm 1 bạn kiểu cũ: chỉ điền 1 dòng. */
+  var BULK_ROWS = 5, BULK_MAX = 60, BULK_LO = 30, NO_BATCH = false;   // #89: BULK_LO = tối đa 1 lượt saveStudents (MAX_KIDS của Code.gs) · NO_BATCH: máy chủ chưa 4.11
   function normU(s) { return String(s == null ? "" : s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d"); }   // = normUser_ của Code.gs
-  function bulkBase(name) { return normU(name).replace(/[^a-z0-9]/g, ""); }   // "Nguyễn Văn An" → "nguyenvanan"
   function passBad(pw) {   // = passProblem_ của Code.gs (chữ ngắn cho ô)
     pw = String(pw == null ? "" : pw).trim();
     if (!pw) return "Thiếu mật khẩu";
@@ -187,7 +187,7 @@
     var progBar = el("i"), progTxt = el("span.qprogtxt"), prog = el("div.qprog", { hidden: true, role: "status", "aria-live": "polite" }, el("div.qprogbar", progBar), progTxt);
     var er = el("p.err.qerr");
     var body = el("div.qbulk",
-      el("div.qbtop", field("Lớp", sel), el("p.qbtip", el("b", "Mẹo: "), "dán nhiều dòng từ Excel / Google Sheet / Zalo vào ô Họ tên (mỗi dòng 1 bạn: họ tên, tên đăng nhập, mật khẩu) – bảng tự chia ra. Tên đăng nhập để trống thì máy tự gợi ý.")),
+      el("div.qbtop", field("Lớp", sel), el("p.qbtip", el("b", "Mẹo: "), "dán nhiều dòng từ Excel / Google Sheet / Zalo vào ô Họ tên (mỗi dòng 1 bạn: họ tên, tên đăng nhập, mật khẩu) – bảng tự chia ra.")),
       head, list, addBtn, prog, er);
     var cancel = el("button.gb.big", { type: "button", on: { click: function () { close(); } } }, "Huỷ");
     var save = el("button.gb.primary.big.qbsave", { type: "button", on: { click: function () { saveAll(); } } }, X.ic("ok"), "Lưu tất cả");
@@ -201,7 +201,7 @@
 
     function addRow(at) {
       if (rows.length >= BULK_MAX) { er.textContent = "Mỗi lần tối đa " + BULK_MAX + " bạn – lưu rồi thêm tiếp nhé."; return rows[rows.length - 1]; }
-      var r = { auto: true, err: {}, srv: null };
+      var r = { err: {}, srv: null };
       r.name = txt("", { autocapitalize: "words", "aria-label": "Họ tên", placeholder: "Họ tên" });
       r.user = txt("", { autocapitalize: "none", autocorrect: "off", inputmode: "email", "aria-label": "Tên đăng nhập", placeholder: "Tên đăng nhập" });
       r.pass = txt("", { autocapitalize: "none", autocorrect: "off", "aria-label": "Mật khẩu", placeholder: "Mật khẩu" });
@@ -210,7 +210,7 @@
       r.x = el("button.gb.sm.qbx", { type: "button", "aria-label": "Xoá dòng", title: "Xoá dòng", on: { click: function () { dropRow(r); } } }, X.ic("x"));
       r.el = el("div.qbrow", { role: "row" }, r.num, r.name, r.user, r.pass, r.x, r.msg);
       [r.name, r.user, r.pass].forEach(function (inp, col) {
-        inp.addEventListener("input", function () { if (col === 1) r.auto = !inp.value.trim(); r.srv = null; refresh(); });
+        inp.addEventListener("input", function () { r.srv = null; refresh(); });
         inp.addEventListener("paste", function (e) { onPaste(e, r, col); });
         inp.addEventListener("keydown", function (e) {
           if (e.key !== "Enter" || e.isComposing) return;
@@ -231,7 +231,7 @@
       refresh();
       var nx = rows[Math.min(k, rows.length - 1)]; if (nx) nx.name.focus();
     }
-    function blank(r) { return !r.name.value.trim() && (r.auto || !r.user.value.trim()) && !r.pass.value.trim(); }
+    function blank(r) { return !r.name.value.trim() && !r.user.value.trim() && !r.pass.value.trim(); }
     function onPaste(e, r, col) {
       var t = e.clipboardData && e.clipboardData.getData("text/plain");
       if (!t) return;
@@ -244,23 +244,11 @@
         cells.forEach(function (c, ci) {
           var f = ["name", "user", "pass"][col + ci]; if (!f) return;
           row[f].value = c;
-          if (f === "user") row.auto = !c;
         });
         row.srv = null;
       });
       refresh();
       var last = rows[Math.min(k + data.length, rows.length - 1)]; if (last && data.length > 1) last.name.focus();
-    }
-    /* gợi ý tên đăng nhập cho mọi dòng chưa tự gõ – lần lượt từ trên xuống, không trùng bảng / đã có */
-    function suggestAll() {
-      var used = {};
-      rows.forEach(function (r) { if (!r.auto && r.user.value.trim()) used[normU(r.user.value)] = 1; });
-      rows.forEach(function (r) {
-        if (!r.auto) return;
-        var b = bulkBase(r.name.value), u = "";
-        if (b) { u = b; for (var n = 2; used[u] || known[u]; n++) u = b + n; used[u] = 1; }
-        r.user.value = u;
-      });
     }
     function check(r) {
       var e = {};
@@ -279,7 +267,6 @@
       return e;
     }
     function refresh() {
-      suggestAll();
       rows.forEach(function (r, k) {
         r.num.textContent = String(k + 1);
         var e = check(r);
@@ -318,22 +305,45 @@
       lock(true);
       var n = todo.length, k = 0, classId = sel.value;
       setProg(0, n);
-      (function next(i) {
-        if (i >= n) return finish();
-        var r = todo[i];
+      function payload(r) { return { name: r.name.value.trim(), username: r.user.value.trim(), password: r.pass.value.trim() }; }
+      function good(r, res) {   // 1 bạn đã lưu → dòng biến mất
+        k++; setProg(k, n);
+        var st = (res && res.student) || { name: r.name.value.trim(), username: r.user.value.trim() };
+        saved.push(st); known[normU(st.username)] = st.name;
+        var j = rows.indexOf(r); if (j >= 0) rows.splice(j, 1);
+        r.el.remove();
+      }
+      function bad(r, e) {      // 1 bạn lỗi → dòng ở lại, ô đỏ + lý do của máy chủ
+        r.el.classList.remove("qbsaving");
+        if (UI.errCode(e) === "USERNAME_TAKEN") known[normU(r.user.value)] = (/\(([^)]+)\)/.exec(String(e.message || "")) || [])[1] || "người khác";
+        r.srv = { f: fieldOf(e), m: msg(e) };
+      }
+      function asErr(x) { var e = new Error((x && x.message) || (x && x.error) || "ERROR"); e.code = (x && x.error) || "ERROR"; return e; }
+      /* cách cũ (máy chủ chưa 4.11): saveStudent lần lượt từng dòng */
+      function oneByOne(list, i) {
+        if (i >= list.length) return finish();
+        var r = list[i];
         r.el.classList.add("qbsaving");
-        X.api("saveStudent", { name: r.name.value.trim(), username: r.user.value.trim(), password: r.pass.value.trim(), classId: classId }).then(function (res) {
-          k++; setProg(k, n);
-          var st = (res && res.student) || { name: r.name.value.trim(), username: r.user.value.trim() };
-          saved.push(st); known[normU(st.username)] = st.name;
-          var j = rows.indexOf(r); if (j >= 0) rows.splice(j, 1);
-          r.el.remove(); refresh(); next(i + 1);
+        X.api("saveStudent", Object.assign(payload(r), { classId: classId })).then(function (res) { good(r, res); refresh(); oneByOne(list, i + 1); },
+          function (e) { bad(r, e); refresh(); oneByOne(list, i + 1); });
+      }
+      /* #89: saveStudents MỘT lượt cho mỗi lô ≤ 30 bạn */
+      function lot(i) {
+        if (i >= n) return finish();
+        if (NO_BATCH) return oneByOne(todo, i);
+        var part = todo.slice(i, i + BULK_LO);
+        part.forEach(function (r) { r.el.classList.add("qbsaving"); });
+        X.api("saveStudents", { classId: classId, students: part.map(payload) }).then(function (res) {
+          var rs = (res && res.results) || [];
+          part.forEach(function (r, j) { var x = rs[j]; if (x && x.ok) good(r, x); else bad(r, asErr(x)); });
+          refresh(); lot(i + BULK_LO);
         }, function (e) {
-          r.el.classList.remove("qbsaving");
-          if (UI.errCode(e) === "USERNAME_TAKEN") known[normU(r.user.value)] = (/\(([^)]+)\)/.exec(String(e.message || "")) || [])[1] || "người khác";
-          r.srv = { f: fieldOf(e), m: msg(e) }; refresh(); next(i + 1);
+          part.forEach(function (r) { r.el.classList.remove("qbsaving"); });
+          if (UI.errCode(e) === "UNKNOWN_FN") { NO_BATCH = true; return oneByOne(todo, i); }   // máy chủ chưa 4.11 → tự lùi về cách cũ (từng bạn)
+          part.forEach(function (r) { bad(r, e); }); refresh(); lot(i + BULK_LO);
         });
-      })(0);
+      }
+      lot(0);
       function finish() {
         lock(false); refresh();
         var left = rows.filter(function (r) { return !blank(r); }).length;

@@ -34,6 +34,7 @@
    Bản 4.3 (#49, D55): manageOverview · manageClass (mật khẩu học sinh) · saveStudent · saveTeacher · saveClass – admin + thầy phụ trách.
    Bản 4.9 (#81): cancelRoom (huỷ phòng chưa Start – xoá sạch; token phòng cũ → ROOM_CANCELLED) · reviewAnswers (đáp án các bạn cho 1 câu).
    Bản 4.10 (#87): getReport / saveReport / markExported / getClassReport (báo cáo từng bạn, nhận xét lưu ở tab `reports`).
+   Bản 4.11 (#89): saveStudents (nhiều học sinh MỘT lượt, ≤ 30 bạn; máy chủ cũ → UNKNOWN_FN, màn tự lưu từng bạn).
    Bản 4.5 (#60, D64): deleteStudent – admin + thầy phụ trách xoá hẳn 1 học sinh ({check:true} = chỉ xem số bài + có đang trong phòng).
    Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
      thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
@@ -485,6 +486,9 @@
       manageOverview: function (token) { return call("manageOverview", [token], { tries: 3, timeout: 20000 }); },
       manageClass: function (token, classId) { return call("manageClass", [token, classId], { tries: 3, timeout: 20000 }); },
       saveStudent: function (token, p) { return call("saveStudent", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
+      /* 4.11 (#89): nhiều học sinh 1 lượt – {classId, students:[{name, username, password}]} (≤ 30) → {ok, results:[{ok, student}|{ok:false, error, message}], created, now}.
+         Chỉ thử lại khi BUSY (máy chủ chưa ghi gì) – khỏi lưu 2 lần. */
+      saveStudents: function (token, p) { return call("saveStudents", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 60000 }); },
       saveTeacher: function (token, p) { return call("saveTeacher", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
       saveClass: function (token, p) { return call("saveClass", [token, p || {}], { tries: 3, onlyBusy: true, timeout: 30000 }); },
       /* 4.5 (#60, D64): xoá hẳn 1 học sinh – {id, check:true} chỉ xem (thử lại an toàn); xoá thật chỉ thử lại khi BUSY. */

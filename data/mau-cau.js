@@ -3,7 +3,7 @@
    node -e "…" (xem app/js/bao-cao.js đầu file). Chỉ đổi file này, không đụng code (plan mục H). */
 window.MAU_CAU = {
   "_ghiChu": "Ngân hàng mẫu câu nhận xét – báo cáo từng bạn (#84). Bản 0.3 (15/12/2026) – đã qua ChatGPT + humanizer, CHỜ MINH DUYỆT. Chỗ thay: {Ten} tên gọi của bạn · {co}/{Co} = cô/thầy (giáo viên chọn) · {diem} vd 9/10 · {cau} tên câu viết thường · {n} số câu. Máy chọn biến thể theo mã bạn + mã phòng nên các bạn cùng lớp ít khi trùng câu.",
-  "version": "0.3",
+  "version": "0.4",
   "muc": {
     "_ghiChu": "Mức theo % điểm: M5 ≥ 90% · M4 75–89% · M3 50–74% · M2 30–49% · M1 dưới 30%.",
     "M5": 0.9,
@@ -142,6 +142,16 @@ window.MAU_CAU = {
         ],
         "lon": [
           "Bố mẹ có thể cùng con xếp vài khối đồ chơi rồi nhìn từ phía trước, bên cạnh và phía trên."
+        ]
+      },
+      {
+        "ten": "Quy luật hình",
+        "doTheo": "quy luật hình|lặp lại",
+        "nho": [
+          "Bố mẹ có thể xếp đồ vật theo một quy luật, ví dụ đỏ – xanh – đỏ – xanh, rồi để con đoán món tiếp theo."
+        ],
+        "lon": [
+          "Bố mẹ có thể xếp đồ vật theo một quy luật, ví dụ đỏ – xanh – đỏ – xanh, rồi để con đoán món tiếp theo."
         ]
       },
       {
