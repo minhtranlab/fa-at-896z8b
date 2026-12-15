@@ -265,7 +265,7 @@ body.t-rv { height: 100vh; overflow: hidden; display: flex; flex-direction: colu
 .kid { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 28px; align-items: start; }
 .yn { font-weight: 700; font-size: 13.5px; white-space: nowrap; }
 .yn.ok { color: var(--gv-ok); } .yn.sai { color: var(--gv-bad); } .yn.bo { color: var(--gv-muted); }
-.ansv.sai { color: var(--gv-bad); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.ansv.sai { color: var(--gv-bad); }   /* #92: không gạch ngang câu trả lời sai (màn không còn gắn .sai – giữ cho chắc) */
 .mini { position: sticky; top: 16px; background: radial-gradient(ellipse at 30% 20%, var(--c-sky), var(--c-deep) 50%, var(--c-night)); color: var(--c-txt); padding: 18px 20px; border-top: 1.5px solid var(--gv-ink); height: 420px; display: flex; flex-direction: column; }
 .mini .qlbl { font: 800 13px var(--f-kid); letter-spacing: .1em; color: var(--c-yel); text-transform: uppercase; margin-bottom: 6px; }
 .mini .qhost { flex: 1; min-height: 0; }
@@ -533,8 +533,10 @@ i.q.dang { background: var(--c-white); border: 0; box-shadow: inset 0 0 0 3.6px 
 .sumall { max-width: 1180px; margin: 18px auto 0; background: rgba(11, 16, 53, .55); border: 1.5px solid var(--c-line); border-radius: 18px; padding: 16px 18px 18px; }
 .sumallh { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .sumallh h2 { margin: 0; font: 800 clamp(22px, 2.4vw, 30px) var(--f-kid); }
-.sumall .restoggle { background: transparent; color: var(--c-white); border-color: var(--c-line-2); }
-.sumall .restoggle.on { border-color: var(--c-yel); color: var(--c-yel); } .sumall .restoggle.on .sw2 { background: var(--c-yel); }
+/* #92: nút gọn "Cả lớp" (thay "Hiện điểm cả lớp") – bấm hiện điểm cả lớp, bấm lại ẩn */
+.sumall .sumtoggle { background: transparent; color: var(--c-white); border: 2px solid var(--c-line-2); font: 800 clamp(19px, 2vw, 24px) var(--f-kid); min-height: 46px; padding: 6px 22px; border-radius: var(--r-pill); }
+.sumall .sumtoggle:hover { border-color: var(--c-white); }
+.sumall .sumtoggle.on { background: var(--c-yel); border-color: var(--c-yel); color: var(--c-night); }
 .sumgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr)); gap: 12px; }
 .stile { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 10px 6px; border-radius: 14px; background: rgba(255, 255, 255, .06); min-width: 0; }
 .stile .av { width: 54px; height: 54px; }
@@ -593,3 +595,37 @@ i.q.dang { background: var(--c-white); border: 0; box-shadow: inset 0 0 0 3.6px 
   .bcpan { position: static; order: -1; padding: 16px; }
   .bcxem { padding: 10px; }
 }
+
+/* ---------- 🖍️ #92: chữa bài – "Đáp án các bạn" thành HỘP NHỎ nổi góc dưới phải (cạnh menu), câu tự chừa chỗ → không che hình câu hỏi ---------- */
+.rvmenu .rvkids.on { background: var(--c-night); border-color: var(--c-night); color: var(--c-white); }
+.kbox { position: absolute; right: 14px; bottom: 12px; z-index: 7; width: clamp(270px, 24vw, 330px); max-height: calc(100% - 24px); display: flex; flex-direction: column;
+  background: var(--gv-card); color: var(--gv-ink); border: 1.5px solid var(--gv-ink); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font-family: var(--f-gv); }
+.kbox.hidden { display: none; }
+.kbh { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--gv-rule); flex: none; }
+.kbh b { flex: 1; min-width: 0; font: 800 15.5px var(--f-gv-h); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbh .kbx { min-height: 36px; width: 36px; padding: 0; justify-content: center; }
+.kbox .kansw { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; border-top: 0; padding: 0 10px 4px; }
+.kbox .kansw > p { margin: 12px 4px; }
+.kbox .karow { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 9px; row-gap: 1px; padding: 7px 2px; }
+.kbox .karow > .av { grid-row: span 2; }
+.kbox .karow .kn { font-size: 14px; line-height: 1.2; grid-column: 2; }
+.kbox .karow .kt { grid-column: 3; grid-row: 1; font-size: 12.5px; }
+.kbox .karow .kv { grid-column: 2 / 4; font-size: 16.5px; line-height: 1.25; }
+.kbox .karow .kv.none { font-size: 13.5px; }
+.stage.kopen .kid-q { right: calc(clamp(270px, 24vw, 330px) + 30px); }
+/* màn dọc (iPad dọc, điện thoại): hộp nằm dưới đáy khung câu, câu chừa chỗ phía dưới */
+@media (max-aspect-ratio: 1/1), (max-width: 560px) {
+  .kbox { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 40%; }
+  .stage.kopen .kid-q { right: 40px; bottom: calc(40% + 22px); }
+  .stage.kopen .pen { top: auto; bottom: calc(40% + 22px); transform: none; }
+}
+@media (max-width: 560px) {   /* điện thoại dọc: hộp thấp hơn, bút ngay trên hộp, câu cuộn được trong phần còn lại */
+  .kbox { max-height: 36%; }
+  .stage.kopen .kid-q { right: 8px; bottom: calc(36% + 74px); }
+  .stage.kopen .pen { bottom: calc(36% + 16px); }
+}
+.stage.kopen .kid-q .qhost { overflow: auto; }
+/* #92: bút đen trên thanh bút nền trắng – viền mảnh cho rõ ô màu */
+.pen button[data-c='black'] .sw { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
+/* #92: Kết thúc đang gửi – nút khoá */
+.gb.endbtn.busy { opacity: .75; cursor: progress; }
