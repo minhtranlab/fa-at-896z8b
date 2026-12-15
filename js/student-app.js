@@ -511,7 +511,9 @@
   function pollOnce() {
     var info = { current: S.idx };
     if (UI.fullscreen.can() && document.body.classList.contains("in-test")) info.fullscreen = UI.fullscreen.is();
+    if (inClass() && S.test && !S.finished && !S.ended) info.done = doneNow();   // #95 (Code.gs 4.14): cờ "đã làm xong" – máy chủ cũ bỏ qua
     return UI.call("poll", S.token, info).then(function (r) {
+      if (typeof info.done === "boolean") DONE.sent = info.done;
       if (!pendingN()) netBadge(false);
       setTiming(r);
       if (r.classmates) { S.crew = { list: r.classmates, nJoined: r.nJoined, nStudents: r.nStudents }; paintCrew(); }
@@ -526,6 +528,26 @@
     });
   }
   function stopPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+  /* #95 (Code.gs 4.14): cờ "ĐÃ LÀM XONG" của bài TRÊN LỚP – để giáo viên thấy "Đã làm xong" / "Đang làm" và hộp Kết thúc chỉ đếm
+     bạn đang làm. KHÔNG phải nộp: con vẫn xem lại + sửa tới khi giáo viên Kết thúc. Bật khi mọi câu đã có câu trả lời (= tới màn
+     "Bạn đã làm xong"); tắt khi đang Xem lại mà làm trống / sửa dở một câu (rời câu đó thì câu cũ vẫn giữ → bật lại).
+     Gửi kèm poll; cờ đổi → poll ngay (tick mỗi giây), không chờ lượt 4 giây. Bài về nhà / Làm thử: không gửi. */
+  var DONE = { sent: null, at: 0 };
+  function blankV(v) {
+    if (v == null) return true;
+    if (typeof v === "string") return !v.trim();
+    if (Array.isArray(v)) return !v.length || v.every(blankV);
+    if (typeof v === "object") return Object.keys(v).every(function (k) { return blankV(v[k]); });
+    return false;
+  }
+  function doneNow() {
+    if (!inClass() || !S.test || S.finished || S.ended || S.editBlank) return false;
+    return S.test.questions.every(function (q) { return !blankV(S.answers[q.id]); });
+  }
+  function doneSync() {
+    if (!inClass() || !S.token || !S.test || S.ended || S.finished) return;
+    if (doneNow() !== DONE.sent && Date.now() - DONE.at > 2500) { DONE.at = Date.now(); pollOnce(); }
+  }
   function waitPollMs() { return Math.min(APP_CONFIG.pollWaitMs || 4000, APP_CONFIG.pollStudentMs || 4000); }
 
   /* ---------- C4 · chờ cô (có sao, không trò chơi) ---------- */
@@ -631,6 +653,7 @@
   /* ---------- đồng hồ + hết giờ ---------- */
   function clockNode(cls) { return S.timing ? UI.ring(cls) : null; }
   function tick() {
+    doneSync();   // #95
     var t = UI.timeLeft(S.timing);
     if (!t) return;
     Array.prototype.forEach.call(document.querySelectorAll(".tclock:not(.static)"), function (n) { if (n._set) n._set(t.frac); });
@@ -700,7 +723,7 @@
     qShownAt = null; curQid = null;
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = null; }
     if (S.inst && S.inst.destroy) { try { S.inst.destroy(); } catch (e) {} }
-    S.inst = null;
+    S.inst = null; S.editBlank = false;   // #95: rời câu đang sửa dở → câu cũ vẫn giữ
     Voice.stop();   // #58A
   }
   document.addEventListener("visibilitychange", function () {
@@ -776,11 +799,12 @@
     function changed() {   // #91: con vừa đổi câu trả lời → nhớ giờ sửa; đang xem lại → tự lưu
       S.editAt = serverNow(); refresh();
       if (!EDITING || S.inst !== inst) return;
+      S.editBlank = !inst.isComplete();   // #95: đang xem lại mà làm trống / sửa dở → cờ "đã làm xong" tắt (tick gửi ngay)
       if (inst.isComplete()) { try { queueEdit(q, inst.getValue()); } catch (e) {} }
       else dropEdit(q.id);   // sửa dở (chưa đủ) → bỏ lần lưu đang chờ, giữ câu trả lời cũ
     }
     var inst = (window.Canh && Canh.mount(q, stageInner, S.answers[q.id], { onChange: changed })) || QTypes.mount(q, stageInner, S.answers[q.id], { onChange: changed });
-    S.inst = inst; S.editAt = null;
+    S.inst = inst; S.editAt = null; S.editBlank = false;
     function ensureSpeak() {   // #58A: loa cam bên trái đề (nghe lại) – gắn lại nếu câu đổi sang bản cũ (kind nạp lỗi)
       if (!q.audio) return;
       var qp = stageInner.querySelector(".q-prompt");

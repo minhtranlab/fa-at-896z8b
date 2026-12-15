@@ -481,8 +481,12 @@
   }
   /* Kết thúc: hộp "N bạn chưa nộp" hiện NGAY từ roomStatus đang có trên màn (💻 #22), lệnh gửi nền. */
   /* #92: bấm Kết thúc → nút khoá + "Đang kết thúc…" ngay (endAll trên Google mất vài giây); lỗi → trả nút lại như cũ. */
+  /* #95 (Code.gs 4.14): máy chủ có cờ "đã làm xong" (summary.nDoneWork) → bài trên lớp: hộp Kết thúc chỉ đếm bạn ĐANG LÀM
+     (đã vào, chưa nộp, chưa làm xong); không còn ai → kết thúc luôn. Máy chủ < 4.14 (không có cờ) → như cũ ("N bạn chưa nộp bài"). */
+  function hasDoneFlag(rs) { return !!(rs && rs.summary && typeof rs.summary.nDoneWork === "number" && rs.mode !== "home"); }
   function endFlow(code, rs, showNames, after, btn) {
-    var left = (rs && rs.students || []).filter(function (s) { return !s.submitted; });
+    var DW = hasDoneFlag(rs);
+    var left = (rs && rs.students || []).filter(function (s) { return DW ? s.joined && !s.submitted && !s.doneWork : !s.submitted; });
     function busy(on) {
       if (!btn) return;
       if (on) { btn._old = btn._old || Array.prototype.slice.call(btn.childNodes); UI.clear(btn); btn.appendChild(document.createTextNode("Đang kết thúc…")); }
@@ -494,7 +498,7 @@
       api("endAll", code, { force: true }).then(function () { drop("rooms:"); drop("cls:"); after(); }, function (e) { busy(false); toastErr(e); });
     }
     if (!left.length) return go();
-    var v = sheet("Kết thúc bài thi?", el("div", el("div.cnt", left.length + " bạn"), el("b", "chưa nộp bài"),
+    var v = sheet("Kết thúc bài thi?", el("div", el("div.cnt", (DW ? "Còn " : "") + left.length + " bạn"), el("b", DW ? "đang làm. Vẫn kết thúc?" : "chưa nộp bài"),
       showNames ? el("div.names", left.map(function (s) { return el("span.pill.warn", s.name); })) : null),
       [el("button.gb.big", { type: "button", on: { click: function () { v._close(); } } }, "Chờ thêm"),
         el("button.gb.danger.solid.big", { type: "button", on: { click: function (e) { e.currentTarget.disabled = true; v._close(); go(); } } }, ic("stop"), "Vẫn kết thúc")], true);
@@ -608,10 +612,13 @@
     function paintProgress() {
       var S = rs.students, n = rs.nQuestions || 20, t = now(), st = rs.startsAt || rs.startedAt;
       var nj = S.filter(function (s) { return s.joined; }).length, ns = S.filter(function (s) { return s.submitted; }).length;
+      var DW = hasDoneFlag(rs), nd = S.filter(function (s) { return s.doneWork && !s.submitted; }).length;   // #95
       var off = S.filter(function (s) { return s.joined && !s.online && !s.submitted; }).length, fs = S.filter(function (s) { return !s.submitted && s.fullscreen === false; }).length;
       var w = []; if (off) w.push(off + " mất mạng"); if (fs) w.push(fs + " thoát toàn màn hình");
       UI.clear(V.status);
-      V.status.appendChild(el("b", nj + "/" + S.length + " bạn đã vào")); V.status.appendChild(el("span.s", ns + " bạn đã nộp"));
+      V.status.appendChild(el("b", nj + "/" + S.length + " bạn đã vào"));
+      if (DW) V.status.appendChild(el("span.s.dw", nd + " bạn đã làm xong"));   // #95
+      if (!DW || ns) V.status.appendChild(el("span.s", ns + " bạn đã nộp"));
       if (w.length) V.status.appendChild(el("span.s.warn", w.join(" · ")));
       V.status.appendChild(el("div.sp"));
       (showRes ? [["ok", "đúng"]].concat(rs.pointsMode ? [["nua", "đúng một phần"]] : [], [["sai", "sai"], ["dang", "đang làm"], ["", "chưa tới"]])
@@ -632,8 +639,9 @@
         var stt, pills = [];
         if (s.submitted) stt = el("span.st.nop", "Đã nộp");
         else if (!s.joined) stt = el("span.st.chua", "Chưa vào");
+        else if (DW && s.doneWork) stt = el("span.st.xong", ic("ok"), "Đã làm xong");   // #95: con vẫn xem lại / sửa được tới khi Kết thúc
         else if (!s.online) stt = el("span.st.mat", ic("wifi"), "Mất mạng" + (s.lastSeen ? " · " + mmss(t - s.lastSeen).replace("'", " phút ").replace(/"$/, " giây") : ""));
-        else stt = el("span.st.lam", "Câu " + (i0(s) + 1));
+        else stt = el("span.st.lam", (DW ? "Đang làm · " : "") + "Câu " + (i0(s) + 1));   // #95: máy chủ 4.14 → "Đang làm · Câu N"
         var lateM = s.joinedAt && st ? Math.round((s.joinedAt - st) / 60000) : 0;
         if (s.late) pills.push(el("span.pill.late", "vào muộn" + (lateM >= 1 ? " " + lateM + "'" : "")));
         if (!s.submitted && s.fullscreen === false) pills.push(el("span.st.fs", "⚠ thoát toàn màn hình"));

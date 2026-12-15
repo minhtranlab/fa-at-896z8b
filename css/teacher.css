@@ -199,6 +199,9 @@ i.q.dang { background: var(--gv-card); border: 2.4px solid var(--gv-accent); }
 .st.nop { background: var(--gv-ink); color: var(--c-white); padding: 3px 10px; border-radius: var(--r-pill); }
 .st.mat { background: var(--gv-bad-soft); color: var(--gv-bad); padding: 3px 10px; border-radius: var(--r-pill); }
 .st.chua { color: var(--gv-muted); }
+.st.xong { background: var(--gv-ok-soft); color: var(--gv-ok); padding: 3px 10px; border-radius: var(--r-pill); }   /* #95: "Đã làm xong" (chưa nộp, còn sửa được) */
+.st.xong svg { width: 14px; height: 14px; }
+.status > span.s.dw { color: var(--gv-ok); font-weight: 700; }
 .stcell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
 aside.side { background: var(--gv-card); border-top: 1.5px solid var(--gv-ink); padding: 16px 18px 18px; }
