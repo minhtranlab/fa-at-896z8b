@@ -905,15 +905,17 @@
       UI.clear(box);
       box.appendChild(el("div.sess", el("div", el("span.lbl", "Đề"), el("b", shortTitle(rs.testTitle))), el("div", el("span.lbl", "Ngày"), el("b", ddmm(st) + " · " + hhmm(st) + (rs.endedAt ? "–" + hhmm(rs.endedAt) : ""))),
         el("div", el("span.lbl", "Đã làm"), el("b", took.length + "/" + rs.students.length)), el("div", el("span.lbl", "Trung bình"), el("b", avg.toFixed(1).replace(".", ","), el("small", "/" + diem(mx)))),
-        el("div.sp"), pdfA, csvB, el("a.gb.primary.big", { href: "#/chua/" + code }, ic("play"), "Chữa bài chung")));
-      var tb = el("tbody");
+        el("div.sp"), pdfA, csvB, el("a.gb.primary.big", { href: "#/chua/" + code }, ic("play"), "Chữa bài chung"), BC_ON && took.length ? bcClassButton(code) : null));   // #88: Xuất cả lớp
+      var tb = el("tbody"), slots = {};
       rs.students.forEach(function (s) {
         var joined = s.joined || s.answered, nr = s.notReached != null ? s.notReached : n - (s.answered || 0);
         var stt = !joined ? el("span.mut", "vắng") : s.submitted ? el("span.st.nop", "Đã nộp") : el("span.pill.late", "chưa làm tới " + nr + " câu");
-        tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), el("td", stt), el("td", joined ? dotsOf(s.marks) : ""),
+        var tdSt = slots[s.id] = el("td.bcst-td", stt);
+        tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), tdSt, el("td", joined ? dotsOf(s.marks) : ""),
           el("td.r", joined ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(mx))] : el("span.mut", "–")), el("td.r.mut", joined ? mins(s.timeMs) : "–"),
-          el("td.r", joined ? el("a.lnk", { href: "#/bai/" + code + "/" + s.id }, "Xem bài") : canAssign() ? el("a.lnk", { href: "#/lop/" + rs.classId + "/nha?ban=" + s.id }, "Giao bài về nhà") : null)));
+          el("td.r", joined ? [el("a.lnk", { href: "#/bai/" + code + "/" + s.id }, "Xem bài"), BC_ON ? bcLink(code, s.id, ".ml") : null] : canAssign() ? el("a.lnk", { href: "#/lop/" + rs.classId + "/nha?ban=" + s.id }, "Giao bài về nhà") : null)));   // #88: + Báo cáo
       });
+      if (BC_ON && took.length) bcChips(code, slots);   // #88: chip "Đã lưu nhận xét"
       var side = el("aside.side", el("h2", "Câu cần xem lại"));
       if (stats) {
         var ol = el("ol.worst"), tk = Math.max(1, stats.nTaken || 1), Sx = {}; stats.questions.forEach(function (q) { Sx[q.qid] = q; });
@@ -943,7 +945,7 @@
         box.appendChild(el("div.sess", el("div", el("span.lbl", "Học sinh"), el("b", res.student.name)), el("div", el("span.lbl", "Điểm"), el("b", diem(res.score), el("small", "/" + diem(res.maxScore)))),
           el("div", el("span.lbl", "Thời gian"), el("b", mins(res.timeUsedMs || res.answers.reduce(function (x, a) { return x + (a.timeMs || 0); }, 0) || null))), el("div", el("span.lbl", "Nộp"), el("b", res.submitted ? (res.finishReason === "time" ? "hết giờ" : "tự nộp") : res.joined ? "chưa nộp" : "vắng")),
           nr > 0 && res.joined ? el("div", el("span.lbl", "Chưa làm tới"), el("b", nr + " câu")) : null, res.mode === "home" ? el("span.pill.home", "làm ở nhà") : null,
-          el("div.sp")));   // #62 (M26): bỏ "Bạn trước / Bạn sau" – đang xem bạn nào thì chỉ bạn đó
+          el("div.sp"), BC_ON && (res.joined || res.nAnswered) ? when410(el("a.gb.bcnut", { href: "#/bao-cao/" + code + "/" + sid }, ic("pdf"), "Báo cáo")) : null));   // #88   // #62 (M26): bỏ "Bạn trước / Bạn sau" – đang xem bạn nào thì chỉ bạn đó
         var tb = el("tbody"), mini = el("div.mini", el("p.qlbl", ""), el("div.qhost"));
         function preview(ans) {
           var q = Q[ans.qid]; mini.querySelector(".qlbl").textContent = "Câu " + (ans.index + 1) + " · bài của " + res.student.name;
@@ -1038,14 +1040,15 @@
       UI.clear(box);
       box.appendChild(el("div.sess", el("span.pill.home", "làm ở nhà"), el("div", el("span.lbl", "Đề"), el("b", shortTitle(rs.testTitle))),
         el("div", el("span.lbl", "Hạn bắt đầu"), el("b", rs.dueAt ? ddmm(rs.dueAt) + " · " + hhmm(rs.dueAt) : "–")), el("div", el("span.lbl", "Thời gian"), el("b", rs.minutes + " phút")),
-        el("div.sp"), open ? null : el("span.pill.dark", "Đã đóng"), closeB, el("a.gb.primary", { href: "#/chua/" + code }, ic("play"), "Chữa bài")));
+        el("div.sp"), open ? null : el("span.pill.dark", "Đã đóng"), closeB, el("a.gb.primary", { href: "#/chua/" + code }, ic("play"), "Chữa bài"),
+        BC_ON && rs.students.some(function (s) { return s.startedAt || s.joined; }) ? bcClassButton(code) : null));   // #88: Xuất cả lớp
       var tb = el("tbody");
       rs.students.forEach(function (s) {
         var started = s.startedAt || s.joined, stt = s.submitted ? el("span.st.nop", "Đã nộp") : started ? (open ? el("span.st", "Đang làm") : null) : el("span.st.chua", "Chưa làm");
         var nr = s.notReached != null ? s.notReached : null;
         tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), el("td", stt, nr && (s.submitted || !open) ? [" ", el("span.pill.late", "chưa làm tới " + nr + " câu")] : null),
           el("td", started ? dotsOf(s.marks) : ""), el("td.r", started ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(maxOf(rs, n)))] : el("span.mut", "–")), el("td.r.mut", started ? mins(s.timeMs) : "–"),
-          el("td.r", s.submittedAt ? el("span.mut", ddmm(s.submittedAt) + " " + hhmm(s.submittedAt)) : "")));
+          el("td.r", s.submittedAt ? el("span.mut", ddmm(s.submittedAt) + " " + hhmm(s.submittedAt)) : "", BC_ON && started ? bcLink(code, s.id, ".ml") : null)));   // #88: + Báo cáo
       });
       box.appendChild(el("table.t", el("thead", el("tr", el("th", "Học sinh"), el("th", "Trạng thái"), el("th", n + " câu"), el("th.r", "Điểm"), el("th.r", "Thời gian"), el("th.r", "Nộp lúc"))), tb));
     }, onFail(box));
@@ -1168,7 +1171,7 @@
       tb2.appendChild(el("tr.click", { on: { click: function () { go("#/bai/" + at.room.code + "/" + kid.id); } } },
         el("td", el("b", ddmm(t0))), el("td", el("div", shortTitle(res.room.testTitle || at.room.testTitle), " ", el("span.pill" + (home ? ".home" : ".lop"), home ? "ở nhà" : "trên lớp")), withDots ? dotsOf(marks) : null),
         el("td.r", el("span.big", diem(res.score)), el("span.mut", "/" + diem(res.maxScore))), el("td.r.mut", mins(res.timeUsedMs || res.answers.reduce(function (x, a) { return x + (a.timeMs || 0); }, 0) || null)),
-        el("td.r", el("a.lnk", { href: "#/bai/" + at.room.code + "/" + kid.id }, "Xem"))));
+        el("td.r", el("a.lnk", { href: "#/bai/" + at.room.code + "/" + kid.id }, "Xem"), BC_ON ? bcLink(at.room.code, kid.id, ".ml") : null)));   // #88: + Báo cáo
     });
     if (!D.attempts.length) tb2.appendChild(el("tr.empty-row", el("td", { colspan: "5" }, "Chưa làm bài nào.")));
     return el("table.t.tests2", el("thead", el("tr", el("th", "Ngày"), el("th", "Đề"), el("th.r", "Điểm"), el("th.r", "Thời gian"), el("th"))), tb2);
@@ -1198,11 +1201,179 @@
     return el("section.road", el("h2", "Lộ trình " + (path.level ? "Level " + String(path.level).replace(/^L/, "") : ""), el("span", W.length + " tuần")), UI.svg('<svg viewBox="0 0 1360 160" class="path">' + out.join("") + '</svg>', "pathbox"), lg);
   }
 
+  /* ---------- 🖍️ #88 Báo cáo từng bạn (PDF gửi phụ huynh) – plan thiet-ke/bao-cao/DESIGN-BUILD-PLAN-BAO-CAO.md mục B, C ----------
+     #/bao-cao/CODE/SID: trang A4 xem trước (khung iframe – CSS báo cáo không lẫn màn) + Xưng Cô/Thầy + "Gợi ý của máy" (chỉ đọc, luôn soạn lại)
+     + MỘT ô "Nhận xét gửi phụ huynh" (/500) + Lưu (saveReport: bản cô + gợi ý máy) + Xuất PDF (tự lưu trước, markExported) + "In / Lưu PDF" dự phòng.
+     Bài đã thi: link Báo cáo + chip "Đã lưu nhận xét" + Xuất cả lớp (1 PDF, để in). Xem bài + Hồ sơ: nút/link Báo cáo.
+     Máy chủ chưa có 4.10 (getReport → UNKNOWN_FN) hoặc APP_CONFIG.baoCao = false → ẩn hết. Nháp chưa lưu giữ ở máy (localStorage). */
+  var BC_ON = APP_CONFIG.baoCao !== false && !!window.BaoCao && !!window.MAU_CAU;
+  var V410 = null, V410P = null, LEAVE = null, LASTH = null;
+  function has410() {
+    if (!BC_ON || !window.Store || typeof Store.getReport !== "function") return Promise.resolve(false);
+    if (V410 === true) return Promise.resolve(true);
+    try { if (sessionStorage.getItem("apptest.gv.v410") === "1") { V410 = true; return Promise.resolve(true); } } catch (e) {}
+    if (!V410P) V410P = apiRaw("getReport", "000000", "-").then(function () { return true; }, function (e) { return !!e && UI.errCode(e) !== "UNKNOWN_FN" && !/NETWORK|TIMEOUT|OFFLINE|BAD_TOKEN/.test(UI.errCode(e) || ""); }).then(function (y) {
+      V410P = null; if (y) { V410 = true; try { sessionStorage.setItem("apptest.gv.v410", "1"); } catch (e) {} } return y; });
+    return V410P;
+  }
+  function when410(node) { if (V410 !== true) { node.classList.add("hidden"); has410().then(function (y) { node.classList.toggle("hidden", !y); }); } return node; }
+  function bcLink(code, sid, cls) { return when410(el("a.lnk.bcl" + (cls || ""), { href: "#/bao-cao/" + code + "/" + sid, on: { click: function (e) { e.stopPropagation(); } } }, "Báo cáo")); }
+  function bcXung() { var x = LS.getItem("apptest.gv.xung"); return x === "thầy" || x === "cô" ? x : (/^thầy/i.test((G.user && G.user.name) || "") ? "thầy" : "cô"); }
+  function bcHHMM(ms) { return ms ? hhmm(ms) + (ddmm(ms) !== ddmm(Date.now()) ? " " + ddmm(ms) : "") : ""; }
+  /* Xuất cả lớp: 1 PDF, mỗi bạn đã vào 1 trang – bản cô đã lưu, bạn chưa lưu dùng gợi ý của máy (hỏi trước). Để in, không gửi phụ huynh (không markExported). */
+  function bcExportClass(code, btn) {
+    var GV = MAU_CAU.giaoDien.manGiaoVien, lbl = btn.querySelector(".bct"), old = lbl.textContent;
+    btn.disabled = true; lbl.textContent = "Đang tải…";
+    function done() { btn.disabled = false; lbl.textContent = old; }
+    apiRaw("getClassReport", code).then(function (cr) {
+      return getTest(cr.room.testId).then(function (t) {
+        if (!cr.students.length) { done(); UI.toast("Chưa bạn nào làm bài này.", "warn"); return; }
+        var go = function () {
+          var xm = bcXung(), ds = cr.students.map(function (s) { return s.student; });
+          var pages = cr.students.map(function (s) {
+            return BaoCao.dung({ student: s.student, class: cr.class, room: cr.room, result: s.result, classScores: cr.classScores, questionStats: cr.questionStats },
+              { bank: MAU_CAU, test: t, xung: s.saved ? s.saved.xung : xm, thuTu: BaoCao.thuTuOf(ds, s.student.id), text: s.saved ? s.saved.finalText : null, dongTrong: true }).html;
+          });
+          var fname = BaoCao.tenFileLop(cr.class && cr.class.name, cr.room.testTitle, cr.room.startsAt), k = BaoCao.khung(BaoCao.taiLieu(pages, fname.replace(/\.pdf$/, ""), true), { an: true });
+          lbl.textContent = "Đang tạo PDF…";
+          return k.ready.then(function (doc) { return BaoCao.xuatPdf(doc, fname, function (i, n) { lbl.textContent = "Đang tạo trang " + i + "/" + n + "…"; }); })
+            .then(function (r) { k.iframe.remove(); done(); UI.toast("Đã tạo " + r.fileName + " (" + r.nPages + " trang)", "good"); },
+              function (e) { k.iframe.remove(); done(); UI.toast(UI.errCode(e) === "VENDOR" ? "Chưa tải được bộ tạo PDF. Kiểm tra mạng rồi thử lại." : errText(e), "warn"); });
+        };
+        var chua = cr.students.filter(function (s) { return !s.saved; }).length;
+        if (!chua) return go();
+        var v = sheet(GV.nutXuatLop, el("p", GV.hoiXuatLop.replace("{n}", chua)),
+          [el("button.gb.big", { type: "button", on: { click: function () { v._close(); done(); } } }, "Chưa"),
+            el("button.gb.primary.big", { type: "button", on: { click: function () { v._close(); go(); } } }, "Vẫn xuất")]);
+      });
+    }).then(null, function (e) { done(); toastErr(e); });
+  }
+  function bcClassButton(code) {
+    var GV = MAU_CAU.giaoDien.manGiaoVien, b = el("button.gb.bcxl", { type: "button" }, ic("pdf"), el("span.bct", GV.nutXuatLop));
+    b.addEventListener("click", function () { bcExportClass(code, b); });
+    return when410(el("span.bcxlw", b, el("small", GV.ghiChuXuatLop)));
+  }
+  /* chip "Đã lưu nhận xét" ở bảng Bài đã thi (1 lượt getClassReport, chạy nền) */
+  function bcChips(code, slots) {
+    has410().then(function (y) {
+      if (!y) return;
+      api("getClassReport", code).then(function (cr) {
+        (cr.students || []).forEach(function (s) { var n = slots[s.student.id]; if (n && s.saved) n.appendChild(el("span.pill.bcda", MAU_CAU.giaoDien.manGiaoVien.chipDaLuu)); });
+      }, function () {});
+    });
+  }
+  function showReport(code, sid) {
+    var GV = MAU_CAU.giaoDien.manGiaoVien;
+    var box = el("div", el("p.loading", "Đang tải…"));
+    page("t-bc", [header(), el("main.wrap", crumb([["…", "#/"], ["…", "#/bai/" + code], ["Báo cáo", ""]]), box)]);
+    if (!BC_ON) { UI.clear(box); box.appendChild(el("p.err", "Báo cáo đang tắt.")); return; }
+    Promise.all([api("getReport", code, sid), api("roomStatus", code).catch(function () { return null; })]).then(function (r) {
+      var rep = r[0], rs = r[1];
+      return getTest(rep.room.testId).then(function (t) { paintReport(box, code, sid, rep, rs, t); });
+    }).then(null, onFail(box));
+  }
+  function paintReport(box, code, sid, rep, rs, t) {
+    var GV = MAU_CAU.giaoDien.manGiaoVien, name = rep.student.name, room = rep.room;
+    var a = app.querySelectorAll(".crumb a"); a[0].textContent = (rep.class && rep.class.name) || "Lớp"; a[0].href = "#/lop/" + (rep.class ? rep.class.id : "");
+    a[1].textContent = ddmm(room.startsAt) + " · " + shortTitle(room.testTitle); a[1].href = (room.mode === "home" ? "#/nha/" : "#/bai/") + code;
+    app.querySelector(".crumb b").textContent = "Báo cáo · " + name;
+    var ds = rs ? rs.students.filter(function (s) { return s.joined || s.answered; }).map(function (s) { return { id: s.id, name: s.name }; }) : [];
+    var thuTu = BaoCao.thuTuOf(ds, sid);
+    var DK = "apptest.gv.bc." + code + "." + sid, draft = null;
+    try { draft = JSON.parse(LS.getItem(DK) || "null"); } catch (e) {}
+    var saved = rep.saved || null, xung = (draft && draft.xung) || (saved && saved.xung) || bcXung();
+    var fname = BaoCao.tenFile(name, room.testTitle, room.startsAt);
+    function build(text) { return BaoCao.dung(rep, { bank: MAU_CAU, test: t, xung: xung, thuTu: thuTu, text: text }); }
+    var goiY = build(null).goiY;
+    var ta = el("textarea.bcta", { rows: "10", maxlength: "500", placeholder: GV.goiYNhap.replace(/^Sửa lại theo lời của cô/, "Sửa lại theo lời của " + xung), "aria-label": GV.nhanXetGui });
+    ta.value = draft ? draft.text : saved ? saved.finalText || "" : goiY;
+    var dirty = !!draft && (!saved || draft.text !== saved.finalText || draft.xung !== saved.xung);
+    var dem = el("span.bcdem"), st = el("span.bcst"), gy = el("div.bcgy", goiY);
+    function setSt() {
+      st.className = "bcst" + (dirty ? " chua" : saved ? " da" : " chua");
+      st.textContent = dirty || !saved ? GV.chuaLuu + (draft && dirty ? " (nháp trên máy này)" : "") : "✓ " + GV.daLuu.replace("{gio}", bcHHMM(saved.savedAt));
+    }
+    function count() { dem.textContent = ta.value.length + "/500"; dem.classList.toggle("het", ta.value.length >= 500); }
+    // xem trước: khung iframe 794×1123 px (A4), thu nhỏ vừa cột
+    var xem = el("div.bcxem"), kh = el("div.bckhung"); xem.appendChild(kh);
+    var K = BaoCao.khung(BaoCao.taiLieu([build(ta.value).html], fname.replace(/\.pdf$/, "")), { parent: kh, title: "Xem trước báo cáo " + name });
+    function fit() { var w = Math.max(200, xem.clientWidth - 2 * (parseFloat(getComputedStyle(xem).paddingLeft) || 0)), s = Math.min(1, w / 794); kh.style.width = Math.floor(794 * s) + "px"; kh.style.height = Math.floor(1123 * s) + "px"; K.iframe.style.transform = "scale(" + s + ")"; }
+    var tm = null;
+    function repaint() { clearTimeout(tm); tm = setTimeout(function () { K.ready.then(function (doc) { doc.body.innerHTML = build(ta.value).html; BaoCao.vuaTrang(doc); }); }, 200); }
+    function keepDraft() { try { if (dirty) LS.setItem(DK, JSON.stringify({ text: ta.value, xung: xung, at: Date.now() })); else LS.removeItem(DK); } catch (e) {} }
+    ta.addEventListener("input", function () { dirty = !saved || ta.value !== saved.finalText || xung !== saved.xung; count(); setSt(); keepDraft(); repaint(); });
+    // Xưng: gợi ý soạn lại; ô sửa đổi theo nếu cô chưa sửa gì (đang đúng bằng gợi ý cũ)
+    var seg = el("span.bcseg", { role: "group", "aria-label": GV.xungHo });
+    [["cô", GV.co], ["thầy", GV.thay]].forEach(function (x) {
+      seg.appendChild(el("button" + (x[0] === xung ? ".on" : ""), { type: "button", "aria-pressed": x[0] === xung ? "true" : "false", "data-x": x[0], on: { click: function () {
+        if (x[0] === xung) return;
+        var was = ta.value === goiY; xung = x[0]; LS.setItem("apptest.gv.xung", xung);
+        Array.prototype.forEach.call(seg.children, function (b) { var on = b.getAttribute("data-x") === xung; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+        goiY = build(null).goiY; gy.textContent = goiY; if (was) ta.value = goiY;
+        ta.placeholder = GV.goiYNhap.replace(/^Sửa lại theo lời của cô/, "Sửa lại theo lời của " + xung);
+        dirty = !saved || ta.value !== saved.finalText || xung !== saved.xung; count(); setSt(); keepDraft(); repaint();
+      } } }, x[1]));
+    });
+    var chep = el("button.lnk.bcchep", { type: "button", on: { click: function () { ta.value = goiY; ta.dispatchEvent(new Event("input")); ta.focus(); } } }, "⤓ " + GV.chepGoiY);
+    var saving = null;
+    function luu() {
+      if (saving) return saving;
+      st.className = "bcst"; st.textContent = GV.dangLuu; luuB.disabled = true;
+      var text = ta.value.replace(/\s+$/, "");
+      saving = apiRaw("saveReport", code, sid, { finalText: text, suggestedText: goiY, xung: xung, bankVersion: String(MAU_CAU.version || "") }).then(function (r) {
+        saving = null; luuB.disabled = false;
+        saved = { finalText: text, suggestedText: goiY, xung: xung, bankVersion: MAU_CAU.version, savedAt: (r && r.savedAt) || Date.now(), exportedAt: saved && saved.exportedAt };
+        dirty = ta.value !== text; keepDraft(); setSt(); drop("bcl:");
+        return r;
+      }, function (e) {
+        saving = null; luuB.disabled = false; st.className = "bcst loi"; st.textContent = GV.loiLuu; toastErr(e); try { e._daBao = true; } catch (x) {}   // chữ vẫn trong ô + nháp trên máy
+        throw e;
+      });
+      return saving;
+    }
+    var luuB = el("button.gb.bcluu", { type: "button", on: { click: function () { luu().then(function () { UI.toast("Đã lưu nhận xét", "good"); }, function () {}); } } }, GV.nutLuu);
+    var fl = el("small.bcfile", fname);
+    var xB = el("button.gb.primary.big.bcxuat", { type: "button" }, ic("pdf"), el("span.bct", GV.nutXuatPdf));
+    xB.addEventListener("click", function () {
+      var lbl = xB.querySelector(".bct"); xB.disabled = true; lbl.textContent = "Đang tạo PDF…";
+      function done() { xB.disabled = false; lbl.textContent = GV.nutXuatPdf; }
+      (dirty || !saved ? luu() : Promise.resolve()).then(function () {
+        var k = BaoCao.khung(BaoCao.taiLieu([build(saved.finalText).html], fname.replace(/\.pdf$/, "")), { an: true });
+        return k.ready.then(function (doc) { return BaoCao.xuatPdf(doc, fname); }).then(function (res) {
+          k.iframe.remove(); done();
+          apiRaw("markExported", code, sid).then(function (m) { if (saved) saved.exportedAt = (m && m.exportedAt) || Date.now(); drop("bcl:"); }, function () {});
+          UI.toast("Đã tạo " + res.fileName, "good");
+        }, function (e) { k.iframe.remove(); throw e; });
+      }).then(null, function (e) { done(); if (UI.errCode(e) === "VENDOR") UI.toast("Chưa tải được bộ tạo PDF. Thử lại, hoặc bấm “In / Lưu PDF”.", "warn"); else if (!(e && e._daBao)) toastErr(e); });
+    });
+    var inB = el("button.lnk.bcin", { type: "button", on: { click: function () { K.ready.then(function (doc) { try { doc.defaultView.focus(); doc.defaultView.print(); } catch (e) { toastErr(e); } }); } } }, "In / Lưu PDF");
+    var res = rep.result || {};
+    var pan = el("aside.bcpan",
+      el("h2", name + " · " + diem(res.score) + "/" + diem(res.maxScore)),
+      el("div.bcsub", "Máy gợi ý sẵn, " + xung + " sửa theo lời mình rồi bấm Lưu. PDF dùng bản đã lưu."),
+      el("div.bclab", el("span", GV.xungHo), seg),
+      el("div.bclab", el("span", GV.goiYMay), chep), gy,
+      el("div.bclab", el("label", { for: "bcta" }, GV.nhanXetGui), dem), ta,
+      el("div.bcluuh", luuB, st),
+      el("div.bcxuatw", xB, fl, el("div.bcphu", inB)));
+    ta.id = "bcta";
+    UI.clear(box);
+    box.appendChild(el("div.bcgrid", xem, pan));
+    count(); setSt(); fit();
+    window.addEventListener("resize", fit); keyOff.push(function () { window.removeEventListener("resize", fit); clearTimeout(tm); });
+    // hỏi khi rời trang mà chưa lưu (đổi trang trong app + đóng tab)
+    LEAVE = function () { return !dirty || window.confirm("Nhận xét của " + name + " chưa lưu. Vẫn rời trang? (Nháp vẫn giữ trên máy này.)"); };
+    var bu = function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", bu); keyOff.push(function () { window.removeEventListener("beforeunload", bu); });
+  }
+
   /* ---------- điều hướng ---------- */
   /* #49 (D55): đồ dùng chung cho js/quan-ly.js (admin + thầy phụ trách) */
   var X = { ic: ic, sheet: sheet, api: apiRaw /* #61: quan-ly.js tự giữ promise trong bộ nhớ của nó → không chặn */, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
     shortTitle: shortTitle, ddmm: ddmm, avatar: avatar, classTile: classTile /* #62: ô lớp */ };
   function route() {
+    if (LEAVE && location.hash !== LASTH && !LEAVE()) { history.replaceState(null, "", LASTH || "#/"); return; }   // #88: nhận xét chưa lưu → hỏi trước khi rời
+    LEAVE = null; LASTH = location.hash;
     NAV++;   // #61: trả lời muộn của trang cũ không vẽ nữa (xem guard)
     clearAll();
     if (!G.token) return showLogin();
@@ -1221,6 +1392,7 @@
     if (p[0] === "nha" && p[1]) return showHomeResult(p[1]);
     if (p[0] === "tongket" && p[1]) return showSummary(p[1]);   // #82 (M30.9)
     if (p[0] === "ban" && p[1] && p[2]) return showProfile(p[1], p[2]);
+    if (p[0] === "bao-cao" && p[1] && p[2]) return showReport(p[1], p[2]);   // #88
     return showHome();
   }
   var SKEY = V4 ? "apptest.login.v4" : "apptest.gv", checking = null;

@@ -11,7 +11,8 @@ window.APP_CONFIG = Object.assign({
   brand: "Fun Academy",
   appName: "Trạm Kiểm Tra Không Gian",  // #23 (D44a): tên app trên màn con (thay "App Test")
   // loginUrl: "student.html",          // #28 (D45): trang đăng nhập chung = student.html (index.html chuyển sang đây). 🖍️ bật khi muốn teacher.html chưa đăng nhập → trang chung
-  teacherUrl: "teacher.html"            // #28: thầy cô đăng nhập ở trang chung → chuyển sang đây
+  teacherUrl: "teacher.html",           // #28: thầy cô đăng nhập ở trang chung → chuyển sang đây
+  baoCao: true                          // #88: báo cáo từng bạn (PDF gửi phụ huynh) – false = ẩn mọi nút Báo cáo / Xuất cả lớp
 }, window.APP_CONFIG || {});
 
 /* ?fast=1 trên URL: hỏi nhanh 1 giây/lần – chỉ để thử/kiểm tra tự động. */

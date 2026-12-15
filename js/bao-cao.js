@@ -1,0 +1,355 @@
+/* 🖍️ #88 · Báo cáo từng bạn (PDF gửi phụ huynh) – plan thiet-ke/bao-cao/DESIGN-BUILD-PLAN-BAO-CAO.md (CHỐT 15/12 11:36).
+   1. soan(o)     bộ soạn nhận xét theo mẫu câu (không AI ngoài) – nguyên văn thiet-ke/bao-cao/soan-nhan-xet.js (#84, đã mô phỏng 8.991 bạn 0 lỗi);
+                  chỉ thêm: thống kê lớp có nTaken từng câu (getReport.questionStats).
+   2. lamTrang(o) 1 trang A4 (HTML) – nguyên văn thiet-ke/bao-cao/mau/trang-bao-cao.js; thêm o.dongTrong (Xuất cả lớp để in: ô trống có dòng chấm).
+   3. dung / taiLieu / khung / vuaTrang / tenFile / xuatPdf – phần của màn giáo viên (teacher-app.js gọi).
+   Ngân hàng câu: data/mau-cau.js (window.MAU_CAU, bản Minh duyệt) · logo: data/fa-logo.js · PDF: vendor/html2canvas 1.4.1 + jsPDF 2.5.2 (tải khi bấm Xuất).
+   Chạy cả trong node (kiểm thử: require('app/js/bao-cao.js')). */
+(function (root) {
+
+  const PART = {
+    'Số': 'so', 'Cộng, trừ': 'tinh', 'Bốn phép tính': 'tinh', 'Nhân, chia': 'tinh',
+    'Đại lượng': 'dailuong', 'Đo lường': 'dailuong', 'Hình phẳng, hình khối': 'hinh', 'Hình': 'hinh',
+    'Toán có lời văn': 'loivan', 'Lời văn': 'loivan', 'Tư duy logic': 'logic', 'Thống kê, xác suất': 'thongke'
+  };
+  const partKey = p => PART[p] || 'khac';
+  function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // Chọn biến thể: có thứ tự bạn trong lớp (thuTu) thì xoay vòng để các bạn cùng lớp ít trùng câu; không có thì theo mã bạn.
+  let THU_TU = null;
+  function pick(arr, seed, salt) { if (!arr || !arr.length) return null; const k = THU_TU != null ? THU_TU + hash(salt) : hash(seed + '|' + salt); return arr[k % arr.length]; }
+  const so = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
+  // Nhãn câu: reportLabel (📝 thêm vào đề) → phần sau "·" trong skill, bỏ ngoặc → "câu N".
+  function nhanCau(q, i) {
+    if (q.reportLabel) return q.reportLabel;
+    const s = (q.skill || '').split('·').slice(1).join('·').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Câu ' + (i + 1);
+  }
+  const thuong = s => s.charAt(0).toLowerCase() + s.slice(1);
+  const goiCau = x => x.so + ' (' + thuong(x.nhan) + ')';   // "câu 8 (viết phép tính)" – có số để bố mẹ dò bảng, không lẫn 2 câu cùng tên
+  function muc(p, M) { return p >= M.M5 ? 'M5' : p >= M.M4 ? 'M4' : p >= M.M3 ? 'M3' : p >= M.M2 ? 'M2' : 'M1'; }
+  function sao(p) { return p >= 0.65 ? 3 : p >= 0.3 ? 2 : 1; }   // D51 P1 (0–5 ★ · 6–12 ★★ · 13–20 ★★★, theo tỉ lệ)
+
+  function soan(o) {
+    const B = o.bank, r = o.result, qs = o.test.questions, st = o.stats || null;
+    const ten = o.tenGoi || (r.student.name || '').trim().split(/\s+/).pop();
+    const co = o.xung || 'cô', Co = co.charAt(0).toUpperCase() + co.slice(1);
+    const lop = Number(o.grade) || 1, band = lop <= 2 ? 'nho' : 'lon';
+    const seed = r.student.id + '|' + r.room.code; THU_TU = o.thuTu != null ? o.thuTu : null;
+    const max = r.maxScore || qs.length, p = max ? r.score / max : 0;
+    const M = muc(p, B.muc), diem = so(r.score) + '/' + so(max);
+    const lopDung = {}; if (st) st.questions.forEach(x => { lopDung[x.qid] = { d: x.nCorrect, n: x.nTaken != null ? x.nTaken : st.nTaken };   /* #88: nTaken từng câu */ });
+    // từng câu
+    const rows = r.answers.map((a, i) => {
+      const q = qs.find(x => x.id === a.qid) || {}, mp = a.maxPoints || 1;
+      const pts = a.correct === null && a.value == null ? null : (a.points != null ? a.points : (a.correct ? 1 : 0));
+      const kq = pts === null ? 'chuaToi' : pts >= mp ? 'dung' : pts > 0 ? 'motPhan' : 'chuaDung';
+      const ld = lopDung[a.qid];
+      return { so: i + 1, qid: a.qid, nhan: nhanCau(q, i), kyNang: (q.skill || '') + ' ' + (q.skillIds || []).join(' ') + ' ' + (q.reportLabel || ''), kho: /vận dụng|nâng cao|khó/i.test(q.level || '') ? 1 : 0, part: q.part || '', pk: partKey(q.part), kq, pts, mp, timeMs: a.timeMs, lopTiLe: ld && ld.n ? ld.d / ld.n : null, lop: ld };
+    });
+    // theo mảng (không tính câu chưa làm tới)
+    const parts = {};
+    rows.forEach(x => { if (x.kq === 'chuaToi') return; const g = parts[x.part] = parts[x.part] || { part: x.part, pk: x.pk, d: 0, n: 0, nc: 0, rows: [] }; g.d += x.pts; g.n += x.mp; g.nc++; g.rows.push(x); });
+    const ds = Object.values(parts).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 }));
+    const tot = ds.filter(g => g.f >= 0.75 && g.nc >= 2 && g.rows.some(x => x.kq === 'dung')).sort((a, b) => b.d - a.d || b.f - a.f)[0] || null;   // chỉ khen cả 'phần' khi phần đó có ≥ 2 câu đã làm và có câu đúng hẳn (góp ý ChatGPT)   // mảng được nhiều điểm nhất (không lấy mảng chỉ 1 câu khi có mảng lớn hơn)
+    const yeu = ds.filter(g => g.f < 0.6).sort((a, b) => a.f - b.f || b.nc - a.nc)[0] || null;
+    const khoNhat = arr => arr.slice().sort((a, b) => (a.lopTiLe ?? 1) - (b.lopTiLe ?? 1) || b.kho - a.kho)[0];   // ít bạn đúng nhất → câu vận dụng trước
+    const fill = (t, x) => t && t.replace(/\{Ten\}/g, ten).replace(/\{co\}/g, co).replace(/\{Co\}/g, Co).replace(/\{diem\}/g, diem)
+      .replace(/\{cau\}/g, x && x.cau ? x.cau : '').replace(/\{n\}/g, x && x.n != null ? x.n : '');
+    const cau = [];
+    const nDungHan = rows.filter(x => x.kq === 'dung').length;
+    const coManhTot = ds.some(g => g.f >= 0.75 && g.nc >= 2);
+    const moHop = (B.mo[M] || []).filter(t => !(/một số câu|phần lớn các câu/.test(t) && nDungHan === 0) && !(/phần lớn các câu/.test(t) && nDungHan <= rows.length / 2) && !(/làm chắc/.test(t) && !coManhTot));
+    cau.push({ loai: 'mo', t: fill(pick(p >= 1 && B.mo.tron ? B.mo.tron : (moHop.length ? moHop : B.mo[M]), seed, 'mo')) });
+    // làm tốt
+    const dungRows = rows.filter(x => x.kq === 'dung');
+    const dungKho = dungRows.filter(x => x.lopTiLe != null && x.lopTiLe <= 0.5 && x.lop.n >= 3);
+    if (tot) {
+      const c = khoNhat(tot.rows.filter(x => x.kq === 'dung')) || tot.rows[0];
+      const bank = B.tot[tot.pk] || B.tot.khac;
+      cau.push({ loai: 'tot', t: fill(pick(bank, seed, 'tot'), { cau: goiCau(c) }) });
+    } else if (dungKho.length) cau.push({ loai: 'tot', t: fill(pick(B.tot.kho, seed, 'kho'), { cau: goiCau(khoNhat(dungKho)) }) });
+    else if (dungRows.length) cau.push({ loai: 'tot', t: fill(pick(dungRows.length >= 2 && B.tot.nhieuCau ? B.tot.nhieuCau : B.tot.motCau, seed, 'mot'), { cau: goiCau(khoNhat(dungRows)) }) });
+    else cau.push({ loai: 'tot', t: fill(pick(B.tot.chuaCau, seed, 'chua')) });
+    // cần ôn
+    var onQ = null;
+    if (yeu) {
+      const c = yeu.rows.filter(x => x.kq !== 'dung').sort((a, b) => (b.lopTiLe ?? 0) - (a.lopTiLe ?? 0))[0]; // câu sai mà lớp làm được nhiều nhất = đáng ôn nhất
+      cau.push({ loai: 'on', t: fill(pick(c.kq === 'motPhan' ? B.on.moMotPhan : B.on.mo, seed, 'on'), { cau: goiCau(c) }) });
+      onQ = c.qid;
+      const kn = (B.on.goiYKyNang || []).find(k => new RegExp(k.doTheo, 'i').test(c.kyNang));   // gợi ý theo kỹ năng của đúng câu đó
+      const g = kn ? kn[band] : (B.on.goiY[yeu.pk] || B.on.goiY.khac)[band];
+      cau.push({ loai: 'goiY', t: fill(pick(g, seed, 'goiy')) });
+    } else if (rows.some(x => x.kq === 'chuaDung' || x.kq === 'motPhan')) {
+      // không mảng nào dưới 60% nhưng vẫn còn câu chưa đúng → nêu câu đó (câu lớp làm được nhiều nhất)
+      const c = rows.filter(x => x.kq === 'chuaDung' || x.kq === 'motPhan').sort((a, b) => (b.lopTiLe ?? 0) - (a.lopTiLe ?? 0))[0];
+      cau.push({ loai: 'on', t: fill(pick(c.kq === 'motPhan' ? B.on.moMotPhan : B.on.mo, seed, 'on'), { cau: goiCau(c) }) });
+      onQ = c.qid;
+      const kn = (B.on.goiYKyNang || []).find(k => new RegExp(k.doTheo, 'i').test(c.kyNang));
+      cau.push({ loai: 'goiY', t: fill(pick(kn ? kn[band] : (B.on.goiY[c.pk] || B.on.goiY.khac)[band], seed, 'goiy')) });
+    } else if (rows.every(x => x.kq === 'dung')) cau.push({ loai: 'on', t: fill(pick(B.on.hetSai, seed, 'het')) });
+    // cách làm bài (≤ 1) hoặc so trung bình lớp
+    const nChua = rows.filter(x => x.kq === 'chuaToi').length;
+    const voi = rows.filter(x => (x.kq === 'chuaDung') && x.timeMs != null && x.timeMs < 20000);
+    const roomMs = o.phut ? o.phut * 60000 : (r.room.endsAt && r.room.startsAt ? r.room.endsAt - r.room.startsAt : null);   // thời gian làm bài cô chọn (không phải lúc cô bấm Kết thúc)
+    let cach = null;
+    const nopSom = r.finishReason ? r.finishReason === 'self' : !!(roomMs && r.timeUsedMs && r.timeUsedMs < roomMs - 60000);   // bạn tự bấm Nộp (không phải hết giờ / cô kết thúc)
+    if (nChua && nopSom) cach = fill(pick(B.cach.boTrong, seed, 'bt'), { n: nChua });
+    else if (nChua) cach = fill(pick(B.cach.chuaToi, seed, 'ct'), { n: nChua });
+    else if (voi.length) {
+      const v = voi.find(x => x.qid !== onQ);   // không nhắc lại đúng câu vừa nêu ở phần cần ôn
+      cach = v ? fill(pick(B.cach.voi, seed, 'voi'), { cau: goiCau(v) }) : fill(B.cach.voi[0]);
+    }
+    else if (p >= 0.75 && p < 1 && roomMs && r.timeUsedMs && r.timeUsedMs <= 0.6 * roomMs) cach = fill(pick(B.cach.som, seed, 'som'));
+    let tb = null;
+    if (o.lopDiem && o.lopDiem.length >= 1) {   // Minh 15/12 (3C): luôn hiện trung bình lớp, kể cả lớp ít bạn
+      const avg = o.lopDiem.reduce((a, b) => a + b, 0) / o.lopDiem.length;
+      const lech = (r.score - avg) / max;
+      tb = { avg, n: o.lopDiem.length, max, loai: lech >= 0.05 ? 'tren' : lech > -0.05 ? 'ngang' : 'duoi' };
+    }
+    if (cach) cau.push({ loai: 'cach', t: cach });
+    else if (tb && B.tb.dungTrongNhanXet && (B.tb[tb.loai] || []).length) cau.push({ loai: 'tb', t: fill(pick(B.tb[tb.loai], seed, 'tb')) });
+    cau.push({ loai: 'ket', t: fill(pick(B.ket[M], seed, 'ket')) });
+    // chỉ giữ chữ "nhé" ở câu đầu tiên có nó (tránh "nhé" liền hai câu)
+    let coNhe = false;
+    cau.forEach(x => { if (/ nhé\.$/.test(x.t)) { if (coNhe) x.t = x.t.replace(/ nhé\.$/, '.'); coNhe = true; } });
+    // hộp Làm tốt / Cần ôn
+    const lamTot = ds.filter(g => g.f >= 0.75).sort((a, b) => b.d - a.d || b.f - a.f).map(g => ({ part: g.part, d: g.rows.filter(x => x.kq === 'dung').length, n: g.nc }));
+    const canOn = rows.filter(x => x.kq === 'chuaDung' || x.kq === 'motPhan').map(x => ({ so: x.so, nhan: x.nhan, motPhan: x.kq === 'motPhan' }));
+    return { ten, M, p, sao: sao(p), diem, rows, cau, text: cau.map(x => x.t).join(' '), lamTot, canOn, tb, nChua, roomMs };
+  }
+  /* ================= trang A4 ================= */
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function thoiGian(ms) {
+    if (ms == null) return '';
+    const s = Math.round(ms / 1000), m = Math.floor(s / 60), g = s % 60;
+    return m ? (g ? m + ' phút ' + g + ' giây' : m + ' phút') : g + ' giây';
+  }
+  const ngay = ms => { const d = new Date(ms + 7 * 3600e3); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
+  const SAO = n => '<span class="sao">' + [1, 2, 3].map(i => '<i class="' + (i <= n ? 'on' : '') + '">★</i>').join('') + '</span>';
+  function lamTrang(o) {
+    const G = o.bank.giaoDien.baoCao, k = o.ketQua, r = o.result;
+    const KQ = { dung: '<span class="kq dung"><b>✓</b>' + G.dung + '</span>', motPhan: '<span class="kq mot"><b>½</b>' + G.motPhan + '</span>',
+      chuaDung: '<span class="kq sai"><b>✕</b>' + G.chuaDung + '</span>', chuaToi: '<span class="kq toi"><b>…</b>' + G.chuaToi + '</span>' };
+    const max = r.maxScore, pc = v => (v / max * 100).toFixed(1) + '%';
+    const tb = k.tb;
+    const nhieuCau = k.rows.length > 12;   // đề 20 câu (lớp 3): bảng 2 cột để vẫn 1 trang
+    const ngan = ms => { if (ms == null) return ''; const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    const hang = rows => rows.map(x => '<tr class="' + x.kq + '"><td class="so">' + x.so + '</td><td class="nd">' + esc(x.nhan) +
+      (nhieuCau ? '' : '<small>' + esc(x.part) + '</small>') + '</td><td>' + KQ[x.kq] + '</td><td class="tg">' + (x.kq === 'chuaToi' ? '' : nhieuCau ? ngan(x.timeMs) : thoiGian(x.timeMs)) + '</td>' +
+      (o.cotLop ? '<td class="lop">' + (x.lop && x.lop.n ? x.lop.d + '/' + x.lop.n : '') + '</td>' : '') + '</tr>').join('');
+    const dau = nhieuCau
+      ? '<thead><tr><th>' + G.cotCau + '</th><th>' + G.cotNoiDung + '</th><th></th><th>' + G.cotThoiGianNgan + '</th>' + (o.cotLop ? '<th>' + G.cotLopNgan + '</th>' : '') + '</tr></thead>'
+      : '<thead><tr><th>' + G.cotCau + '</th><th>' + G.cotNoiDung + '</th><th>' + G.cotKetQua + '</th><th>' + G.cotThoiGian + '</th>' + (o.cotLop ? '<th>' + G.cotLop + '</th>' : '') + '</tr></thead>';
+    const chuGiai = nhieuCau ? '<div class="chu-giai">' + ['dung', 'motPhan', 'chuaDung', 'chuaToi'].map(k => KQ[k]).join('') + '</div>' : '';
+    const bang = nhieuCau
+      ? '<div class="hai-cot"><table>' + dau + '<tbody>' + hang(k.rows.slice(0, Math.ceil(k.rows.length / 2))) + '</tbody></table><table>' + dau + '<tbody>' + hang(k.rows.slice(Math.ceil(k.rows.length / 2))) + '</tbody></table></div>'
+      : '<table>' + dau + '<tbody>' + hang(k.rows) + '</tbody></table>';
+    const tot = k.lamTot.length ? '<ul>' + k.lamTot.map(x => '<li>' + esc(x.part) + ' <span>' + x.d + '/' + x.n + ' câu</span></li>').join('') + '</ul>' : '<p class="trong">' + G.chuaCoTot + '</p>';
+    const on = k.canOn.length ? '<ul>' + k.canOn.map(x => '<li>Câu ' + x.so + ' · ' + esc(x.nhan) + (x.motPhan ? ' <span>(đúng một phần)</span>' : '') + '</li>').join('') + '</ul>' : '<p class="trong">' + G.hetSai + '</p>';
+    const thanh = tb ? '<div class="thanh"><div class="ray"><i class="con" style="left:' + pc(r.score) + '"></i><i class="tb" style="left:' + pc(tb.avg) + '"></i></div>' +
+      '<div class="nhan"><span class="c"><i></i>Con: <b>' + so(r.score) + '</b></span><span class="t"><i></i>' + G.tbLop.replace('{n}', tb.n) + ': <b>' + so(tb.avg) + '</b></span></div></div>' : '';
+    return `<section class="a4${nhieuCau ? ' nhieu' : ''}">
+  <header><img src="${o.logo}" alt="Fun Academy"><div class="app"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="6" fill="#FCB515"/><ellipse cx="12" cy="12" rx="11" ry="3.6" fill="none" stroke="#3B1C4A" stroke-width="1.6" transform="rotate(-20 12 12)"/></svg>${G.app}</div></header>
+  <h1>${G.tieuDe}</h1>
+  <dl class="tt"><div><dt>${G.hocSinh}</dt><dd>${esc(o.tenHienThi)}</dd></div><div><dt>${G.lop}</dt><dd>${esc(o.lop)}</dd></div><div><dt>${G.bai}</dt><dd>${esc(r.room.testTitle)}</dd></div><div><dt>${G.ngay}</dt><dd>${ngay(r.room.startsAt)}</dd></div></dl>
+  <div class="diem">
+    <div class="o"><div class="k">${G.diem}</div><div class="v">${so(r.score)}<small>/${max}</small></div>${SAO(k.sao)}</div>
+    <div class="phai">${thanh}<div class="tgb">${G.thoiGian}: <b>${thoiGian(r.timeUsedMs)}</b></div></div>
+  </div>
+  <div class="hop"><div class="tot"><h3>${G.lamTot}</h3>${tot}</div><div class="on"><h3>${G.canOn}</h3>${on}</div></div>
+  <h2>${G.tungCau}${chuGiai}</h2>
+  ${bang}
+  ${o.nhanXet ? `<div class="nx"><h3>${G.nhanXet}</h3><p>${esc(o.nhanXet).replace(/\n/g, '<br>')}</p></div>` : o.dongTrong ? `<div class="nx gv"><h3>${G.nhanXet}</h3><div class="dong"></div><div class="dong"></div><div class="dong"></div></div>` : ''}
+  <div style="flex:1"></div>
+  <footer><div class="ky">${G.giaoVien}: <b>${esc(o.giaoVien)}</b></div><div class="note">${G.chanTrang}</div></footer>
+</section>`;
+  }
+  const CSS_BAO_CAO = `
+@font-face{font-family:"Baloo 2";src:url(fonts/baloo-2-vietnamese-wght-normal.woff2) format("woff2");font-weight:400 800;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Baloo 2";src:url(fonts/baloo-2-latin-wght-normal.woff2) format("woff2");font-weight:400 800;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212,U+2605}
+@font-face{font-family:"Noto Sans";src:url(fonts/noto-sans-vietnamese-wght-normal.woff2) format("woff2");font-weight:100 900;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Noto Sans";src:url(fonts/noto-sans-latin-wght-normal.woff2) format("woff2");font-weight:100 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e6ef;font-family:"Noto Sans",system-ui,sans-serif;color:#2b1836}
+.a4{width:210mm;height:297mm;margin:0 auto;background:#fff;padding:9mm 13mm 8mm;position:relative;overflow:hidden;display:flex;flex-direction:column;page-break-after:always}
+.a4:last-child{page-break-after:auto}
+@media screen{.a4{margin:8mm auto;box-shadow:0 2px 12px rgba(0,0,0,.12)}}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3B1C4A;padding-bottom:3mm}
+header img{height:7.5mm}
+.app{font-family:"Baloo 2";font-weight:700;font-size:12pt;color:#3B1C4A;display:flex;align-items:center;gap:6px}
+h1{font-family:"Baloo 2";font-weight:800;font-size:19pt;color:#3B1C4A;margin:3mm 0 1.5mm;line-height:1.1}
+.tt{display:grid;grid-template-columns:1.25fr 1.1fr 1.35fr .8fr;gap:0 5mm;margin:0 0 3mm}
+.tt div{border-left:3px solid #22B88E;padding-left:2.5mm}
+.tt dt{font-size:7.5pt;text-transform:uppercase;letter-spacing:.06em;color:#7a6c84}
+.tt dd{margin:0;font-weight:700;font-size:10.5pt}
+.diem{display:flex;gap:6mm;align-items:stretch;background:#faf7ef;border-radius:4mm;padding:2.5mm 5mm;margin-bottom:3mm}
+.diem .o{min-width:34mm;text-align:center;border-right:1px solid #eadfc4;padding-right:5mm}
+.diem .k{font-size:8pt;text-transform:uppercase;letter-spacing:.08em;color:#7a6c84}
+.diem .v{font-family:"Baloo 2";font-weight:800;font-size:30pt;line-height:1;color:#3B1C4A}
+.diem .v small{font-size:15pt;color:#7a6c84}
+.sao i{font-style:normal;font-size:15pt;color:#e7dfcc;margin:0 1px}.sao i.on{color:#FCB515}
+.phai{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3mm}
+.ray{position:relative;height:3mm;border-radius:2mm;background:#ece5d3;margin:3mm 2mm 0}
+.ray i{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+.ray .con{width:5mm;height:5mm;background:#3B1C4A;border:2px solid #fff;z-index:2}
+.ray .tb{width:2.6mm;height:2.6mm;background:#fff;border:2px solid #9b8ca6}
+.nhan{display:flex;gap:6mm;font-size:9pt;color:#4a3a55}
+.nhan i{display:inline-block;width:2.6mm;height:2.6mm;border-radius:50%;margin-right:1.5mm;vertical-align:middle}
+.nhan .c i{background:#3B1C4A}.nhan .t i{border:2px solid #9b8ca6}
+.tgb{font-size:9pt;color:#4a3a55}
+.hop{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-bottom:3mm}
+.hop>div{border-radius:3mm;padding:2.5mm 4mm}
+.hop .tot{background:#e8f7f1}.hop .on{background:#fff1ec}
+.hop h3{margin:0 0 1mm;font-family:"Baloo 2";font-size:11.5pt;font-weight:700}
+.hop .tot h3{color:#16805f}.hop .on h3{color:#c2532f}
+.hop ul{margin:0;padding-left:4.5mm;font-size:9pt;line-height:1.4}
+.hop li span{color:#7a6c84;font-size:8.5pt}
+.hop .trong{margin:0;font-size:9.5pt;color:#4a3a55}
+h2{font-family:"Baloo 2";font-size:12pt;font-weight:700;margin:1mm 0 1mm;color:#3B1C4A}
+table{width:100%;border-collapse:collapse;font-size:9pt}
+th{text-align:left;font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#7a6c84;border-bottom:1.5px solid #3B1C4A;padding:1.2mm 1.5mm}
+td{border-bottom:1px solid #eee8f0;padding:1.05mm 1.5mm;vertical-align:middle}
+td.so{font-family:"Baloo 2";font-weight:700;font-size:11pt;width:9mm;text-align:center;color:#3B1C4A}
+td.nd{line-height:1.25}td.nd small{font-size:7.5pt;color:#9a8da3;margin-left:2mm}
+td.tg,td.lop{color:#5d4e68;white-space:nowrap;font-size:8.5pt}
+.kq{display:inline-flex;align-items:center;gap:1.5mm;font-size:8.5pt;white-space:nowrap}
+.kq b{display:inline-grid;place-items:center;width:4.6mm;height:4.6mm;border-radius:50%;font-size:8pt;color:#fff}
+.kq.dung b{background:#22B88E}.kq.mot b{background:#F2A900}.kq.sai b{background:#F08A6B}.kq.toi b{background:#c9c1cf}
+.kq.toi{color:#8a7f92}
+.hai-cot{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.nhieu td{padding:.8mm 1.2mm;font-size:8.5pt}.nhieu td.so{font-size:10pt;width:7mm}.nhieu td.nd{line-height:1.2}.nhieu .kq{font-size:0;gap:0}.nhieu .kq b{font-size:8pt}.nhieu th{padding:1mm 1.2mm}
+
+.nhieu .hop ul{font-size:8.5pt;line-height:1.3}.nhieu .nx p{font-size:9pt;line-height:1.42}.nhieu .diem{padding:2mm 5mm}.nhieu .nx{padding:1.6mm 4mm}.nhieu .nx.gv{min-height:12mm}
+h2 .chu-giai{display:inline-flex;gap:3mm;margin-left:4mm;vertical-align:middle;font-family:'Noto Sans'}h2 .chu-giai .kq{font-size:7.5pt;font-weight:400;color:#5d4e68}
+.nx{margin-top:2.5mm;border:1.5px solid #e2dbe8;border-radius:3mm;padding:2mm 4mm}
+.nx h3{margin:0 0 1mm;font-family:"Baloo 2";font-size:11.5pt;color:#3B1C4A}
+.nx p{margin:0;font-size:10pt;line-height:1.55}.nx{border-color:#cfe9df;background:#fbfefd}
+.nx.gv{border-style:dashed;flex:1;min-height:18mm}
+.dong{border-bottom:1px dotted #cfc5d6;height:6.5mm}
+footer{margin-top:2.5mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:9pt}
+footer .note{font-size:7.5pt;color:#8a7f92;max-width:95mm;text-align:right}
+`;
+
+  /* ================= #88 · phần thêm cho app (màn giáo viên) ================= */
+  // Trang trong khung xem trước / khi in: không lề, không bóng (CSS mẫu có lề cho màn hình).
+  const CSS_THEM = `
+body.bc{background:transparent}
+body.bc .a4{margin:0;box-shadow:none}
+body.bc.lop .a4{margin:0 0 8mm}
+@media print{body.bc .a4,body.bc.lop .a4{margin:0;box-shadow:none}}
+`;
+  // Thứ tự bạn trong lớp (để xoay vòng biến thể câu): các bạn đã vào xếp theo tên – màn 1 bạn và Xuất cả lớp ra cùng một gợi ý.
+  function thuTuOf(ds, id) {
+    const l = (ds || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi') || String(a.id).localeCompare(String(b.id)));
+    const i = l.findIndex(x => x.id === id); return i >= 0 ? i : null;
+  }
+  // thống kê lớp từ getReport.questionStats [{qid,nCorrect,nTaken}] → dạng bộ soạn dùng
+  function statsOf(qs) {
+    if (!qs || !qs.length) return null;
+    return { nTaken: Math.max.apply(null, qs.map(x => x.nTaken || 0)), questions: qs.map(x => ({ qid: x.qid, nCorrect: x.nCorrect || 0, nTaken: x.nTaken })) };
+  }
+  /* Dựng 1 bạn: d = {student, class, room, result, classScores, questionStats} (getReport hoặc 1 phần tử getClassReport đã ghép lớp/phòng)
+     o = {bank, test, xung, thuTu, text (bản cô – null = dùng gợi ý), dongTrong, logo} → {ketQua, goiY, html} */
+  function dung(d, o) {
+    const bank = o.bank, room = d.room || {}, res = Object.assign({}, d.result);
+    res.room = Object.assign({}, room, res.room || {});
+    if (!res.student) res.student = d.student;
+    const k = soan({ bank, result: res, test: o.test, stats: statsOf(d.questionStats), grade: (d.class && d.class.grade) || o.grade || 1,
+      lopDiem: d.classScores, thuTu: o.thuTu, phut: room.minutes, xung: o.xung || 'cô' });
+    const text = o.text == null ? k.text : o.text;
+    const html = lamTrang({ bank, ketQua: k, result: res, tenHienThi: (d.student && d.student.name) || res.student.name, lop: (d.class && d.class.name) || '',
+      giaoVien: room.hostName || '', nhanXet: String(text || '').trim(), dongTrong: !!o.dongTrong, logo: o.logo || root.FA_LOGO || '', cotLop: !!(d.questionStats && d.questionStats.length) });
+    return { ketQua: k, goiY: k.text, html };
+  }
+  const escT = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function taiLieu(pages, title, lop) {
+    // tên phông "Baloo 2" → "Baloo FA": html2canvas bỏ ngoặc ở tên phông, tên có chữ số thì canvas bỏ qua (ra chữ có chân)
+    // phông theo đường dẫn tuyệt đối: html2canvas chép trang vào khung mới (about:blank) – đường dẫn tương đối có thể không nạp được phông
+    const goc = typeof document !== 'undefined' ? new URL('.', document.baseURI).href : '';
+    return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>' + escT(title) + '</title><style>' + CSS_BAO_CAO.replace(/url\(fonts\//g, 'url(' + goc + 'fonts/').replace(/"Baloo 2"/g, '"Baloo FA"') + CSS_THEM +
+      '</style></head><body class="bc' + (lop ? ' lop' : '') + '">' + pages.join('') + '</body></html>';
+  }
+  // Nhận xét dài + đề 20 câu: thu cỡ chữ ô nhận xét (không dưới 8,5 pt) tới khi vừa 1 trang (plan mục C).
+  function vuaTrang(doc) {
+    let tran = 0;
+    doc.querySelectorAll('.a4').forEach(a4 => {
+      const p = a4.querySelector('.nx p'), ft = a4.querySelector('footer');
+      const qua = () => a4.scrollHeight > a4.clientHeight + 1 || (ft && ft.getBoundingClientRect().bottom > a4.getBoundingClientRect().bottom + 0.5);
+      if (p) { let fs = a4.classList.contains('nhieu') ? 9 : 10; while (qua() && fs > 8.5) { fs -= 0.25; p.style.fontSize = fs + 'pt'; p.style.lineHeight = '1.4'; } }
+      if (qua()) tran++;
+    });
+    return tran;   // số trang vẫn tràn (kiểm thử đọc)
+  }
+  // Tên file: chỉ chữ không dấu, số, gạch nối (luật đặt tên của Minh)
+  function khongDau(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
+  }
+  function ngayFile(ms) { const d = new Date((ms || Date.now()) + 7 * 3600e3); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+  const deNgan = t => khongDau(String(t || '').replace(/^Toán lớp (\d+)\s*[–-]\s*/, 'Toán $1 '));
+  function tenFile(ten, testTitle, ms) { return 'Bao-cao-' + (khongDau(ten) || 'hoc-sinh') + '-' + (deNgan(testTitle) || 'bai') + '-' + ngayFile(ms) + '.pdf'; }
+  function tenFileLop(lop, testTitle, ms) { return 'Bao-cao-ca-lop-' + (khongDau(lop) || 'lop') + '-' + (deNgan(testTitle) || 'bai') + '-' + ngayFile(ms) + '.pdf'; }
+
+  // Thư viện PDF – chỉ tải khi bấm Xuất (vendor/, không CDN)
+  let NAP = null;
+  function napThuVien() {
+    if (root.html2canvas && root.jspdf) return Promise.resolve();
+    if (NAP) return NAP;
+    const ver = (document.querySelector('script[src*="bao-cao.js"]') || {}).src || '', v = (ver.match(/\?v=[\w]+/) || [''])[0];
+    const nap = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src + v; s.onload = ok; s.onerror = () => bad(Object.assign(new Error('VENDOR'), { code: 'VENDOR' })); document.head.appendChild(s); });
+    NAP = Promise.all([nap('vendor/html2canvas-1.4.1.min.js'), nap('vendor/jspdf-2.5.2.umd.min.js')]).then(null, e => { NAP = null; throw e; });
+    return NAP;
+  }
+  // Khung ẩn (iframe) chứa trang A4 – cách ly CSS báo cáo khỏi màn giáo viên; xem trước, in và xuất đều dùng nó.
+  function khung(html, opt) {
+    opt = opt || {};
+    const f = document.createElement('iframe');
+    f.setAttribute('title', opt.title || 'Báo cáo');
+    f.setAttribute('aria-hidden', opt.an ? 'true' : 'false');
+    f.style.cssText = opt.an ? 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden' : 'border:0;width:794px;height:1123px;display:block';
+    const ready = new Promise(ok => { f.onload = () => { const d = f.contentDocument; napPhong(d).then(() => { vuaTrang(d); ok(d); }); }; });
+    f.srcdoc = html; (opt.parent || document.body).appendChild(f);
+    return { iframe: f, ready };
+  }
+  // Nạp hẳn các phông của trang (cả chữ Việt) trước khi vẽ – fonts.ready không đợi phông chưa được dùng tới.
+  const PHONG = ['400 10px "Noto Sans"', '600 10px "Noto Sans"', '700 10px "Noto Sans"', '700 10px "Baloo FA"', '800 10px "Baloo FA"'];
+  function napPhong(doc) {
+    if (!doc || !doc.fonts || !doc.fonts.load) return Promise.resolve();
+    return Promise.all(PHONG.map(f => doc.fonts.load(f, 'Kết quả bài kiểm tra ĐẠỨỢ ★ 0123456789').catch(() => null))).then(() => doc.fonts.ready);
+  }
+  // html2canvas vẽ chữ lên canvas của TRANG MẸ (màn giáo viên) → trang mẹ cũng phải có phông "Baloo FA" (FontFace, cùng tệp woff2).
+  let CHA = null;
+  function phongCha() {
+    if (CHA) return CHA;
+    if (typeof FontFace === 'undefined' || !document.fonts) return (CHA = Promise.resolve());
+    const goc = new URL('.', document.baseURI).href;
+    const VI = 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB';
+    const LA = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212,U+2605';
+    const ff = [['baloo-2-vietnamese', VI], ['baloo-2-latin', LA]].map(x => new FontFace('Baloo FA', 'url(' + goc + 'fonts/' + x[0] + '-wght-normal.woff2) format("woff2")', { weight: '400 800', unicodeRange: x[1] }));
+    ff.forEach(f => document.fonts.add(f));
+    CHA = Promise.all(ff.map(f => f.load().catch(() => null))).then(() => napPhong(document));
+    return CHA;
+  }
+  // Trang A4 → canvas (scale 2) → JPEG 0,92 → jsPDF A4, mỗi .a4 một trang. onTrang(i, n) báo tiến độ.
+  function xuatPdf(doc, fileName, onTrang) {
+    return napThuVien().then(() => Promise.all([napPhong(doc), phongCha()])).then(() => {
+      const pages = Array.prototype.slice.call(doc.querySelectorAll('.a4'));
+      const pdf = new root.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      let p = Promise.resolve();
+      pages.forEach((pg, i) => {
+        p = p.then(() => { if (onTrang) onTrang(i + 1, pages.length); return root.html2canvas(pg, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: 794, onclone: d => napPhong(d) }); })
+          .then(c => { if (i) pdf.addPage('a4', 'portrait'); pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297, undefined, 'FAST'); });
+      });
+      return p.then(() => {
+        pdf.setProperties({ title: fileName.replace(/\.pdf$/, ''), creator: 'Trạm Kiểm Tra Không Gian' });
+        const blob = pdf.output('blob');
+        if (!(root.APP_CONFIG && root.APP_CONFIG.pdfKhongTai)) pdf.save(fileName);   // pdfKhongTai: bộ kiểm lấy blob, không mở hộp tải
+        return { fileName, blob, nPages: pages.length, bytes: blob.size };
+      });
+    });
+  }
+  const api = { napPhong, soan, nhanCau, partKey, lamTrang, CSS_BAO_CAO, thoiGian, dung, taiLieu, khung, vuaTrang, tenFile, tenFileLop, khongDau, thuTuOf, xuatPdf, napThuVien };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BaoCao = api;
+})(typeof window !== 'undefined' ? window : this);

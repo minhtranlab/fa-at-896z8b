@@ -555,3 +555,41 @@ i.q.dang { background: var(--c-white); border: 0; box-shadow: inset 0 0 0 3.6px 
   .sumbox { padding: 18px 10px 30px; }
   .podium { gap: 6px; } .pwho { padding-bottom: 6px; } .pn { font-size: 15px; } .sstars { font-size: 17px; }
 }
+
+/* ---------- 🖍️ #88 Báo cáo từng bạn (plan Báo cáo mục B · mẫu thiet-ke/bao-cao/mau/man-gv.html) ---------- */
+.lnk.ml { margin-left: 16px; }
+.pill.bcda { background: var(--gv-ok-soft, #e3f4ea); color: var(--gv-ok); margin-left: 6px; }
+.bcxlw { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.bcxlw small { font-size: 11.5px; color: var(--gv-muted); white-space: nowrap; }
+.t-bc .bcgrid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; margin-top: 18px; }
+.bcxem { background: #e9e6ef; border-radius: 14px; padding: 18px; display: flex; justify-content: center; min-width: 0; }
+.bckhung { overflow: hidden; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .15); flex: none; }
+.bckhung iframe { transform-origin: 0 0; background: #fff; }
+.bcpan { background: var(--gv-card); border: 1px solid var(--gv-rule); border-radius: 14px; padding: 20px; position: sticky; top: 16px; min-width: 0; }
+.bcpan h2 { margin: 0 0 2px; font-size: 22px; overflow-wrap: anywhere; }
+.bcsub { font-size: 13.5px; color: var(--gv-muted); margin-bottom: 8px; }
+.bclab { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+.bclab .lnk { font-size: 13px; font-weight: 600; }
+.bcseg { display: inline-flex; border: 1.5px solid var(--gv-rule); border-radius: 99px; overflow: hidden; }
+.bcseg button { border: 0; background: none; font: 600 13.5px var(--f-gv); padding: 5px 16px; color: var(--gv-ink); cursor: pointer; min-height: 32px; }
+.bcseg button.on { background: var(--gv-accent); color: var(--c-white); }
+.bcgy { background: var(--gv-rule-2); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--gv-muted); }
+.bcta { width: 100%; border: 1.5px solid var(--gv-rule); border-radius: 10px; padding: 10px 12px; font: 14px/1.55 var(--f-gv); color: var(--gv-ink); resize: vertical; background: var(--gv-card); }
+.bcta:focus { outline: none; border-color: var(--gv-accent); box-shadow: 0 0 0 3px var(--gv-soft); }
+.bcdem { font-weight: 400; font-size: 12px; color: var(--gv-muted); }
+.bcdem.het { color: var(--gv-bad); font-weight: 700; }
+.bcluuh { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.bcst { font-size: 12.5px; color: var(--gv-muted); }
+.bcst.da { color: var(--gv-ok); }
+.bcst.chua { color: var(--gv-hint-ink, #8a5a00); font-weight: 600; }
+.bcst.loi { color: var(--gv-bad); font-weight: 700; }
+.bcxuatw { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
+.bcxuatw .gb { justify-content: center; }
+.bcfile { font-size: 12px; color: var(--gv-muted); text-align: center; word-break: break-all; }
+.bcphu { text-align: center; font-size: 13px; }
+@media (max-width: 1100px) { .t-bc .bcgrid { grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; } }
+@media (max-width: 860px) {
+  .t-bc .bcgrid { grid-template-columns: minmax(0, 1fr); }
+  .bcpan { position: static; order: -1; padding: 16px; }
+  .bcxem { padding: 10px; }
+}
