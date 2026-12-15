@@ -767,10 +767,41 @@
         });
       });
     }
+    /* Hộp mở → câu chừa chỗ cho hộp, chọn cách đầu tiên mà bố cục câu vẫn y như lúc đóng hộp (không phần nào tràn / bị cắt):
+       máy ngang: chừa bên phải → chừa phía dưới → thu nhỏ câu (0,9 … 0,6); máy dọc: chừa phía dưới → thu nhỏ. Không cách nào vừa → cách ít tràn nhất,
+       phần câu còn lại cuộn được trong khung (hộp KHÔNG bao giờ nằm đè lên khung câu). */
+    function fitQ() {
+      var kq = stage.querySelector(".kid-q"), h = kq && kq.querySelector(".qhost"), pn = stage.querySelector(".pen");
+      if (!kq || !h) return;
+      var inner = h.firstElementChild;
+      kq.style.right = kq.style.bottom = ""; kbox.style.maxHeight = ""; if (inner) inner.style.zoom = ""; if (pn) pn.style.top = pn.style.bottom = pn.style.transform = "";
+      if (!(kidsOpen && cur) || kbox.classList.contains("hidden")) return;
+      var sr = stage.getBoundingClientRect(), br = kbox.getBoundingClientRect(), wide = br.width < sr.width * 0.6;
+      var R = Math.round(sr.right - br.left + 16) + "px";
+      if (wide) { kbox.style.maxHeight = "45%"; br = kbox.getBoundingClientRect(); kbox.style.maxHeight = ""; }   // chừa phía dưới: hộp thấp lại (≤ 45%), cuộn trong hộp
+      var Bt = Math.round(sr.bottom - br.top + 14), Bq = (!wide && sr.width <= 560 ? Bt + 62 : Bt) + "px";
+      if (!wide && pn) { pn.style.top = "auto"; pn.style.transform = "none"; pn.style.bottom = Bt + "px"; }   // máy dọc: bút ngay trên hộp
+      function bad() {
+        var r = h.getBoundingClientRect(), n = 0;
+        Array.prototype.forEach.call(h.querySelectorAll("*"), function (e) {
+          if (!e.getClientRects().length) return; var b = e.getBoundingClientRect();
+          if (b.width > 4 && b.height > 4 && (b.left < r.left - 3 || b.right > r.right + 3 || b.top < r.top - 3 || b.bottom > r.bottom + 3)) n++;
+        });
+        return n + (h.scrollHeight > h.clientHeight + 3 ? 1000 : 0) + (h.scrollWidth > h.clientWidth + 3 ? 1000 : 0);
+      }
+      function use(m) { kq.style.right = m[0] === "r" ? R : ""; kq.style.bottom = m[0] === "b" ? Bq : ""; kbox.style.maxHeight = m[0] === "b" && wide ? "45%" : ""; if (inner) inner.style.zoom = m[1] < 1 ? String(m[1]) : ""; }
+      var base = bad();   // như lúc đóng hộp (cả khung)
+      var modes = wide ? [["r", 1], ["b", 1], ["r", .9], ["b", .9], ["r", .8], ["b", .8], ["r", .7], ["b", .7], ["r", .6], ["b", .6]] : [["b", 1], ["b", .9], ["b", .8], ["b", .7], ["b", .6]];
+      var best = null, bestV = Infinity;
+      for (var i = 0; i < modes.length; i++) { use(modes[i]); var v = bad(); if (v <= base) { best = modes[i]; break; } if (v < bestV) { bestV = v; best = modes[i]; } }
+      use(best); kq.setAttribute("data-fit", best[0] + best[1]);
+    }
+    var fitT = 0, onRs = function () { clearTimeout(fitT); fitT = setTimeout(fitQ, 120); };
+    window.addEventListener("resize", onRs); keyOff.push(function () { window.removeEventListener("resize", onRs); clearTimeout(fitT); });
     function paintKids() {
       var on = !!(cur && kidsOpen);
       kbox.classList.toggle("hidden", !on); stage.classList.toggle("kopen", on); paintMenu();
-      if (!on) { UI.clear(kbox); return; }
+      if (!on) { UI.clear(kbox); fitQ(); return; }
       var id = cur, q = Q[id], list = el("div.kansw");
       UI.clear(kbox);
       kbox.appendChild(el("div.kbh", el("b", "Đáp án các bạn · Câu " + (q.i + 1)),
@@ -781,12 +812,14 @@
         clearTimeout(t0); if (cur !== id || !kidsOpen) return;
         UI.clear(list);
         var shown = (rows || []).filter(function (x) { return x.joined || x.answered; });
-        if (!shown.length) { list.appendChild(el("p.mut", "Chưa bạn nào vào phòng.")); return; }
+        if (!shown.length) { list.appendChild(el("p.mut", "Chưa bạn nào vào phòng.")); fitQ(); return; }
         shown.forEach(function (x) {   // theo tên – KHÔNG màu đúng / sai, không thứ tự đúng / sai
           list.appendChild(el("div.karow", avatar(x.avatar, x.name, "sm"), el("b.kn", x.name),
             el("span.kv" + (x.answered ? "" : ".none"), x.answered ? fmt(q.q, x.value).replace(/\[\s*([^\]]*?)\s*\]/g, "$1") : "chưa làm"), el("span.kt", x.answered && x.timeMs != null ? secs(x.timeMs) : "")));
         });
-      }, function (e) { clearTimeout(t0); if (cur !== id) return; UI.clear(list); list.appendChild(el("p.err", errText(e))); });
+        fitQ();
+      }, function (e) { clearTimeout(t0); if (cur !== id) return; UI.clear(list); list.appendChild(el("p.err", errText(e))); fitQ(); });
+      fitQ();
     }
     function endReview() {
       var v = sheet("Kết thúc chữa bài", el("p.cxmsg", "Hiện tổng kết cho cả lớp?"),
@@ -828,7 +861,7 @@
       var cp = el("div.classpick.hidden", el("b", "Cả lớp ở câu này"), el("div.bar", el("i", { style: "width:" + (nOk / tot * 100) + "%;background:var(--c-green)" }), el("i", { style: "width:" + (nBad / tot * 100) + "%;background:var(--c-coral)" })),
         el("span", nOk + " bạn đúng · " + nBad + " bạn sai"));
       function paintAns() { cp.classList.toggle("hidden", !showAns); paintMenu(); paintHead(); }
-      curToggle = function () { showAns = !showAns; mountQ(); paintAns(); };   // #82 (M30.7): nút Hiện đáp án ở menu dưới phải
+      curToggle = function () { showAns = !showAns; mountQ(); paintAns(); if (kidsOpen) fitQ(); };   // #82 (M30.7): nút Hiện đáp án ở menu dưới phải
       function mountQ() {
         if (inst && inst.destroy) try { inst.destroy(); } catch (e) {}
         var saved = showAns ? JSON.parse(JSON.stringify(q.key.answer == null ? null : q.key.answer)) : undefined;

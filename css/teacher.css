@@ -612,19 +612,13 @@ i.q.dang { background: var(--c-white); border: 0; box-shadow: inset 0 0 0 3.6px 
 .kbox .karow .kt { grid-column: 3; grid-row: 1; font-size: 12.5px; }
 .kbox .karow .kv { grid-column: 2 / 4; font-size: 16.5px; line-height: 1.25; }
 .kbox .karow .kv.none { font-size: 13.5px; }
-.stage.kopen .kid-q { right: calc(clamp(270px, 24vw, 330px) + 30px); }
-/* màn dọc (iPad dọc, điện thoại): hộp nằm dưới đáy khung câu, câu chừa chỗ phía dưới */
+/* câu chừa chỗ cho hộp: teacher-app.js fitQ() đặt right / bottom của .kid-q (và thu nhỏ câu nếu cần) theo chỗ hộp thật – không đè khung câu */
+.stage.kopen .kid-q .qhost { overflow: auto; }
+/* màn dọc (iPad dọc, điện thoại): hộp nằm dưới đáy khung câu */
 @media (max-aspect-ratio: 1/1), (max-width: 560px) {
   .kbox { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 40%; }
-  .stage.kopen .kid-q { right: 40px; bottom: calc(40% + 22px); }
-  .stage.kopen .pen { top: auto; bottom: calc(40% + 22px); transform: none; }
 }
-@media (max-width: 560px) {   /* điện thoại dọc: hộp thấp hơn, bút ngay trên hộp, câu cuộn được trong phần còn lại */
-  .kbox { max-height: 36%; }
-  .stage.kopen .kid-q { right: 8px; bottom: calc(36% + 74px); }
-  .stage.kopen .pen { bottom: calc(36% + 16px); }
-}
-.stage.kopen .kid-q .qhost { overflow: auto; }
+@media (max-width: 560px) { .kbox { max-height: 36%; } }
 /* #92: bút đen trên thanh bút nền trắng – viền mảnh cho rõ ô màu */
 .pen button[data-c='black'] .sw { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
 /* #92: Kết thúc đang gửi – nút khoá */
