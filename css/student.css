@@ -738,3 +738,34 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
 }
 /* #81 (M29): họ tên đầy đủ ở phòng chờ – điện thoại ngang / màn thấp: ô đủ rộng cho 2 dòng */
 @media (max-height: 520px) { .crew-grid { grid-template-columns: repeat(auto-fill, minmax(min(118px, 46%), 1fr)); } }
+
+/* ---------- #91 bài trên lớp: không nộp sớm · "◀ Câu trước" cạnh nút đi tiếp · Xem lại bài SỬA ĐƯỢC · màn "đã làm xong" ---------- */
+.footbar .btn.back.prev { min-height: 54px; gap: 6px; padding: 0 16px 0 10px; font-size: 19px; color: var(--text); background: var(--surface); border-color: var(--line-2); box-shadow: none; }
+.footbar .btn.back.prev .ico svg { width: 22px; height: 22px; }
+.footbar .btn.back.prev:disabled { opacity: .45; background: var(--surface); }
+.foot-right .rv-next { min-width: clamp(150px, 18vw, 220px); min-height: clamp(52px, 11vh, 70px); }
+.s-edit .ed-tag .ico svg { color: var(--ok); }
+.done-card .done-wait { margin: 2px 0 4px; font-weight: 800; font-size: 20px; color: var(--text-dim); text-align: center; }
+.done-card .review { gap: 10px; min-height: 64px; font-size: 24px; padding: 8px 28px; }
+.done-card .review .ico svg { width: 30px; height: 30px; }
+@media (max-height: 520px) {
+  .test-screen .footbar .btn.back.prev { width: auto; min-width: 0; padding: 0 12px 0 8px; min-height: 52px; font-size: 18px; }
+  .done-card .review { min-height: 52px; font-size: 20px; padding: 0 18px; }
+  /* Làm thử, đt ngang: "◀ Câu trước" giờ nằm bên phải → giữa đáy hết chỗ; dải "Làm thử" sang góc trái dưới, nút "Về đích" (nếu có) lùi sau dải */
+  .preview-banner { left: max(12px, env(safe-area-inset-left)); transform: none; }
+  .is-preview .test-screen .footbar .to-end { margin-left: 112px; }
+}
+@media (min-height: 521px) {
+  /* Làm thử (iPad, máy tính): như đt dọc – chừa dải dưới các nút cho chữ "Làm thử", không đè "◀ Câu trước" */
+  .is-preview .test-screen .footbar { padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 30px); }
+  .preview-banner { bottom: max(6px, env(safe-area-inset-bottom)); }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .test-screen .footbar .btn.back.prev { width: auto; min-width: 0; padding: 0 10px 0 6px; min-height: 52px; font-size: 17px; gap: 2px; }
+  .test-screen .footbar:not(.ed-foot) .btn.back.prev .prev-t { font-size: 0; }
+  .test-screen .footbar:not(.ed-foot) .btn.back.prev .prev-t::after { content: "Trước"; font-size: 17px; }
+  .ed-top .ed-tag { display: none; }   /* đt dọc: giữ dải trạm (bấm được), bỏ nhãn cho đủ chỗ */
+  .ed-foot .foot-right { gap: 8px; }
+  .ed-foot .rv-next { flex: 1; min-width: 0; max-width: 200px; min-height: 58px; font-size: 22px; padding: 0 12px; }
+  .done-card .done-wait { font-size: 18px; }
+}

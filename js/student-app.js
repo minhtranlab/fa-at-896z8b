@@ -3,6 +3,7 @@
    Luồng: [nhắc mở trình duyệt nếu trong Zalo/Messenger] → ĐĂNG NHẬP (một trang chung; máy nhớ 30 ngày; thầy cô → teacher.html)
      → TRANG CỦA BẠN: ô "Nhập mã phòng" 6 chữ số (gõ đủ 6 số = vào, chạm số cuối bật toàn màn hình) + danh sách "Bài về nhà"
      → C4 phòng chờ (không trò) → C5 3-2-1 theo giờ máy chủ → C6 làm bài → C7 về đích + Nộp → C8 đã nộp + bong bóng → C9 lời khen → "Trang của bạn".
+     #91: bài TRÊN LỚP không còn Nộp bài – C7 = "Bạn đã làm xong · đợi cô kết thúc" + "Xem lại bài" (sửa được) → cô Kết thúc / hết giờ → C9.
    Bài về nhà: chạm bài → nút Bắt đầu (startMine, đồng hồ riêng) → làm bài → Nộp → C9 ngay.
    Tình huống: vào muộn (vào thẳng bài, chung giờ kết thúc) · cùng tài khoản vào ở máy khác (KICKED → "Tài khoản của bạn vừa được dùng để vào bài trên máy khác")
      · tải lại trang / mở lại trên cùng máy giữa bài → vào lại thẳng · lỡ thoát toàn màn hình ("Tiếp tục làm bài") · mất mạng (dải cam, store tự gửi lại)
@@ -22,6 +23,12 @@
      KEY = phòng đang làm ("c<mã>" trên lớp, "h<khoá>" bài về nhà) – đặt khi vào phòng; dùng để giữ bài trên máy. */
   var KEY = PREVIEW ? "preview" : "";
   var HOME = false;
+  /* #91 (Minh 15/12 15:04): bài TRÊN LỚP (cô host, có nút Kết thúc) – con KHÔNG tự nộp: làm xong → "Bạn đã làm xong · đợi cô kết thúc"
+     + "Xem lại bài" (từ câu 1, SỬA ĐƯỢC, lưu như lúc làm) tới khi cô Kết thúc / hết giờ. Bài về nhà + Làm thử (không ai bấm Kết thúc) giữ Nộp bài. */
+  function inClass() { return !HOME && !PREVIEW; }
+  /* #91: trò chơi chờ ("Ghép đôi bằng 10", "Tàu theo dãy số") + "Chơi lại cho vui" – TẮT bằng cờ (mã giữ lại; ý tưởng chép ở
+     thiet-ke/y-tuong-tro-choi-lop-duoi.md cho các trò lớp dưới). Bật lại: APP_CONFIG.kidGames = true. */
+  var KID_GAMES = !!(window.APP_CONFIG && APP_CONFIG.kidGames);
   function memStorage() { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; }
   var LS = PREVIEW ? memStorage() : window.localStorage, SS = PREVIEW ? memStorage() : window.sessionStorage;
   var S = { token: null, user: null, test: null, answers: {}, times: {}, idx: 0, maxIdx: 0, inst: null, phase: null, startsAt: null, endsAt: null,
@@ -52,7 +59,7 @@
   function saveSession() { SS.setItem(sKey(), JSON.stringify({ token: S.token, user: S.user })); SS.setItem(CUR, JSON.stringify({ key: KEY, home: HOME })); }
   function dropSession() { SS.removeItem(sKey()); SS.removeItem(CUR); S.token = null; }
   function readSession() { try { return JSON.parse(SS.getItem(sKey()) || "null"); } catch (e) { return null; } }
-  function saveLocal() { if (!S.user) return; LS.setItem(pKey(), JSON.stringify({ answers: S.answers, times: S.times, idx: S.idx, maxIdx: S.maxIdx, finished: S.finished, submittedAt: S.submittedAt, reachedEnd: !!S.reachedEnd })); }
+  function saveLocal() { if (!S.user) return; LS.setItem(pKey(), JSON.stringify({ answers: S.answers, times: S.times, idx: S.idx, maxIdx: S.maxIdx, finished: S.finished, submittedAt: S.submittedAt, reachedEnd: !!S.reachedEnd, review: !!S.review, atDone: !!S.atDone })); }
 
   /* ---------- giờ máy chủ ---------- */
   function serverNow() { return Store.serverNow ? Store.serverNow() : Date.now() + S.skew; }
@@ -333,7 +340,7 @@
   function resetRoom() {
     S.token = null; S.test = null; S.answers = {}; S.times = {}; S.idx = 0; S.maxIdx = 0; S.phase = null; S.startsAt = null; S.endsAt = null; S.endedAt = null;
     S.timing = null; S.finished = false; S.ended = false; S.praise = null; S.late = false; S.submittedAt = null; S.fsAsked = false; S.crew = null; KEY = ""; HOME = false;
-    S.reachedEnd = false; S.fromCheck = false; S.praiseGaveUp = false;
+    S.reachedEnd = false; S.fromCheck = false; S.praiseGaveUp = false; S.review = false; S.atDone = false; S.editAt = null; EDIT = null;
   }
   function homeBtn() { return el("button.btn.yellow.big#to-hub", { type: "button", on: { click: function () { dropSession(); resetRoom(); showHub(); } } }, UI.svg(ICO.home, "ico"), "Trang của bạn"); }
   function logout() { var a = acc(); dropSession(); forgetLast(); resetRoom(); Promise.resolve(Store.logout ? Store.logout(a && a.token) : null).catch(function () {}); showLogin(); }
@@ -477,6 +484,7 @@
       Object.keys(local.times || {}).forEach(function (k) { S.times[k] = Math.max(S.times[k] || 0, local.times[k]); });
       S.finished = !!prog.finished || !!prog.submitted || !!local.finished;
       S.submittedAt = local.submittedAt || null; S.reachedEnd = !!local.reachedEnd;
+      S.review = !!local.review && inClass(); S.atDone = !!local.atDone && inClass();   // #91: tải lại trang lúc đang xem lại / ở màn "đã làm xong"
       S.praise = prog.praise || null; S.late = !!prog.late || S.late;
       S.idx = typeof local.idx === "number" ? local.idx : (prog.current || 0);
       S.idx = Math.max(0, Math.min(S.idx, S.test.questions.length - 1));
@@ -491,6 +499,7 @@
     if (S.finished) return HOME ? showEnd() : showSubmitted();
     if (S.phase === "waiting") return HOME ? showHomeStart() : showWaiting();
     if (S.phase === "countdown" || (S.startsAt && serverNow() < S.startsAt)) { showWaiting(); return schedule(); }
+    if (inClass() && S.atDone && S.reachedEnd) return showFinishCheck();   // #91
     return showQuestion();
   }
 
@@ -646,12 +655,17 @@
 
   /* Kết thúc (hết giờ / cô Kết thúc / bài về nhà hết giờ riêng) → màn cuối NGAY (D41d). */
   function onEnded() {
-    if (S.ended) return; S.ended = true; S.phase = "ended";
+    if (S.ended) return;
+    flushEdit();   // #91: câu vừa sửa lúc xem lại (chưa kịp gửi) → gửi TRƯỚC "finish", giờ sửa = lúc con sửa
+    S.ended = true; S.phase = "ended";
     var byTime = S.endsAt && serverNow() >= S.endsAt - 1000;
     // Hết giờ khi câu đang mở đã trả lời đủ mà chưa bấm Xong → máy nộp thay (D26), giờ bấm = ngay trước giờ hết.
-    if (byTime && S.inst && S.inst.isComplete && S.inst.isComplete() && S.test && !S.finished) {
+    // #91: bài trên lớp – cô bấm Kết thúc cũng vậy, giờ bấm = lúc con sửa câu lần cuối (sửa sau giờ kết thúc → máy chủ không tính).
+    var byHost = !byTime && inClass() && S.editAt;
+    if ((byTime || byHost) && S.inst && S.inst.isComplete && S.inst.isComplete() && S.test && !S.finished) {
       var q = S.test.questions[S.idx], v = S.inst.getValue();
-      if (JSON.stringify(v) !== JSON.stringify(S.answers[q.id])) { leaveQuestion(); S.answers[q.id] = v; saveLocal(); send(q.id, v, Math.min(serverNow(), S.endsAt - 1)); }
+      var at = byTime ? Math.min(serverNow(), S.endsAt - 1) : S.editAt;
+      if (JSON.stringify(v) !== JSON.stringify(S.answers[q.id])) { leaveQuestion(); S.answers[q.id] = v; saveLocal(); send(q.id, v, at); }
     }
     if (!S.finished) {
       S.finished = true; S.submittedAt = Math.min(serverNow(), S.endedAt || S.endsAt || serverNow()); saveLocal();
@@ -676,11 +690,12 @@
     else box.appendChild(el("span.station.finish", { "aria-hidden": "true" }, UI.icon("star")));
     return box;
   }
-  function go(i, fromCheck) { if (S.ended || S.finished) return; leaveQuestion(); S.fromCheck = !!fromCheck; S.idx = i; S.maxIdx = Math.max(S.maxIdx, i); saveLocal(); showQuestion(); }
+  function go(i, fromCheck) { if (S.ended || S.finished) return; leaveQuestion(); S.fromCheck = !!fromCheck; S.atDone = false; S.idx = i; S.maxIdx = Math.max(S.maxIdx, i); saveLocal(); showQuestion(); }
   function toFinish() { if (S.ended || S.finished) return; leaveQuestion(); S.fromCheck = false; saveLocal(); showFinishCheck(); }
 
   /* thời gian ở mỗi câu (cộng dồn, chỉ lúc câu đang hiện và trang đang mở) */
   function leaveQuestion() {
+    flushEdit();   // #91
     if (curQid && qShownAt != null) { S.times[curQid] = (S.times[curQid] || 0) + Math.max(0, Date.now() - qShownAt); saveLocal(); }
     qShownAt = null; curQid = null;
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = null; }
@@ -695,6 +710,24 @@
     if (inTest && S.token) UI.call("reportEvent", S.token, document.hidden ? "hidden" : "visible").catch(function () {});
     if (!document.hidden && !HOME && S.token) schedule();       // quay lại tab lúc đang chờ / đếm → bắt kịp giờ máy chủ
   });
+
+  /* #91 XEM LẠI + SỬA (bài trên lớp): đổi câu trả lời → đủ (isComplete) và khác bản đã lưu → tự lưu sau 1,2 s (như bấm Xong lúc làm:
+     lưu máy + gửi máy chủ, giờ bấm = lúc sửa). Rời câu (Câu trước / Câu sau / trạm / về màn "đã làm xong") hoặc cô Kết thúc → gửi ngay.
+     Sửa dở (chưa đủ) → giữ câu trả lời cũ. */
+  var EDIT = null, EDIT_MS = 1200;
+  function queueEdit(q, v) {
+    if (EDIT) clearTimeout(EDIT.timer);
+    if (JSON.stringify(v) === JSON.stringify(S.answers[q.id])) { EDIT = null; return; }
+    EDIT = { qid: q.id, v: v, at: S.editAt || serverNow() };
+    EDIT.timer = setTimeout(flushEdit, EDIT_MS);
+  }
+  function dropEdit(qid) { if (EDIT && EDIT.qid === qid) { clearTimeout(EDIT.timer); EDIT = null; } }
+  function flushEdit() {
+    if (!EDIT) return;
+    var e = EDIT; EDIT = null; clearTimeout(e.timer);
+    if (S.finished || JSON.stringify(e.v) === JSON.stringify(S.answers[e.qid])) return;
+    S.answers[e.qid] = e.v; saveLocal(); send(e.qid, e.v, e.at);
+  }
 
   /* Gửi một câu: store giữ hàng đợi (mất mạng → tự gửi lại). Không bao giờ chờ mạng mới cho đi tiếp. */
   function send(qid, v, doneAt) {
@@ -715,18 +748,24 @@
     if (S.ended) return showEnd();
     if (S.finished) return HOME ? showEnd() : showSubmitted();
     var qs = S.test.questions, q = qs[S.idx];
+    var EDITING = inClass() && S.review && S.reachedEnd;   // #91: đang "Xem lại bài" (sửa được)
     var stageInner = el("div.stage-inner");
     var xong = el("button.btn.primary.big.xong", { type: "button" }, "Xong ", UI.icon("check"));
     var later = el("button.btn.ghost.later", { type: "button", on: { click: function () { next(); } } }, "Để sau ", UI.icon("next"));
-    var back = el("button.btn.back", { type: "button", disabled: S.idx === 0, "aria-label": "Câu trước", on: { click: function () { go(S.idx - 1); } } }, UI.icon("back"));
+    /* #91: "◀ Câu trước" đứng NGAY CẠNH nút đi tiếp (Để sau / Xong / Câu sau) ở mọi câu */
+    var back = el("button.btn.back.prev#q-prev", { type: "button", disabled: S.idx === 0, "aria-label": "Câu trước", on: { click: function () { go(S.idx - 1); } } }, UI.icon("back"), el("span.prev-t", "Câu trước"));
+    var lastQ = S.idx === qs.length - 1;
+    var fwd = EDITING ? (lastQ ? el("button.btn.primary.big.rv-next.rv-fin#q-next", { type: "button", on: { click: function () { next(); } } }, "Xem xong ", UI.icon("check"))
+      : el("button.btn.primary.big.rv-next#q-next", { type: "button", "aria-label": "Câu sau", on: { click: function () { next(); } } }, "Câu sau ", UI.icon("next"))) : null;
     /* #36 (D50e): đã về đích một lần → luôn có nút "Về đích" để quay lại màn Nộp bài (đi từ đó sang thì Xong / Để sau cũng tự quay về) */
     var toEnd = S.reachedEnd ? el("button.btn.ghost.to-end#to-end", { type: "button", "aria-label": "Về đích", on: { click: toFinish } }, UI.icon("flag"), el("span.to-end-t", "Về đích")) : null;
     var speakSlot = el("span.speak-slot");
     var voiced = hasVoice(S.test);   // #58A: đề lớp 1 có giọng đọc → nút âm thanh (giọng đọc + nhạc) thay nút nhạc
-    var top = el("header.topbar", el("div.journey-wrap", journey()), clockNode("top"), speakSlot, voiced ? voiceBtn() : SND ? SND.button("in-bar") : null);
-    var foot = el("footer.footbar" + (S.fromCheck ? ".from-check" : ""), back, toEnd, el("div.foot-right", later, xong));
-    screen("s-test in-test", el("div.test-screen", top, el("main.stage", stageInner), foot, el("div#net.net.hidden", "Đang đợi mạng… Bài của bạn vẫn được giữ.")));
-    curQid = q.id; qShownAt = document.hidden ? null : Date.now();
+    var tag = EDITING ? el("span.rv-tag.ed-tag", UI.icon("eye"), el("span.rv-tag-t", "Xem lại bài")) : null;
+    var top = el("header.topbar" + (EDITING ? ".ed-top" : ""), tag, el("div.journey-wrap", journey()), clockNode("top"), speakSlot, voiced ? voiceBtn() : SND ? SND.button("in-bar") : null);
+    var foot = el("footer.footbar" + (S.fromCheck ? ".from-check" : "") + (EDITING ? ".ed-foot" : ""), toEnd, el("div.foot-right", back, EDITING ? fwd : later, EDITING ? null : xong));
+    screen("s-test in-test" + (EDITING ? " s-edit" : ""), el("div.test-screen", top, el("main.stage", stageInner), foot, el("div#net.net.hidden", "Đang đợi mạng… Bài của bạn vẫn được giữ.")));
+    curQid = q.id; qShownAt = document.hidden ? null : Date.now(); S.editAt = null;
     function fillSpeak() {
       if (!q.read || q.audio || speakSlot.firstChild || !UI.hasViVoice() || !speakSlot.isConnected) return;   // #58A: câu có audio dùng loa cam cạnh đề
       speakSlot.appendChild(el("button.icon-btn.green.speak", { type: "button", "aria-label": "Nghe đọc đề", on: { click: function () { UI.speak(q.read); } } }, UI.icon("speaker")));
@@ -734,8 +773,14 @@
     fillSpeak(); UI.onVoices(fillSpeak);
     var jw = top.querySelector(".journey-wrap"), cur = top.querySelector(".station.cur");
     if (jw && cur && jw.scrollWidth > jw.clientWidth) jw.scrollLeft = cur.offsetLeft - jw.clientWidth / 2;
-    var inst = (window.Canh && Canh.mount(q, stageInner, S.answers[q.id], { onChange: refresh })) || QTypes.mount(q, stageInner, S.answers[q.id], { onChange: refresh });
-    S.inst = inst;
+    function changed() {   // #91: con vừa đổi câu trả lời → nhớ giờ sửa; đang xem lại → tự lưu
+      S.editAt = serverNow(); refresh();
+      if (!EDITING || S.inst !== inst) return;
+      if (inst.isComplete()) { try { queueEdit(q, inst.getValue()); } catch (e) {} }
+      else dropEdit(q.id);   // sửa dở (chưa đủ) → bỏ lần lưu đang chờ, giữ câu trả lời cũ
+    }
+    var inst = (window.Canh && Canh.mount(q, stageInner, S.answers[q.id], { onChange: changed })) || QTypes.mount(q, stageInner, S.answers[q.id], { onChange: changed });
+    S.inst = inst; S.editAt = null;
     function ensureSpeak() {   // #58A: loa cam bên trái đề (nghe lại) – gắn lại nếu câu đổi sang bản cũ (kind nạp lỗi)
       if (!q.audio) return;
       var qp = stageInner.querySelector(".q-prompt");
@@ -746,6 +791,7 @@
     ensureSpeak();
     if (q.audio) setTimeout(function () { if (S.inst === inst && !S.ended && !S.finished) Voice.play(q, false); }, 300);   // tự phát khi mở câu
     function refresh() {
+      if (!inst) return;   // kind gọi onChange ngay lúc dựng (trước khi có inst)
       ensureSpeak(); var okv = inst.isComplete(); xong.disabled = !okv; later.classList.toggle("hidden", okv); }
     refresh();
     xong.addEventListener("click", function () {
@@ -813,6 +859,7 @@
     qs.forEach(function (q, i) { if (S.answers[q.id] === undefined) missing.push(i); });
     if (!S.reachedEnd || S.maxIdx < qs.length - 1) { S.reachedEnd = true; S.maxIdx = qs.length - 1; saveLocal(); }   // mọi trạm mở để quay lại
     S.fromCheck = false;
+    if (inClass()) return showClassDone(missing);   // #91: bài trên lớp – không có Nộp bài
     var many = missing.length > 6;   // nhiều trạm chưa làm → nút số tròn gọn, nút Nộp bài luôn trong màn hình
     var list = el("div.missing" + (many ? ".many" : ""));
     missing.forEach(function (i) { list.appendChild(el("button.btn.yellow.miss-st", { type: "button", "aria-label": "Câu " + (i + 1), on: { click: function () { go(i, true); } } }, many ? String(i + 1) : "Câu " + (i + 1))); });
@@ -838,6 +885,31 @@
     }
   }
 
+  /* ---------- #91 · bài TRÊN LỚP: làm tới câu cuối → "Bạn đã làm xong · đợi cô kết thúc" + "Xem lại bài" (KHÔNG Nộp bài) ----------
+     Còn câu chưa làm → danh sách câu như màn "Gần tới đích" (chạm → làm → quay lại đây) + "Xem lại bài".
+     Xem lại = về câu 1, câu trả lời cũ hiện sẵn, SỬA ĐƯỢC (tự lưu), dải trạm bấm được, ◀ Câu trước / Câu sau ▶.
+     Không gửi "finish": cô bấm Kết thúc / hết giờ → onEnded (máy tự nộp như cũ, reason "time") → màn cuối. */
+  function showClassDone(missing) {
+    S.atDone = true; S.review = false; saveLocal();
+    var many = missing.length > 6;
+    var list = el("div.missing" + (many ? ".many" : ""));
+    missing.forEach(function (i) { list.appendChild(el("button.btn.yellow.miss-st", { type: "button", "aria-label": "Câu " + (i + 1), on: { click: function () { go(i, true); } } }, many ? String(i + 1) : "Câu " + (i + 1))); });
+    function review() { S.review = true; go(0); }
+    screen("s-check s-done-wait in-test", el("div.center-screen",
+      clockNode("corner"),
+      el("div.wait-card.check-card.done-card",
+        UI.mascot(missing.length ? "happy" : "wow", "bob big"),
+        el("h1", missing.length ? "Còn vài câu chưa làm" : "Bạn đã làm xong!"),
+        missing.length ? el("p.check-sub", "Các câu chưa làm") : null,
+        missing.length ? list : null,
+        el("p.done-wait", missing.length ? "Làm xong sẽ quay lại đây · đợi giáo viên kết thúc nhé" : "Đợi giáo viên kết thúc bài nhé"),
+        el("div.row-btns",
+          el("button.btn.primary.big.review#rv-open", { type: "button", on: { click: review } }, UI.icon("eye"), "Xem lại bài"))),
+      el("div#net.net.hidden", "Đang đợi mạng… Bài của bạn vẫn được giữ.")));
+    netCheck();
+    startPoll(APP_CONFIG.pollStudentMs); startTick();
+  }
+
   /* ---------- C8 · đã nộp – chờ thầy cô kết thúc + 2 TRÒ TOÁN NHỎ (🎨 #36, D50c + D51: cả hai, 2 nút) ----------
      Thay trò bong bóng. Chạm là chơi; không điểm, không giờ, không lưu, không gửi gì. Chạy bằng chạm trên điện thoại (dọc hay ngang).
        · "Ghép đôi bằng 10": chạm 2 ngôi sao cộng lại bằng 10 → hai sao nhập làm một "a + b = 10", rồi mọc cặp mới.
@@ -847,7 +919,8 @@
     var p1 = el("button.btn.yellow.big.play-btn.mg-go#mg-pairs", { type: "button", on: { click: function () { startGame("pairs"); } } }, UI.svg(MG_ICON.pairs, "ico"), "Ghép đôi bằng 10");
     var p2 = el("button.btn.big.play-btn.mg-go.cyan#mg-seq", { type: "button", on: { click: function () { startGame("seq"); } } }, UI.svg(MG_ICON.seq, "ico"), "Tàu theo dãy số");
     var stopBtn = el("button.btn.stop-btn", { type: "button", on: { click: function () { stopGame(); paint(); } } }, UI.icon("close"), "Dừng");
-    var card = el("div.wait-card.sub-card", UI.mascot("happy", "bob big"), el("h1", "Bạn đã nộp bài!"), againBtns(true), el("p.mg-lead", "Chơi trò chơi Toán học"), el("div.mg-btns", p1, p2));
+    var card = el("div.wait-card.sub-card", UI.mascot("happy", "bob big"), el("h1", "Bạn đã nộp bài!"), againBtns(KID_GAMES),
+      KID_GAMES ? el("p.mg-lead", "Chơi trò chơi Toán học") : null, KID_GAMES ? el("div.mg-btns", p1, p2) : null);   // #91: trò chơi chờ tắt bằng cờ
     var bar = el("div.game-bar", stopBtn);
     screen("s-sub in-test", el("div.center-screen.sub-screen", hills(), field, card, bar, clockNode("corner")));
     function paint() { var on = !!game; card.classList.toggle("hidden", on); bar.classList.toggle("hidden", !on); document.body.classList.toggle("playing", on); }

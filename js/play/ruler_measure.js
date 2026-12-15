@@ -7,7 +7,8 @@
    · chạm hình = chọn (viền vàng) – chính là bấm thẻ trả lời a/b/c/d (thành phần tap cũ, K.answerHost), hai chiều luôn khớp.
    · thước 0–10 cm (vạch mm) nằm dưới cùng, kéo tự do, KHÔNG hít, không lưu, không chấm; kéo thước không làm chọn.
      Chạm–chạm: chạm thước (sáng viền) → chạm chỗ muốn đặt (vạch 0 về chỗ chạm).
-   · thẻ trả lời: chỉ còn chữ a b c d (hình đã ở trong cảnh – không vẽ hai lần). */
+   · thẻ trả lời: chỉ còn chữ a b c d (hình đã ở trong cảnh – không vẽ hai lần).
+   · #91: bỏ hẳn dãy chữ a b c d (ẩn) – chạm thẳng vào hình. */
 (function () {
   "use strict";
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
@@ -30,12 +31,10 @@
     ".play-ruler-measure .rm-ruler{fill:var(--p-ruler);stroke:var(--p-ruler-d);stroke-width:3;opacity:.94}" +
     ".play-ruler-measure .rm-tick{stroke:var(--p-ink)} .play-ruler-measure .rm-cm{fill:var(--p-ruler-t)}" +
     ".play-ruler-measure .rm-shape.pl-drag{cursor:pointer}" +
-    /* thẻ trả lời: chỉ chữ a b c d */
-    ".play-ruler-measure .play-ans .opt-pic{display:none}" +
-    ".play-ruler-measure .play-ans .cards{display:grid;grid-template-columns:repeat(2,minmax(3.2em,auto));gap:.5em}" +
-    ".play-ruler-measure .play-ans .card-opt{min-width:3.2em;min-height:2.6em;padding:.2em .6em}" +
-    ".play-ruler-measure .play-ans .rm-letter{font-size:1.3em;font-weight:800}" +
-    "@media (orientation:portrait) and (max-width:600px){.play-ruler-measure .play-ans .cards{grid-template-columns:repeat(4,minmax(2.8em,auto));justify-content:center}}";
+    /* #91 (Minh 15/12): BỎ dãy chữ a b c d bên phải – con chạm thẳng vào hình. Thẻ trả lời cũ vẫn ở trong trang (ẩn) và chính là câu trả lời
+       (chạm hình = bấm thẻ), nên cách lưu / chấm giữ nguyên. */
+    ".play-ruler-measure .play-ans{display:none!important}" +
+    ".play-ruler-measure .play-row{justify-content:center}";
 
   Play.register("ruler_measure", {
     W: 600, H: 620,
