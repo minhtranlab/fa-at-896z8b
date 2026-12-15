@@ -705,7 +705,6 @@
   }
   function showReview(code, fromPresent) {
     page("t-rv", [header(), el("div.rvhead", el("p.loading", "Đang tải…"))]);
-    if (fromPresent) kidsExport(code).catch(function () {});   // người vừa Kết thúc = người host → tải ngầm ngay, song song reviewStats
     Promise.all([api("reviewStats", code), api("roomStatus", code)]).then(function (r) {
       var stats = r[0], rs = r[1];
       return getTest(rs.testId).then(function (t) { reviewUI(code, stats, rs, t, fromPresent); });
@@ -871,7 +870,7 @@
       pen = penBar(stage); mountQ(); paintAns(); paintHead(); paintBar(); paintKids();
     }
     keyOff.push(UI.bindKeys ? (function () { function f(e) { if (e.target && /input|textarea/i.test(e.target.tagName)) return; if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "Escape") overview(); } document.addEventListener("keydown", f); return function () { document.removeEventListener("keydown", f); }; })() : function () {});
-    if (canKids) kidsAll();   // tải sẵn từ lúc vào chữa bài – bấm nút là có ngay
+    if (canKids) kidsAll();   // tải ngầm ngay khi màn chữa bài hiện (không chạy song song reviewStats – để màn đổi nhanh nhất), bấm nút là có ngay
     overview();
   }
   /* ---------- #82 (M30.9) TỔNG KẾT – màn để share, vui, chữ to: bục 3 bạn đứng đầu (điểm cao nhất; bằng điểm → tổng thời gian ít hơn)
