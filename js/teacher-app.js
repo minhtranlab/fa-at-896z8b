@@ -787,7 +787,7 @@
   }
   /* ---------- #82 (M30.9) TỔNG KẾT – màn để share, vui, chữ to: bục 3 bạn đứng đầu (điểm cao nhất; bằng điểm → tổng thời gian ít hơn)
      + "Cả lớp" (icon + tên + sao, KHÔNG điểm, KHÔNG thứ hạng – xếp theo tên); nút "Hiện điểm cả lớp" bật thêm điểm. Sao như màn con. ---------- */
-  function starsOf(nCorrect, nQ) { if (!(nQ > 0)) return 1; return 20 * nCorrect >= 13 * nQ ? 3 : 20 * nCorrect >= 6 * nQ ? 2 : 1; }   // = starsFor của màn con (≥ 65% → 3, ≥ 30% → 2, còn lại 1)
+  function starsOf(got, max) { if (!(max > 0)) return 1; return 20 * got >= 13 * max - 1e-9 ? 3 : 20 * got >= 6 * max - 1e-9 ? 2 : 1; }   // cùng ngưỡng starsFor của màn con (≥ 65% → 3, ≥ 30% → 2, còn lại 1) · #85: got/max = điểm / tổng điểm
   function starRow(k) { var r = el("span.sstars", { "aria-label": k + " sao" }); for (var i = 0; i < 3; i++) r.appendChild(el("i" + (i < k ? ".on" : ""), "★")); return r; }
   function showSummary(code) {
     var box = el("div.sumbox", el("p.loading", "Đang tải…"));
@@ -796,7 +796,8 @@
       var n = rs.nQuestions || 20, mx = maxOf(rs, n), KEY = "apptest.gv.sumscore." + code, showAll = false;
       try { showAll = sessionStorage.getItem(KEY) === "1"; } catch (e) {}
       var took = rs.students.filter(function (s) { return s.joined || s.answered; }).map(function (s) {
-        return { s: s, sc: Number(scoreOf(s, rs)) || 0, t: s.timeMs || 0, st: starsOf(s.correct || 0, n) };
+        var sc = Number(scoreOf(s, rs)) || 0;
+        return { s: s, sc: sc, t: s.timeMs || 0, st: starsOf(sc, mx) };   // #85: sao theo ĐIỂM / tổng điểm (đề chấm phần); đề lớp 3 điểm = số câu đúng → như cũ
       });
       var top = took.slice().sort(function (a, b) { return (b.sc - a.sc) || ((a.t || 9e15) - (b.t || 9e15)) || String(a.s.name).localeCompare(String(b.s.name), "vi"); }).slice(0, 3);
       var byName = took.slice().sort(function (a, b) { return String(a.s.name).localeCompare(String(b.s.name), "vi"); });

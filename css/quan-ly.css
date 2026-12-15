@@ -91,3 +91,45 @@ code.qpw { background: var(--gv-soft); color: var(--gv-accent); font-weight: 800
 .qini.adm { background: var(--gv-muted); }
 .qclsfld[hidden], .qadmnote[hidden] { display: none !important; }
 .qadmnote { margin: 8px 0 0; font-size: 14px; }
+
+/* ---------- #85: hộp "Thêm học sinh" dạng BẢNG – nhiều bạn một lần ---------- */
+.veil > .qbackstop { position: absolute; inset: 0; }   /* bấm ra ngoài hộp không đóng (khỏi mất dòng đang gõ) */
+.veil > .qbsheet { position: relative; z-index: 1; }
+.qsheet.qbsheet { width: min(880px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: hidden; }
+.qbsheet > .gh, .qbsheet > .row { flex: none; }
+.qbulk { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 12px -6px 0; padding: 0 6px 6px; }
+.qbtop { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 0 18px; align-items: end; }
+.qbtop .fld { margin-bottom: 0; }
+.qbtip { margin: 0 0 4px; font-size: 13.5px; line-height: 1.45; color: var(--gv-muted); }
+.qbtip b { color: var(--gv-ink); }
+.qbhead, .qbrow { display: grid; grid-template-columns: 28px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .8fr) 40px; gap: 6px 8px; align-items: center; }
+.qbhead { margin: 14px 0 6px; font: 700 13px var(--f-gv); color: var(--gv-muted); text-transform: uppercase; letter-spacing: .04em; }
+.qbrow { padding: 5px 0; border-top: 1px solid var(--gv-rule-2); }
+.qbrow .input { min-height: 42px; font-size: 16px; padding: 0 10px; }
+.qbrow .input.bad { border-color: var(--gv-bad); background: var(--gv-bad-soft); }
+.qbrow .input.bad:focus { box-shadow: 0 0 0 3px var(--gv-bad-soft); }
+.qbn { font: 700 14px var(--f-gv); color: var(--gv-muted); text-align: right; }
+.qbx { width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; }
+.qbmsg { grid-column: 2 / -1; margin: 0; color: var(--gv-bad); font: 700 13.5px var(--f-gv); }
+.qbmsg:empty { display: none; }
+.qbrow.qbsaving { opacity: .55; }
+.qbadd { margin: 10px 0 0 36px; }
+.qprog { margin: 14px 0 0; display: flex; align-items: center; gap: 12px; }
+.qprog[hidden] { display: none; }
+.qprogbar { flex: 1; height: 10px; border-radius: 5px; background: var(--gv-rule-2); overflow: hidden; }
+.qprogbar i { display: block; height: 100%; width: 0; background: var(--gv-ok); transition: width .25s; }
+.qprogtxt { font: 800 15px var(--f-gv); white-space: nowrap; }
+.qbulk .qerr { margin-top: 10px; }
+@media (max-width: 640px) {
+  .qbtop { grid-template-columns: minmax(0, 1fr); }
+  .qbtip { margin-top: 8px; }
+  .qbhead { display: none; }
+  .qbrow { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 40px; grid-template-areas: "n name name x" "n user pass pass" ". msg msg msg"; padding: 10px 0; }
+  .qbrow .qbn { grid-area: n; align-self: start; padding-top: 12px; }
+  .qbrow .input:nth-of-type(1) { grid-area: name; }
+  .qbrow .input:nth-of-type(2) { grid-area: user; }
+  .qbrow .input:nth-of-type(3) { grid-area: pass; }
+  .qbrow .qbx { grid-area: x; }
+  .qbrow .qbmsg { grid-area: msg; }
+  .qbadd { margin-left: 30px; }
+}

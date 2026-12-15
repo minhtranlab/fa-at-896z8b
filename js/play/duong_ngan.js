@@ -20,7 +20,7 @@
      Sau Xong: 2 xe chạy TỪ TỪ A → B theo đường của mình, CÙNG tốc độ (xe đường ngắn về trước), ~3,5 s; played() trả số ms để lõi chờ xem hết rồi mới sang câu.
    · #83 (M30.2, D82): thả thước → thước bay dọc đoạn gần nhất nhưng vạch 0 LỆCH đầu đoạn 0,6–1,2 vạch (ngẫu nhiên, lùi hoặc tiến) – như bài thước
      lớp 3, con phải tự dịch cho trùng. Thước đang nằm trên đoạn: kéo (hoặc bấm thước → bấm chỗ khác) = TRƯỢT DỌC ĐOẠN (chỉ theo đoạn); kéo xa
-     khỏi đoạn (> 70) mới nhấc ra khỏi đoạn như cũ. Lệch < 0,15 vạch → HÍT VÀO (trùng hẳn), đoạn sáng rõ + chấm xanh ở vạch 0.
+     khỏi đoạn (> 70) mới nhấc ra khỏi đoạn như cũ. Lệch < 0,25 vạch (#85; trước 0,15) → HÍT VÀO (trùng hẳn), đoạn sáng rõ + chấm xanh ở vạch 0.
      Ô số gõ được bất cứ lúc nào; chấm không đổi (số đo trên bản đồ vẫn là nháp). */
 (function () {
   "use strict";
@@ -253,11 +253,11 @@
         ru.ta = ru.a + (((best.an - ru.a) % 360 + 540) % 360 - 180);
         setSide(best.side); setOff(sg * mag, false); setOn(best.s, best.flip);
       }
-      /* đặt vạch 0 cách đầu đoạn `off` (đơn vị cảnh, + = về phía đầu kia của đoạn) · |off| < 0,15 vạch → hít vào 0 */
+      /* đặt vạch 0 cách đầu đoạn `off` (đơn vị cảnh, + = về phía đầu kia của đoạn) · |off| < 0,25 vạch → hít vào 0 (#85; trước 0,15) */
       function setOff(off, now) {
         var g = ru.seg; if (!g) return;
         off = Math.max(-2.5 * U, Math.min(2.5 * U, off));
-        var lock = Math.abs(off) < 0.15 * U; if (lock) off = 0;
+        var lock = Math.abs(off) < 0.25 * U; if (lock) off = 0;   // #85: 0,15 → 0,25 vạch (Brain duyệt từ #83 – điện thoại dễ khớp hơn)
         ru.off = off; ru.tx = g.e.x + g.ux * off; ru.ty = g.e.y + g.uy * off;
         if (now) { ru.x = ru.tx; ru.y = ru.ty; }
         if (lock !== ru.lock) { ru.lock = lock; paintLock(); }
