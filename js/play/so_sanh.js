@@ -3,6 +3,8 @@
    ── so_sanh: type choice (choices text ">", "<", "=") + play {"kind":"so_sanh","nhap":true}; 2 vế đọc từ figure text.ve[data-side=trai|phai].
       `9 − 2 ◯ 3 + 2`; 3 thẻ dấu cá sấu dưới khay; CHẠM thẻ → bay vòng cung vào vòng, VÒNG CHẤM GẠCH BIẾN MẤT, cá sấu ĐỚP; chạm lại → về khay.
       Kéo cũng được (thả gần vòng → vào). nhap:true → dưới mỗi vế KHUNG 10 Ô nháp: chạm ô → chấm (tuỳ con, không lưu, không chấm).
+   #99 (chặng FA): play.vat {obj:"tao", trai:6, phai:9} → thay khung nháp bằng 2 KHUNG VẬT (một hàng, cùng cỡ, cùng khoảng cách), số ngay dưới khung;
+      chạm vật → chấm vàng "đã đếm". Không có play.vat → y như cũ.
    ── so_sanh_n: type drag_place (slots s1…sn label "3+7 … 8+2", items g1 l1 e1 g2 l2 e2) + play {"kind":"so_sanh_n"}.
       n hàng `vế ◯ vế`; ô kế tiếp viền vàng nhấp nháy; chạm thẻ cá sấu → vào ô kế tiếp (cá sấu đớp); chạm ô có dấu → xoá, ô đó thành ô kế tiếp.
       Giá trị: {s1:["e1"], s2:["g2"]} – hàng thứ k dùng thẻ thứ k cùng chữ (máy chấm 4.4 chấm theo CHỮ trên thẻ).
@@ -43,11 +45,22 @@
       var idOf = {}; (q.choices || []).forEach(function (c) { idOf[String(c.text).trim()] = c.id; });
       if (!SIGNS.every(function (s) { return idOf[s]; })) throw new Error("so_sanh: thẻ không phải > < =");
       el("rect", { x: 0, y: 0, width: 600, height: 400, fill: "--p-paper", "data-bg": 1 }, svg);
-      K.text(svg, 160, 92, tidy(L.textContent), { "font-size": 52 });
-      K.text(svg, 450, 92, tidy(R.textContent), { "font-size": 52 });
-      var ring = el("circle", { cx: 305, cy: 74, r: 44, fill: "#fff", stroke: "#9c95c6", "stroke-width": 4, "stroke-dasharray": "8 7" }, svg);
+      var V = P.vat && window.FAVat ? P.vat : null, LX = V ? 154 : 160, RX = V ? 446 : 450, OX = V ? 300 : 305, OY = V ? 196 : 74;   // #99
+      K.text(svg, LX, OY + 18, tidy(L.textContent), { "font-size": V ? 60 : 52 });
+      K.text(svg, RX, OY + 18, tidy(R.textContent), { "font-size": V ? 60 : 52 });
+      var ring = el("circle", { cx: OX, cy: OY, r: 44, fill: "#fff", stroke: "#9c95c6", "stroke-width": 4, "stroke-dasharray": "8 7" }, svg);
       var dots = [];
-      if (P.nhap !== false) [160, 450].forEach(function (cx) {
+      if (V) [[LX, V.trai], [RX, V.phai]].forEach(function (k) {
+        el("rect", { x: k[0] - 140, y: 58, width: 280, height: 76, rx: 18, fill: "#fff", stroke: "#DCD8F0", "stroke-width": 4 }, svg);
+        for (var i = 0; i < k[1]; i++) (function (x) {   // khoảng cách 30 cho cả 2 bên → bên nhiều hơn dài hơn
+          var c = el("g", { "class": "ss-vat" }, svg), g = el("g", { transform: "translate(" + x + " 102)" }, c);
+          el("rect", { x: -15, y: -38, width: 30, height: 64, fill: "transparent", "class": "pl-hit" }, g);
+          FAVat.ve(K, g, V.obj, { s: 0.56 });
+          var dot = el("circle", { cx: x, cy: 74, r: 7, fill: "#FCB515", stroke: "#fff", "stroke-width": 2.5, opacity: 0 }, c); dots.push(dot);
+          K.drag(c, { tap: function () { var on = dot.getAttribute("opacity") !== "1"; dot.setAttribute("opacity", on ? 1 : 0); if (on) K.pop(dot); } });
+        })(k[0] + (i - (k[1] - 1) / 2) * 30);
+      });
+      else if (P.nhap !== false) [160, 450].forEach(function (cx) {
         for (var r = 0; r < 2; r++) for (var c = 0; c < 5; c++) (function (x, y) {
           var cell = el("g", { "class": "pl-cell" }, svg);
           el("rect", { x: x, y: y, width: 38, height: 38, fill: "#fff", stroke: "#9c95c6", "stroke-width": 2.5 }, cell);
@@ -65,7 +78,7 @@
           tap: function () { pick(choice === o.id ? null : o.id); },
           start: function () { m.drag = true; K.top(g); },
           move: function (p) { m.x = p.x; m.y = p.y; },
-          drop: function (p) { m.drag = false; var near = Math.hypot(p.x - 305, p.y - 74) < 110; if (near) pick(o.id); else if (choice === o.id) pick(null); else lay(); }
+          drop: function (p) { m.drag = false; var near = Math.hypot(p.x - OX, p.y - OY) < 110; if (near) pick(o.id); else if (choice === o.id) pick(null); else lay(); }
         });
         return o;
       });
@@ -73,8 +86,8 @@
         ring.setAttribute("opacity", choice ? 0 : 1);
         cards.forEach(function (o) {
           var on = choice === o.id;
-          if (now) o.m.set(on ? 305 : o.home.x, on ? 74 : o.home.y, on ? 0.86 : 1);
-          else o.m.to(on ? 305 : o.home.x, on ? 74 : o.home.y, { s: on ? 0.86 : 1 });
+          if (now) o.m.set(on ? OX : o.home.x, on ? OY : o.home.y, on ? 0.86 : 1);
+          else o.m.to(on ? OX : o.home.x, on ? OY : o.home.y, { s: on ? 0.86 : 1 });
         });
       }
       function pick(id) {

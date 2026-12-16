@@ -133,6 +133,9 @@
   .play-l1 .l1-body.l1-num.l1-svg > .l1-main > .play-hold { flex: 0 1 auto; height: auto; width: 100%; max-height: 100%; }
   .play-l1 .l1-side { align-self: center; }
   .play-l1 .play-ans .cards { width: min(32vw, 340px); }
+  /* #99 (chặng FA): tranh đếm nằm ngang → bàn phím xuống dưới, tranh dùng hết bề ngang */
+  .play-l1.play-fa-dem .l1-body, .play-l1.play-fa-rem .l1-body { flex-direction: column; align-items: stretch; gap: clamp(8px, 1.6vh, 18px); }
+  .play-l1.play-fa-dem .l1-body.l1-num.l1-svg > .l1-main > .play-hold, .play-l1.play-fa-rem .l1-body.l1-num.l1-svg > .l1-main > .play-hold { width: auto; align-self: center; flex: 1 1 auto; min-height: 0; }
   /* #63 (M26): chuỗi mũi tên là MỘT hàng dài, thấp → bàn phím xuống dưới để hàng số dùng hết bề ngang (to gần gấp đôi trên iPad) */
   .play-l1.play-chuoi .l1-body { flex-direction: column; align-items: stretch; gap: clamp(10px, 2vh, 22px); }
   .play-l1.play-chuoi .l1-main > .play-hold { width: 100%; }

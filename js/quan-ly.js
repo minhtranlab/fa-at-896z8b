@@ -13,6 +13,8 @@
   var el = UI.el;
   var ROLE = { teacher: "Giáo viên", supervisor: "Giáo viên phụ trách", admin: "Admin" };
   var GRADES = ["", "1", "2", "3", "4", "5"];
+  /* #99: nhánh "Chặng FA" – mã 2 chữ số (máy chủ nhận sẵn, tự lọc đề theo lớp) ↔ tên chặng. thiet-ke/de-5-chang/DESIGN-BUILD-PLAN.md mục C2 */
+  var CHANG = [["10", "TTH"], ["11", "1A"], ["12", "1B"], ["21", "2A"], ["22", "2B"], ["31", "3A"], ["32", "3B"], ["41", "4A"], ["42", "4B"], ["51", "5A"], ["52", "5B"]];
   var C = {};   // bộ nhớ trong trang (mất khi tải lại): tổng quan 15 giây
   function drop() { C = {}; }
   function overview(X) {
@@ -404,7 +406,7 @@
     return overview(X).then(function (ov) {
       var isNew = !c;
       var name = txt(c ? c.name : "", { autocapitalize: "sentences", placeholder: "vd: L3 Thứ Ba 19h" });
-      var g = select(GRADES.map(function (x) { return [x, x ? "Lớp " + x : "–"]; }), c ? c.grade : "");
+      var g = select(GRADES.map(function (x) { return [x, x ? "Lớp " + x : "–"]; }).concat(CHANG.map(function (x) { return [x[0], "Chặng FA " + x[1]]; })), c ? c.grade : "");
       var ts = ov.teachers.filter(function (t) { return !t.locked || (c && t.id === c.teacherId); }).sort(sortVi);
       var t = select([["", "Chưa có giáo viên"]].concat(ts.map(function (x) { return [x.id, x.name + (x.role === "supervisor" ? " (giáo viên phụ trách)" : "")]; })), c ? c.teacherId : "");
       formBox(X, isNew ? "Thêm lớp" : "Sửa lớp", [field("Tên lớp", name), el("div.qtwo", field("Khối", g), field("Giáo viên của lớp", t))], function () {

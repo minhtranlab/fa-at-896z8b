@@ -33,7 +33,7 @@
     const B = o.bank, r = o.result, qs = o.test.questions, st = o.stats || null;
     const ten = o.tenGoi || (r.student.name || '').trim().split(/\s+/).pop();
     const co = o.xung || 'cô', Co = co.charAt(0).toUpperCase() + co.slice(1);
-    const lop = Number(o.grade) || 1, band = lop <= 2 ? 'nho' : 'lon';
+    const lop = Number(o.grade) || 1, band = (lop >= 10 ? lop <= 21 : lop <= 2) ? 'nho' : 'lon';   // #99: mã chặng FA 10 TTH, 11 1A, 12 1B, 21 2A → lời nhận xét bạn nhỏ
     const seed = r.student.id + '|' + r.room.code; THU_TU = o.thuTu != null ? o.thuTu : null;
     const max = r.maxScore || qs.length, p = max ? r.score / max : 0;
     const M = muc(p, B.muc), diem = so(r.score) + '/' + so(max);
