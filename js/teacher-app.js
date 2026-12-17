@@ -16,6 +16,26 @@
      #/nha/CODE        kết quả bài về nhà (roomStatus mode:"home"), Đóng bài
    Nguyên tắc (D41f): không dòng giải thích. Trang phòng có tên + điểm, chỉ cô xem (D45-3: không chia sẻ màn hình).
    Nhanh (D41e): dữ liệu tải trước và giữ trong bộ nhớ (C), nút đổi màn ngay rồi mới chờ máy chủ. */
+/* #111 (💻): 7 DẠNG CÂU MỚI ở js/play/dang-moi.js (fraction, decimal, time, wordbuild, sortbaskets, shade, buildexpr) – nạp ngay tại đây
+   (không sửa HTML). Tới lúc file tới, QTypes.<dạng> là BẢN CHỜ: vẽ câu khi file nạp xong. student-app.js và teacher-app.js cùng đoạn này. */
+(function () {
+  if (!window.QTypes || QTypes.__dmLoad) return; QTypes.__dmLoad = 1; QTypes.__dmWait = QTypes.__dmWait || [];
+  var me = document.currentScript, src = (me && me.src) || "", base = src ? src.split("?")[0].replace(/[^\/]+$/, "") : "js/";
+  ["fraction", "decimal", "time", "wordbuild", "sortbaskets", "shade", "buildexpr"].forEach(function (t) {
+    if (QTypes[t]) return;
+    QTypes[t] = { dmStub: true, format: function (q, v) { return JSON.stringify(v); },
+      render: function (q, host, saved, opts) {
+        var inner = null, dead = false, box = document.createElement("div"); box.className = "dm-wait"; host.appendChild(box);
+        function go() { if (dead || QTypes[t].dmStub) return; if (box.parentNode) box.parentNode.removeChild(box); inner = QTypes[t].render(q, host, saved, opts); }
+        if (QTypes.__dmReady) go(); else QTypes.__dmWait.push(go);
+        return { getValue: function () { return inner ? inner.getValue() : saved; }, isComplete: function () { return inner ? inner.isComplete() : false; },
+          destroy: function () { dead = true; if (inner && inner.destroy) inner.destroy(); } };
+      } };
+  });
+  var s = document.createElement("script"); s.async = false;
+  s.src = base + "play/dang-moi.js" + (src.indexOf("?") >= 0 ? src.slice(src.indexOf("?")) : "");
+  (document.head || document.documentElement).appendChild(s);
+})();
 (function () {
   "use strict";
   var el = UI.el, app = document.getElementById("app"), LS = window.localStorage;

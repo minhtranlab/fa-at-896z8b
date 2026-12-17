@@ -9,6 +9,26 @@
      · tải lại trang / mở lại trên cùng máy giữa bài → vào lại thẳng · lỡ thoát toàn màn hình ("Tiếp tục làm bài") · mất mạng (dải cam, store tự gửi lại)
      · Kết thúc = hết buổi (về C9 ngay; câu đã bấm Xong trước giờ kết thúc vẫn tính) · mã sai / lớp khác / phòng đã đóng → báo ngay dưới ô mã.
    Làm thử của thầy cô: student.html?preview=<testId> (#23). */
+/* #111 (💻): 7 DẠNG CÂU MỚI ở js/play/dang-moi.js (fraction, decimal, time, wordbuild, sortbaskets, shade, buildexpr) – nạp ngay tại đây
+   (không sửa HTML). Tới lúc file tới, QTypes.<dạng> là BẢN CHỜ: vẽ câu khi file nạp xong. student-app.js và teacher-app.js cùng đoạn này. */
+(function () {
+  if (!window.QTypes || QTypes.__dmLoad) return; QTypes.__dmLoad = 1; QTypes.__dmWait = QTypes.__dmWait || [];
+  var me = document.currentScript, src = (me && me.src) || "", base = src ? src.split("?")[0].replace(/[^\/]+$/, "") : "js/";
+  ["fraction", "decimal", "time", "wordbuild", "sortbaskets", "shade", "buildexpr"].forEach(function (t) {
+    if (QTypes[t]) return;
+    QTypes[t] = { dmStub: true, format: function (q, v) { return JSON.stringify(v); },
+      render: function (q, host, saved, opts) {
+        var inner = null, dead = false, box = document.createElement("div"); box.className = "dm-wait"; host.appendChild(box);
+        function go() { if (dead || QTypes[t].dmStub) return; if (box.parentNode) box.parentNode.removeChild(box); inner = QTypes[t].render(q, host, saved, opts); }
+        if (QTypes.__dmReady) go(); else QTypes.__dmWait.push(go);
+        return { getValue: function () { return inner ? inner.getValue() : saved; }, isComplete: function () { return inner ? inner.isComplete() : false; },
+          destroy: function () { dead = true; if (inner && inner.destroy) inner.destroy(); } };
+      } };
+  });
+  var s = document.createElement("script"); s.async = false;
+  s.src = base + "play/dang-moi.js" + (src.indexOf("?") >= 0 ? src.slice(src.indexOf("?")) : "");
+  (document.head || document.documentElement).appendChild(s);
+})();
 (function () {
   "use strict";
   var el = UI.el, $ = UI.$;
