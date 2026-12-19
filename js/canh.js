@@ -477,6 +477,105 @@
       post(495, 120, 64);
   }, 640, 340, 495, 108, "c20-sc20") };
 
+  /* =====================================================================================================
+     #136 · ĐỀ L3-HK1-DE4 (cô Nhung, Toán 3 – Ôn tập HK1 – Đề số 4): trình bày GIỐNG đề L3-HK1 – chỉ dùng lại các khuôn cảnh ở trên
+     (bảng điều khiển đặt tính · biển số trên nền cửa sổ phi thuyền · cửa khoá phép tính · bốn hành tinh · kệ bậc thang).
+     Không đổi câu, cách trả lời, cách chấm (máy chủ Code.gs 4.14 chấm như cũ). Câu 6, 7, 17, 18 có `play` (máy số, khối xoay, cân)
+     → play.js vẽ, không qua đây. Đề đổi chữ (thiếu `need`) → câu đó về cách hiện thường. Hình vật lấy từ asset-kit (#135). */
+  var ICO = {   // hình asset-kit (#135) chép nguyên – không id trong hình nên nhúng nhiều lần không đụng nhau
+    can_nho: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-.6 0 41.2 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 8V32M5 12H35M5 12L1.8 23M5 12L8.2 23M35 12L31.8 23M35 12L38.2 23\" fill=\"none\"/><path d=\"M10 36Q10 31 20 31Q30 31 30 36Z\" fill=\"#8CC8F0\"/><path d=\"M1 23H9Q8.6 28 5 28Q1.4 28 1 23ZM31 23H39Q38.6 28 35 28Q31.4 28 31 23Z\" fill=\"#FCB515\"/><circle cx=\"20\" cy=\"8\" r=\"3\" fill=\"#FCB515\"/></g></svg>",
+    thuoc_ke: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"13\" width=\"36\" height=\"14\" rx=\"2\" fill=\"#FCB515\"/><path d=\"M6.5 13V20.5M10.5 13V17.5M14.5 13V20.5M18.5 13V17.5M22.5 13V20.5M26.5 13V17.5M30.5 13V20.5M34.5 13V17.5\" fill=\"none\"/></g></svg>",
+    binh_nuoc: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M23 9Q23 2 29 2Q34 2 34 9\" fill=\"none\" stroke-width=\"3.2\"/><path d=\"M5 13Q5 9 9 9H31Q35 9 35 13V35Q35 38 32 38H8Q5 38 5 35Z\" fill=\"#FCB515\"/><rect x=\"8\" y=\"4.5\" width=\"8\" height=\"5\" rx=\"1.5\" fill=\"#361D46\"/><rect x=\"7.5\" y=\"17\" width=\"25\" height=\"15\" rx=\"3\" fill=\"#FFF\"/></g></svg>",
+    tao: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 12C14 8 6 10 6 20C6 29 13 35 17 34C18.5 33.5 21.5 33.5 23 34C27 35 34 29 34 20C34 10 26 8 20 12Z\" fill=\"#58B592\"/><path d=\"M20 12C20 9 21 6 23 4\" fill=\"none\"/><path d=\"M22 8C25 3 31 3 33 5C30 9 26 10 22 8Z\" fill=\"#58B592\"/><path d=\"M11 18C11 15 13 13 15 13\" fill=\"none\" stroke=\"#FFF\" stroke-width=\"2.6\" opacity=\".9\"/></g></svg>",
+    dua_hau: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"20\" cy=\"21\" rx=\"16.5\" ry=\"13.5\" fill=\"#58B592\"/><path d=\"M9 13Q14 21 9 29M16 8.5Q21 21 16 33.5M25 8.5Q20 21 25 33.5M32 13Q27 21 32 29\" fill=\"none\" stroke=\"#2F7F5C\" stroke-width=\"2.6\"/><ellipse cx=\"20\" cy=\"21\" rx=\"16.5\" ry=\"13.5\" fill=\"none\"/></g></svg>",
+    cam: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"20\" cy=\"22\" r=\"13.5\" fill=\"#FCB515\"/><path d=\"M20 9C22 4 28 3 30 5C28 9 24 10 20 9Z\" fill=\"#58B592\"/><circle cx=\"16\" cy=\"20\" r=\".9\" fill=\"#361D46\" stroke=\"none\"/><circle cx=\"23\" cy=\"25\" r=\".9\" fill=\"#361D46\" stroke=\"none\"/><circle cx=\"25\" cy=\"18\" r=\".9\" fill=\"#361D46\" stroke=\"none\"/><path d=\"M12 20C12 17 14 15 16 14\" fill=\"none\" stroke=\"#FFF\" stroke-width=\"2.6\" opacity=\".9\"/></g></svg>",
+    buoi: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 -.9 40 40.9\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6.5C29.5 6.5 36.5 14 36.5 23C36.5 31.5 29.5 37.5 20 37.5C10.5 37.5 3.5 31.5 3.5 23C3.5 14 10.5 6.5 20 6.5Z\" fill=\"#C9E36A\"/><path d=\"M20 6.5V3\" fill=\"none\"/><path d=\"M20 4C23 0 29 0 31 2C29 6 24 6 20 4Z\" fill=\"#58B592\"/><path d=\"M10 19C11 15 14 12 17 11\" fill=\"none\" stroke=\"#FFF\" stroke-width=\"2.6\" opacity=\".9\"/></g></svg>",
+    quyen_vo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"8\" y=\"6\" width=\"25\" height=\"29\" rx=\"3\" fill=\"#8CC8F0\"/><path d=\"M12 31H33V35H12Q8 35 8 32Z\" fill=\"#FFF\"/><path d=\"M13 6V31\" fill=\"none\"/><rect x=\"17\" y=\"12\" width=\"11\" height=\"6\" rx=\"1.5\" fill=\"#FFF\"/></g></svg>",
+    thung: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><g stroke=\"#361D46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 14L11.5 7H35L28.5 14Z\" fill=\"#E2BC74\"/><path d=\"M28.5 14L35 7V31L28.5 37Z\" fill=\"#E2BC74\"/><rect x=\"5\" y=\"14\" width=\"23.5\" height=\"23\" rx=\"2\" fill=\"#F3D9A4\"/><path d=\"M16.8 14V21M15.5 7L22 14\" fill=\"none\" stroke=\"#B5651D\" stroke-width=\"2\"/></g></svg>"
+  };
+  function ico(id, x, y, w, cls) {   // đặt hình ICO[id] tại (x, y), rộng w, giữ tỉ lệ
+    var s = ICO[id], vb = /viewBox="([^"]+)"/.exec(s)[1].split(/\s+/).map(Number), h = w * vb[3] / vb[2];
+    return '<svg' + (cls ? ' class="' + cls + '"' : "") + ' x="' + x + '" y="' + y + '" width="' + w + '" height="' + h.toFixed(1) + '" viewBox="' + vb.join(" ") + '">' +
+      s.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "") + "</svg>";
+  }
+  function figSign(cls) {   // hình của 📝 trong khung giấy trên nền cửa sổ phi thuyền + biển có ô số bên phải (như câu 12 L3-HK1)
+    return function (ctx, A) {
+      var svg = ctx.q.figure.svg, f = figParts(svg), FH = 250, FW = Math.round(f.vb[2] * FH / f.vb[3]);
+      if (FW > 420) { FW = 420; FH = Math.round(f.vb[3] * FW / f.vb[2]); }
+      var H = 300, W = FW + 56 + 190, sx = W - 100, fy = Math.round((H - FH) / 2);
+      var B = Box(ctx, sky(W, H) + panel(12, fy - 14, FW + 32, FH + 28) + nestFig(svg, 28, fy, FW, FH, "de4fig") + post(sx, 150, 124), W, H, "c20-de4." + cls);
+      B.at(A.blank, sx, 128, "on-sign stack");
+      var h = holder("de4h"); fitInto(ctx, h, B); return { scene: h, side: A.pad };
+    };
+  }
+  function lockScene(expr) {   // cửa khoá phi thuyền như câu 15 L3-HK1: phép tính chữ to trên khoá, 4 viên đá quý là 4 lựa chọn
+    return function (ctx) {
+      var host = el("div"), inst = typeAns(ctx, host), cards = host.querySelector(".cards");
+      cards.querySelectorAll(".card-opt").forEach(function (b, i) { b.insertBefore(UI.svg(ART.crystal(["k-cyan", "k-green", "k-coral", "k-yel"][i % 4]), "c20-gem"), b.firstChild); });
+      var W = 640, H = 170, s = sky(W, H), clip = clipOf(s), fs = Math.min(44, Math.floor(600 / expr.length));
+      var B = Box(ctx, s +
+        '<g clip-path="url(#' + clip + ')"><g class="cockpit"><rect class="k-panel" x="70" y="18" width="500" height="152" rx="10"/><rect class="k-sky" x="150" y="34" width="340" height="80" rx="40"/><circle class="k-coral" cx="420" cy="74" r="22"/><ellipse class="s-dim" fill="none" stroke-width="4" cx="420" cy="76" rx="38" ry="8"/>' +
+        '<rect class="k-line2" x="110" y="126" width="420" height="34" rx="12"/><circle class="k-green" cx="170" cy="143" r="8"/><circle class="k-yel" cx="200" cy="143" r="8"/><circle class="k-cyan" cx="230" cy="143" r="8"/><rect class="k-panel2" x="300" y="134" width="190" height="18" rx="9"/></g>' +
+        '<g class="door"><rect class="k-panel door-l" x="70" y="18" width="250" height="152" rx="10"/><rect class="k-panel door-r" x="320" y="18" width="250" height="152" rx="10"/>' +
+        '<rect class="s-line2" fill="none" stroke-width="4" x="70" y="18" width="500" height="152" rx="10"/><line class="s-line2" x1="320" y1="18" x2="320" y2="170" stroke-width="4"/></g></g>' +
+        '<g class="lock"><rect class="k-paper c20-lock" x="' + (expr.length > 12 ? 110 : 150) + '" y="44" width="' + (expr.length > 12 ? 420 : 340) + '" height="80" rx="18"/>' + txt(320, Math.round(84 + fs * 0.36), expr, fs) +
+        '<circle class="k-line3 lock-led" cx="512" cy="84" r="10"/></g>', W, H, "c20-sc15");
+      var h = holder("c20-short"); fitInto(ctx, h, B);
+      return { scene: el("div.c20-stack.c20-lockq", h, cards), side: null, inst: inst };
+    };
+  }
+  /* đặt tính: cùng bảng điều khiển + hình trang trí của L3-HK1 (tên lửa, cần cẩu, rô-bốt); câu 11: vở và 7 thùng; câu 16: hai bạn ngoài hành tinh */
+  SC["L3HK1DE4-02"] = SC["L3HK1-02"];
+  SC["L3HK1DE4-05"] = SC["L3HK1-05"];
+  SC["L3HK1DE4-08"] = SC["L3HK1-08"];
+  SC["L3HK1DE4-11"] = { type: "column", need: ["quyển vở", "7 thùng"], make: consoleScene(
+    '<g class="alien"><g class="alien-in">' + ico("quyen_vo", 52, 6, 66) + ico("quyen_vo", 40, 34, 66) + ico("quyen_vo", 60, 62, 66) + "</g></g>" +
+    ico("thung", 2, 146, 40) + ico("thung", 44, 146, 40) + ico("thung", 86, 146, 40) + ico("thung", 128, 146, 40) +
+    ico("thung", 22, 196, 40) + ico("thung", 64, 196, 40) + ico("thung", 106, 196, 40), 170, 250, "sc11") };
+  SC["L3HK1DE4-16"] = { type: "column", make: consoleScene(ART.alien(60, 80, 0.9, "coral") + ART.alien(112, 196, 0.9, "cyan"), 170, 270, "sc16") };
+  /* câu gõ số có hình của 📝: hình trong khung giấy + biển có ô số */
+  SC["L3HK1DE4-01"] = { number: true, fig: true, need: ["truyện cổ tích", "48 quyển"], make: figSign("de4-q1") };
+  SC["L3HK1DE4-04"] = { number: true, fig: true, need: ["đường kính AB", "14 cm"], make: figSign("de4-q4") };
+  SC["L3HK1DE4-12"] = { number: true, fig: true, need: ["45 kg", "1/5"], make: figSign("de4-q12") };     // cả nhà ăn cơm + bao gạo (M47: không sơ đồ)
+  SC["L3HK1DE4-19"] = { number: true, fig: true, need: ["tổng các chữ số"], make: figSign("de4-q19") };
+  SC["L3HK1DE4-20"] = { number: true, fig: true, need: ["24 bạn nữ", "6 bạn"], make: figSign("de4-q20") };   // nhóm bạn lố nhố (không đúng số)
+  /* câu chọn chỉ có phép tính: phép tính chữ to trên cửa khoá (như câu 15 L3-HK1) */
+  SC["L3HK1DE4-10"] = { type: "choice", need: ["32 × 3"], make: lockScene("32 × 3") };
+  SC["L3HK1DE4-14"] = { type: "choice", need: ["84 : 4 + 3"], make: lockScene("84 : 4 + 3") };
+  SC["L3HK1DE4-15"] = { type: "choice", need: ["Hiệu của 812 và 357"], make: lockScene("Hiệu của 812 và 357") };
+  /* câu 3 (đổi đơn vị): mỗi thẻ có hình đồ đo theo đơn vị trên thẻ (cân · thước · bình) – M47 "thêm hình cho vui mắt", không lộ đáp án */
+  SC["L3HK1DE4-03"] = { type: "choice", need: ["Câu nào đúng?"], make: function (ctx) {
+    var host = el("div.c20-units"), inst = typeAns(ctx, host);
+    host.querySelectorAll(".card-opt").forEach(function (b) {
+      var t = (b.querySelector(".opt-text") || b).textContent, k = /\d\s*k?g\b/.test(t) ? "can_nho" : /\d\s*m?l\b/.test(t) ? "binh_nuoc" : "thuoc_ke";
+      b.insertBefore(UI.svg(ICO[k], "c20-uic"), b.firstChild);
+    });
+    return { scene: host, side: null, inst: inst };
+  } };
+  /* câu 9 (đọc số): bốn hành tinh như câu 9 L3-HK1 */
+  SC["L3HK1DE4-09"] = { type: "choice", need: ["Số 604"], make: SC["L3HK1-09"].make };
+  /* câu 13 (xếp quả theo cân nặng): kệ bậc thang như câu 13 L3-HK1 – thẻ có HÌNH QUẢ (cùng cỡ, không lộ nặng nhẹ); bậc có quả cân to dần (nhẹ → nặng) thay cốc nước */
+  SC["L3HK1DE4-13"] = { type: "order", need: ["cân nặng"], make: function (ctx) {
+    var q = ctx.q, host = el("div.c20-shelf"), inst = typeAns(ctx, host), FR = { "Táo": "tao", "Dưa hấu": "dua_hau", "Cam": "cam", "Bưởi": "buoi" };
+    host.querySelectorAll(".chip").forEach(function (c) {
+      var t = c.textContent, k = Object.keys(FR).filter(function (n) { return t.indexOf(n) === 0; })[0];
+      if (k) c.insertBefore(UI.svg(ICO[FR[k]], "c20-thing"), c.firstChild);
+    });
+    var cells = host.querySelectorAll(".order-cell"), n = cells.length;
+    cells.forEach(function (cell, i) {
+      var wt = UI.svg('<svg viewBox="0 0 80 80"><path class="k-line3" d="M16 74 L24 30 H56 L64 74 Z"/><path class="s-line3" fill="none" stroke-width="6" stroke-linecap="round" d="M32 30 Q40 12 48 30"/></svg>', "c20-cupbox");
+      wt.style.setProperty("--s", (0.62 + i * 0.16).toFixed(2));
+      var num = cell.querySelector(".order-num");
+      cell.insertBefore(wt, num);
+      cell.style.setProperty("--step", i);
+      num.textContent = i === 0 ? (q.orderHint && q.orderHint.first || "") : i === n - 1 ? (q.orderHint && q.orderHint.last || "") : "";
+    });
+    var hint = host.querySelector(".order-hint"); if (hint) hint.remove();
+    host.querySelectorAll(".order-arrow").forEach(function (a) { a.remove(); });
+    var lbl = host.querySelector(".pp-pool-label"); if (lbl) lbl.textContent = "";
+    return { scene: host, side: null, inst: inst };
+  } };
+
   /* ---------- Canh.mount ---------- */
   function usable(q, S) {
     if (!S || !QTypes[q.type]) return false;

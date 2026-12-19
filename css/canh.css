@@ -300,3 +300,21 @@
   .c20-ansline { font-size: 1em; }
 }
 @media (prefers-reduced-motion: reduce) { .played * { animation: none !important; } .c20-q14 .pt[data-name="M"] { animation: none; } }
+
+/* ---------- #136 · đề L3-HK1-DE4: dùng lại khuôn cảnh L3-HK1 (js/canh.js mục #136) ---------- */
+/* cửa khoá phép tính (câu 10, 14, 15 DE4) – y như câu 15 L3-HK1 */
+.c20-lockq > .c20-hold { flex: 0 0 40%; }
+.c20-lockq .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 auto; }
+.c20-lockq .card-opt { flex-direction: column; gap: .15em; }
+.c20-lockq .opt-letter { display: none; }
+.c20-lockq .cards-choice .card-opt { min-height: 0; padding: .35em .5em; }
+.c20-lockq .opt-text { font-size: 1.25em; }
+/* câu 3 DE4: hình đồ đo trên mỗi thẻ */
+.c20-units { height: 100%; display: flex; align-items: center; }
+.c20-units .cards { width: 100%; }
+.c20-units .card-opt { gap: .45em; }
+.c20-uic { display: block; width: 2.4em; height: 2.4em; flex: none; }
+.c20-uic svg { width: 100%; height: 100%; display: block; }
+.c20-units .opt-text { font-size: 1.15em; }
+/* câu gõ số có hình (DE4 1, 4, 12, 19, 20): điện thoại dọc – khung hình co theo chỗ còn lại (đề dài 5 dòng không đẩy câu tràn) */
+@media (orientation: portrait) and (max-width: 600px) { .stage .c20-body > .c20-hold.de4h { min-height: 0; } }
