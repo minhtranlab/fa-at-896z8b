@@ -116,21 +116,25 @@
     let coNhe = false;
     cau.forEach(x => { if (/ nhé\.$/.test(x.t)) { if (coNhe) x.t = x.t.replace(/ nhé\.$/, '.'); coNhe = true; } });
     // hộp Làm tốt / Cần ôn
-    const lamTot = ds.filter(g => g.f >= 0.75).sort((a, b) => b.d - a.d || b.f - a.f).map(g => ({ part: g.part, d: g.rows.filter(x => x.kq === 'dung').length, n: g.nc }));
-    const canOn = rows.filter(x => x.kq === 'chuaDung' || x.kq === 'motPhan').map(x => ({ so: x.so, nhan: x.nhan, motPhan: x.kq === 'motPhan' }));
+    // #149 (Brain chốt 19/12): câu BỎ TRỐNG / CHƯA TỚI = 0 điểm cho mọi kỹ năng/phần của câu (tính cả vào mẫu số) – chỉ cho 2 ô Làm tốt / Cần ôn;
+    //   đoạn nhận xét (ds ở trên) giữ như cũ. Kỹ năng chỉ có câu bỏ trống → Cần ôn. "Con làm đúng tất cả" chỉ khi mọi câu đều làm và đúng hết.
+    const phan2 = {};
+    rows.forEach(x => { const g = phan2[x.part] = phan2[x.part] || { part: x.part, d: 0, n: 0, nc: 0, dung: 0 }; g.d += x.pts || 0; g.n += x.mp; g.nc++; if (x.kq === 'dung') g.dung++; });
+    const lamTot = Object.values(phan2).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 })).filter(g => g.f >= 0.75).sort((a, b) => b.d - a.d || b.f - a.f).map(g => ({ part: g.part, d: g.dung, n: g.nc }));
+    const canOn = rows.filter(x => x.kq !== 'dung').map(x => ({ so: x.so, nhan: x.nhan, motPhan: x.kq === 'motPhan', chuaLam: x.kq === 'chuaToi' }));
+    const dungHet = rows.every(x => x.kq === 'dung');
     // #147 (#148): gom theo KỸ NĂNG (khung v3.2), mỗi kỹ năng một dòng (bỏ trùng); ≥ 75% điểm → Làm tốt, còn lại → Cần ôn (kèm số câu chưa đúng)
     let knTot = null, knOn = null;
     const KN = o.kyNang || null;
     if (KN) {
       const m = {};
       rows.forEach(x => {
-        if (x.kq === 'chuaToi') return;
         const sk = (KN[x.qid] && KN[x.qid].length) ? KN[x.qid] : [{ ma: 'cau-' + x.so, ten: x.nhan }];   // câu chưa gắn kỹ năng → giữ tên câu như cũ
         sk.forEach(sv => {
           const key = sv.ma;   // gộp theo kỹ năng (bỏ trùng); nhóm = mạch của kỹ năng trong khung
-          const g = m[key] = m[key] || { part: sv.mach || x.part, ma: sv.ma, ten: sv.ten, d: 0, n: 0, dau: x.so, cau: [], sai: [], mot: [] };
-          g.d += x.pts; g.n += x.mp; g.cau.push(x.so);
-          if (x.kq === 'chuaDung') g.sai.push(x.so); if (x.kq === 'motPhan') g.mot.push(x.so);
+          const g = m[key] = m[key] || { part: sv.mach || x.part, ma: sv.ma, ten: sv.ten, d: 0, n: 0, dau: x.so, cau: [], sai: [], mot: [], chua: [] };
+          g.d += x.pts || 0; g.n += x.mp; g.cau.push(x.so);   // #149: câu bỏ trống = 0 điểm, vẫn tính mẫu số
+          if (x.kq === 'chuaDung') g.sai.push(x.so); if (x.kq === 'motPhan') g.mot.push(x.so); if (x.kq === 'chuaToi') g.chua.push(x.so);
         });
       });
       const all = Object.values(m).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 })).sort((a, b) => a.dau - b.dau);
@@ -138,7 +142,7 @@
     }
     const demPhan = {}; ds.forEach(g => { demPhan[g.part] = { d: g.rows.filter(x => x.kq === 'dung').length, n: g.nc }; });
     if (KN) rows.forEach(x => { const ms = [...new Set((KN[x.qid] || []).map(sv => sv.mach).filter(Boolean))]; x.mach = ms.length ? ms.join(', ') : x.part; });
-    return { ten, M, p, sao: sao(p), diem, rows, cau, text: cau.map(x => x.t).join(' '), lamTot, canOn, tb, nChua, roomMs, knTot, knOn, demPhan };
+    return { ten, M, p, sao: sao(p), diem, rows, cau, text: cau.map(x => x.t).join(' '), lamTot, canOn, tb, nChua, roomMs, knTot, knOn, demPhan, dungHet };
   }
   /* ================= trang A4 ================= */
 
@@ -171,21 +175,29 @@
       : '<table>' + dau + '<tbody>' + hang(k.rows) + '</tbody></table>';
     let tot = k.lamTot.length ? '<ul>' + k.lamTot.map(x => '<li>' + esc(x.part) + ' <span>' + x.d + '/' + x.n + ' câu</span></li>').join('') + '</ul>' : '<p class="trong">' + G.chuaCoTot + '</p>';
     let dai = k.canOn.length > 8;   // #142: bạn sai nhiều câu → "Con cần ôn" 2 cột (hộp rộng hơn) để trang không tràn
-    let on = k.canOn.length ? '<ul' + (dai ? ' class="hai"' : '') + '>' + k.canOn.map(x => '<li>Câu ' + x.so + ' · ' + esc(x.nhan) + (x.motPhan ? ' <span>(đúng một phần)</span>' : '') + '</li>').join('') + '</ul>' : '<p class="trong">' + G.hetSai + '</p>';
+    // #149: dòng đầu ô Cần ôn khi có câu bỏ trống; "đúng tất cả" (G.hetSai) chỉ khi mọi câu đều làm và đúng hết
+    const nChuaLam = k.rows.filter(x => x.kq === 'chuaToi').length;
+    const dauOn = nChuaLam ? '<p class="chua-lam">' + esc((G.chuaLamSo || 'Con chưa làm {x}/{y} câu.').replace('{x}', nChuaLam).replace('{y}', k.rows.length)) + '</p>' : '';
+    const conSai = k.rows.filter(x => x.kq === 'chuaDung' || x.kq === 'motPhan').map(x => x.so);
+    const onTrong = () => dauOn ? '' : k.dungHet ? '<p class="trong">' + G.hetSai + '</p>' : '<p class="trong">' + esc((G.xemCauSai || 'Bố mẹ xem lại câu {cau} (chưa đúng) ở bảng dưới.').replace('{cau}', conSai.join(', '))) + '</p>';
+    let on = dauOn + (k.canOn.length ? '<ul' + (dai ? ' class="hai"' : '') + '>' + k.canOn.map(x => '<li>Câu ' + x.so + ' · ' + esc(x.nhan) + (x.motPhan ? ' <span>(đúng một phần)</span>' : x.chuaLam ? ' <span>(chưa làm)</span>' : '') + '</li>').join('') + '</ul>' : onTrong());
     // #147 (#148 kiểu A): tên kỹ năng nhóm theo mạch khung, mỗi kỹ năng một dòng
     let totRong = false;
     if (k.knTot) {
-      const cauCua = g => { const l = g.sai.concat(g.mot.map(x => x + ' (một phần)')).sort((a, b) => parseInt(a) - parseInt(b)); return l.length ? 'câu ' + l.join(', ') : ''; };
+      // #149: thứ tự trong 1 dòng: câu sai trước, câu một phần, câu chưa làm sau ("câu 8, 12 (chưa làm)"; có câu sai/một phần đứng trước thì ngăn bằng ";")
+      const cauCua = g => { const tang = (a, b) => a - b, l = g.sai.slice().sort(tang).map(String).concat(g.mot.slice().sort(tang).map(x => x + ' (một phần)'));
+        const c = g.chua.length ? g.chua.slice().sort(tang).join(', ') + ' (chưa làm)' : '';
+        return l.length || c ? 'câu ' + l.join(', ') + (l.length && c ? '; ' : '') + c : ''; };
       const THU = ['Số và phép tính', 'Toán có lời văn', 'Đo lường', 'Hình học', 'Thống kê và xác suất', 'Tư duy'];
       const theoPhan = arr => { const nh = []; arr.forEach(g => { let h = nh.find(x => x.part === g.part); if (!h) nh.push(h = { part: g.part, dau: g.dau, ds: [] }); h.ds.push(g); }); return nh.sort((a, b) => ((THU.indexOf(a.part) + 1) || 99) - ((THU.indexOf(b.part) + 1) || 99) || a.dau - b.dau); };
       const mot = (h, laOn) => '<div class="nhom"><b>' + esc(h.part) + '</b>' +
-        h.ds.map(g => '<div class="kn">' + esc(g.ten) + (laOn ? ' <span>' + cauCua(g) + '</span>' : '') + '</div>').join('') + '</div>';
+        h.ds.map(g => '<div class="kn">' + esc(g.ten) + (laOn ? ' <span' + (g.chua.length ? ' class="xuong"' : '') + '>' + cauCua(g) + '</span>' : '') + '</div>').join('') + '</div>';
       const soDong = arr => theoPhan(arr).reduce((a, h) => a + 1 + h.ds.length, 0);   // > 9 dòng (cả đầu nhóm) → 2 cột trong ô
-      dai = soDong(k.knOn) > 9;
+      dai = soDong(k.knOn) + (dauOn ? 1 : 0) > 9;
       const totDai = soDong(k.knTot) > 9;
       tot = k.knTot.length ? '<div class="ds' + (totDai && !dai ? ' cot2' : '') + '">' + theoPhan(k.knTot).map(h => mot(h, false)).join('') + '</div>' : '<p class="trong">' + G.chuaCoTot + '</p>';
       totRong = totDai && !dai;   // ô Làm tốt dài → rộng 3/5
-      on = k.knOn.length ? '<div class="ds' + (dai ? ' cot2' : '') + '">' + theoPhan(k.knOn).map(h => mot(h, true)).join('') + '</div>' : '<p class="trong">' + G.hetSai + '</p>';
+      on = dauOn + (k.knOn.length ? '<div class="ds' + (dai ? ' cot2' : '') + '">' + theoPhan(k.knOn).map(h => mot(h, true)).join('') + '</div>' : onTrong());
     }
     const thanh = tb ? '<div class="thanh"><div class="ray"><i class="con" style="left:' + pc(r.score) + '"></i><i class="tb" style="left:' + pc(tb.avg) + '"></i></div>' +
       '<div class="nhan"><span class="c"><i></i>Con: <b>' + so(r.score) + '</b></span><span class="t"><i></i>' + G.tbLop.replace('{n}', tb.n) + ': <b>' + so(tb.avg) + '</b></span></div></div>' : '';
@@ -247,6 +259,7 @@ h1{font-family:"Baloo 2";font-weight:800;font-size:19pt;color:#3B1C4A;margin:3mm
 .hop ul{margin:0;padding-left:4.5mm;font-size:9pt;line-height:1.4}
 .hop li span{color:#7a6c84;font-size:8.5pt}
 .hop .trong{margin:0;font-size:9.5pt;color:#4a3a55}
+.hop .chua-lam{margin:0 0 1mm;font-size:9pt;font-weight:600;color:#2b1836}.hop .nhom span.xuong{white-space:normal}
 .hop .nhom{font-size:9pt;line-height:1.32;margin:0 0 1.2mm;break-inside:avoid}.hop .nhom .kn{padding-left:3mm;text-indent:-2mm}.hop .nhom .kn::before{content:'– ';color:#b9a9c2}.hop.rong-tot{grid-template-columns:3fr 2fr}.hop .nhom b{font-weight:700;color:#2b1836}.hop .nhom span{color:#7a6c84;font-size:8pt;white-space:nowrap}.hop li span{white-space:nowrap}.hop .nhom .kn i{font-style:normal;color:#b9a9c2}.hop .ds.cot2{columns:2;column-gap:5mm}
 .nhieu .hop .nhom{font-size:8.5pt;line-height:1.3}
 .hop.rong{grid-template-columns:1fr 2fr}
