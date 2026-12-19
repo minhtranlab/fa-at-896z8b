@@ -1,7 +1,7 @@
 /* Trạm Kiểm Tra Không Gian – ÂM THANH màn con (🎨 #23, D44b · 🎨 #36, D51). Chỉ màn con; màn cô không có âm thanh.
    Tự soạn 100% bằng Web Audio (không tệp nhạc, không nhạc có bản quyền, không thư viện).
      · nhạc nền = bản B "Lò cò Mặt Trăng" (Minh chọn D51): marimba nhịp 3-3-2 + bass gảy + chuông glockenspiel + vỗ tay nhỏ, Sol Mixolydian, 112 nhịp/phút, ≈ 34 giây rồi lặp.
-     · tiếng chạm = giọt nước ngược (vút lên) · Xong = 3 nốt quãng 4 chồng (La–Rê–Sol#) · 3-2-1 = tiếng sóng ra-đa có tiếng vọng
+     · tiếng chạm = giọt nước ngược (vút lên) · Xong / đúng = tiếng "đúng" riêng FA (#142, biến TIENG_DUNG; cũ: 3 nốt quãng 4 chồng La–Rê–Sol#) · 3-2-1 = tiếng sóng ra-đa có tiếng vọng
        · vào bài = gió vút + hợp âm · khen = thác kalimba Lydian đi lên + lấp lánh.
    D51: NHẠC NỀN MẶC ĐỊNH TẮT – chỉ chạy khi bé chạm nút nhạc (góc trên phải); máy nhớ lựa chọn trong phiên (sessionStorage "apptest.music.on").
         TIẾNG HIỆU ỨNG (chạm, Xong, 3-2-1, vào bài, khen, bạn mới vào phòng) LUÔN BẬT. Nút góc phải chỉ bật/tắt nhạc nền.
@@ -13,6 +13,10 @@
 (function () {
   "use strict";
   var MKEY = "apptest.music.on";                 // D51: nhớ trong phiên (tab) – mặc định tắt
+  /* #142 (M61): TIẾNG "ĐÚNG" riêng của FA (kêu khi bấm Xong và khi con làm đúng trong trò chơi chờ) – thay 3 nốt kalimba cũ (nghe giống nhiều app).
+     Đổi phương án ở ĐÚNG MỘT BIẾN này: 1 = "Pí-pú tên lửa" · 2 = "Bong bóng sao" · 3 = "Đĩa bay chào" · 0 = tiếng cũ.
+     Nghe thử cả 3: thiet-ke/tieng-dung/xem.html. (APP_CONFIG.tiengDung, nếu có, đè biến này.) */
+  var TIENG_DUNG = 1;
   var AC = window.AudioContext || window.webkitAudioContext;
   var muted = false, musicOn = false;
   try { musicOn = sessionStorage.getItem(MKEY) === "1"; } catch (e) {}
@@ -148,7 +152,62 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
       o.connect(g); g.connect(E.sfx);
     },
-    done: function (E, t) { [[69, 0], [74, 0.075], [80, 0.15]].forEach(function (p) { E.kalimba(t + p[1], p[0] + 12, 0.42, E.sfx, 1.2); }); },
+    done: function (E, t) { var n = dungSo(); return (n === 0 ? FX.dungCu : FX["dung" + n] || FX.dung1)(E, t); },
+    dungCu: function (E, t) { [[69, 0], [74, 0.075], [80, 0.15]].forEach(function (p) { E.kalimba(t + p[1], p[0] + 12, 0.42, E.sfx, 1.2); }); },   // tiếng cũ (#23)
+    /* 1 · "Pí-pú tên lửa": một tiếng "búp" vút lên quãng 8 (bọt bay) rồi 2 nốt gỗ tròn Sol → Mi' uốn giọng lên cuối (như "yay!"), lấp lánh rất nhỏ. ~0,5 s */
+    dung1: function (E, t) {
+      var c = E.ctx;
+      var o = c.createOscillator(), g = c.createGain(); o.type = "sine";
+      o.frequency.setValueAtTime(392, t); o.frequency.exponentialRampToValueAtTime(784, t + 0.06); o.start(t); o.stop(t + 0.14);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      o.connect(g); g.connect(E.sfx);
+      [[0.085, 79, 0.36, 0.22], [0.2, 88, 0.42, 0.36]].forEach(function (n, i) {
+        var ts = t + n[0], f = hz(n[1]), a = c.createOscillator(), b = c.createOscillator(), lp = c.createBiquadFilter(), ga = c.createGain(), gb = c.createGain();
+        a.type = "triangle"; b.type = "sine";
+        a.frequency.setValueAtTime(f * (i ? 0.94 : 0.98), ts); a.frequency.exponentialRampToValueAtTime(f, ts + (i ? 0.05 : 0.02));
+        b.frequency.setValueAtTime(f * 2 * (i ? 0.94 : 0.98), ts); b.frequency.exponentialRampToValueAtTime(f * 2, ts + (i ? 0.05 : 0.02));
+        lp.type = "lowpass"; lp.frequency.value = 2600; lp.Q.value = 0.7;
+        a.start(ts); b.start(ts); a.stop(ts + n[3] + 0.05); b.stop(ts + n[3] + 0.05);
+        ga.gain.setValueAtTime(0.0001, ts); ga.gain.linearRampToValueAtTime(n[2], ts + 0.006); ga.gain.exponentialRampToValueAtTime(0.0001, ts + n[3]);
+        gb.gain.value = 0.18; a.connect(lp); b.connect(gb); gb.connect(lp); lp.connect(ga); ga.connect(E.sfx);
+      });
+      [[0.3, 2349], [0.36, 2794]].forEach(function (p) {
+        var s2 = c.createOscillator(), sg = c.createGain(); s2.type = "sine"; s2.frequency.value = p[1]; s2.start(t + p[0]); s2.stop(t + p[0] + 0.2);
+        sg.gain.setValueAtTime(0.0001, t + p[0]); sg.gain.linearRampToValueAtTime(0.035, t + p[0] + 0.004); sg.gain.exponentialRampToValueAtTime(0.0001, t + p[0] + 0.16);
+        s2.connect(sg); sg.connect(E.sfx);
+      });
+    },
+    /* 2 · "Bong bóng sao": 2 bọt nước "bóp" nảy lên (bọt sau cao hơn) trên một tiếng "bụp" trầm mềm, đuôi một nốt chuông nhỏ. ~0,45 s */
+    dung2: function (E, t) {
+      var c = E.ctx;
+      [[0, 300, 1150, 0.46], [0.1, 420, 1700, 0.4]].forEach(function (p) {
+        var ts = t + p[0], o = c.createOscillator(), g = c.createGain(); o.type = "sine";
+        o.frequency.setValueAtTime(p[1], ts); o.frequency.exponentialRampToValueAtTime(p[2], ts + 0.075); o.start(ts); o.stop(ts + 0.12);
+        g.gain.setValueAtTime(0.0001, ts); g.gain.linearRampToValueAtTime(p[3], ts + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, ts + 0.1);
+        o.connect(g); g.connect(E.sfx);
+      });
+      var k = c.createOscillator(), kg = c.createGain(); k.type = "sine";
+      k.frequency.setValueAtTime(190, t); k.frequency.exponentialRampToValueAtTime(110, t + 0.09); k.start(t); k.stop(t + 0.14);
+      kg.gain.setValueAtTime(0.0001, t); kg.gain.linearRampToValueAtTime(0.42, t + 0.006); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      k.connect(kg); kg.connect(E.sfx);
+      [[1, 0.26, 0.32], [2.76, 0.06, 0.12]].forEach(function (p) {   // chuông nhỏ Đô'' (không qua phòng vang – đuôi gọn)
+        var b = c.createOscillator(), bg = c.createGain(), ts = t + 0.2; b.type = "sine"; b.frequency.value = hz(84) * p[0]; b.start(ts); b.stop(ts + p[2] + 0.05);
+        bg.gain.setValueAtTime(0.0001, ts); bg.gain.linearRampToValueAtTime(p[1], ts + 0.004); bg.gain.exponentialRampToValueAtTime(0.0001, ts + p[2]);
+        b.connect(bg); bg.connect(E.sfx);
+      });
+    },
+    /* 3 · "Đĩa bay chào": tiếng "uiii" mềm của đĩa bay – sóng sin rung nhẹ trượt từ Sol lên Đô' rồi tắt, kèm bè quãng 5 thấp. ~0,55 s */
+    dung3: function (E, t) {
+      var c = E.ctx;
+      [[1, 0.24, "sine"], [0.667, 0.1, "triangle"]].forEach(function (p) {
+        var o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain(), f0 = hz(79) * p[0], f1 = hz(84) * p[0];
+        o.type = p[2]; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.18);
+        lfo.type = "sine"; lfo.frequency.setValueAtTime(9, t); lfo.frequency.linearRampToValueAtTime(15, t + 0.4); lg.gain.value = f1 * 0.025;
+        lfo.connect(lg); lg.connect(o.frequency); o.start(t); lfo.start(t); o.stop(t + 0.6); lfo.stop(t + 0.6);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(p[1], t + 0.04); g.gain.setValueAtTime(p[1], t + 0.24); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        o.connect(g); g.connect(E.sfx);
+      });
+    },
     pop: function (E, t) {   // #33A: "pụp" rất nhỏ khi có bạn mới vào phòng chờ – bọt nảy lên + một nốt kalimba nhẹ
       var c = E.ctx, o = c.createOscillator(), g = c.createGain(); o.type = "sine";
       o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.06); o.start(t); o.stop(t + 0.16);
@@ -184,6 +243,7 @@
       }
     }
   };
+  function dungSo() { var v = window.APP_CONFIG && APP_CONFIG.tiengDung; v = v == null || v === "" ? TIENG_DUNG : Number(v); return v >= 0 && v <= 3 ? Math.round(v) : 1; }
   var echoes = typeof WeakMap === "function" ? new WeakMap() : null;
   function echoOf(E) {   // tiếng vọng 1 lần/động cơ
     if (echoes && echoes.has(E)) return echoes.get(E);
@@ -233,7 +293,7 @@
   }
 
   /* ---------- kết xuất ra AudioBuffer (trang nghe thử, kiểm mức âm) ----------
-     script: [[giây, "music"|"tap"|"done"|"pop"|"count"|"go"|"praise"|"musicOff", tham số]] */
+     script: [[giây, "music"|"tap"|"done"|"pop"|"count"|"go"|"praise"|"musicOff"|"dung1"|"dung2"|"dung3"|"dungCu", tham số]] */
   function render(script, seconds, rate) {
     var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, sr = rate || 44100;
     var oc = new OAC(2, Math.ceil(seconds * sr), sr), RE = Engine(oc);
@@ -264,6 +324,7 @@
     go: function () { fx("go"); },
     praise: function (stars) { if (sfxOk()) duck(2.6); fx("praise", stars); },
     setMuted: setMuted, isMuted: function () { return muted; }, button: button, render: render,
+    tiengDung: dungSo,   // #142: phương án tiếng "đúng" đang dùng (0–3)
     _loopSeconds: STEP * 16 * BARS * 2, _level: MUS
   };
 })();

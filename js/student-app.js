@@ -183,6 +183,23 @@
   var VOICE_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   var VOICE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" opacity=".45"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
   function hasVoice(t) { return !!(t && (t.questions || []).some(function (q) { return q && q.audio; })); }
+  /* #142 (M61): GIỌNG ĐỌC CHỈ CHO ĐỀ LỚP 1 VÀ TTH. Đề lớp 2 trở lên (L3-HK1, L3-HK1-DE4 và mọi đề sau): không đọc đề, không nút loa
+     (cả loa đọc máy), không nạp file âm thanh – con tự đọc. Quyết theo lớp của đề: `grade` / `chang` (mã chặng FA: 10 TTH, 11 1A, 12 1B, 21 2A…);
+     máy chủ không gửi `grade` → theo mã đề (L1-…, FA-TTH-…, TTH…). Không rõ lớp → không đọc. Đề không được đọc: bỏ `audio`, `read`, `play.ask.audio`
+     ngay khi nhận đề (trước Play.preload) → không nút loa, không yêu cầu mạng tới mp3, cảnh đi đường lớp của đề (không đi đường lớp 1 vì có audio). */
+  function voiceOk(t) {
+    if (!t) return false;
+    var g = Number(t.chang != null && t.chang !== "" ? t.chang : t.grade);
+    if (isFinite(g) && g > 0) return g >= 10 ? g < 20 : g <= 1;
+    var id = String(t.id || "");
+    return /^L1(?![0-9])/i.test(id) || /^(FA-)?TTH(?![a-z])/i.test(id) || /^FA-1[AB](?![a-z0-9])/i.test(id);
+  }
+  function quietTest(t) {
+    if (!t || voiceOk(t)) return t;
+    (t.questions || []).forEach(function (q) { if (!q) return; delete q.audio; delete q.read; if (q.play && q.play.ask) delete q.play.ask.audio; });
+    t.noVoice = true; return t;
+  }
+  window.FAVoice = { ok: voiceOk };   // bộ kiểm #142 đọc
   function voiceBtn() {   // đề có giọng đọc: nút âm thanh trên thanh trên (thay nút nhạc – cùng chỗ, cùng kiểu)
     var b = el("button.snd-btn.in-bar.voice-btn", { type: "button" });
     function paint() {
@@ -495,6 +512,7 @@
   /* ---------- vào phòng: lấy đề + tiến độ ---------- */
   function enter() {
     UI.call("getSession", S.token).then(function (s) {
+      if (s.test) quietTest(s.test);   // #142: đề lớp ≥ 2 – bỏ giọng đọc trước khi nạp cảnh
       if (window.Play && s.test) Play.preload(s.test);   // #43: nạp sẵn cảnh game của đề
       S.test = s.test; S.user = { id: (s.user && s.user.id) || S.user.id, name: (s.user && s.user.name) || S.user.name, avatar: (s.user && s.user.avatar) || S.user.avatar || myAv() };
       setTiming(Object.assign({ now: s.now }, s.room));
@@ -1296,7 +1314,7 @@
       delete t.answerKeys;
       var PS = previewStore(t);
       window.Store = PS;
-      S.token = "preview"; S.test = t; S.user = { id: "preview", name: "Bạn" }; S.answers = {}; S.times = {}; S.idx = 0; S.maxIdx = 0;
+      S.token = "preview"; S.test = quietTest(t); S.user = { id: "preview", name: "Bạn" }; S.answers = {}; S.times = {}; S.idx = 0; S.maxIdx = 0;
       var go = el("button.btn.primary.big.start-btn#preview-start", { type: "button" }, UI.icon("play"), "Bắt đầu");
       go.addEventListener("click", function () {
         go.disabled = true;

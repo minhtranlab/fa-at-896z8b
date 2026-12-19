@@ -1413,12 +1413,15 @@
       st.textContent = dirty || !saved ? GV.chuaLuu + (draft && dirty ? " (nháp trên máy này)" : "") : "✓ " + GV.daLuu.replace("{gio}", bcHHMM(saved.savedAt));
     }
     function count() { dem.textContent = ta.value.length + "/500"; dem.classList.toggle("het", ta.value.length >= 500); }
-    // xem trước: khung iframe 794×1123 px (A4), thu nhỏ vừa cột
+    // xem trước: khung iframe rộng 794 px (A4), thu nhỏ vừa cột. #142: cao theo SỐ TRANG (nhận xét dài / bạn sai nhiều câu → trang 2) – không cắt;
+    // khung chỉ để xem (pointer-events: none ở css) → vuốt / lăn chuột trên khung cuộn cả màn (iPad, đt), không bị khung "nuốt".
     var xem = el("div.bcxem"), kh = el("div.bckhung"); xem.appendChild(kh);
     var K = BaoCao.khung(BaoCao.taiLieu([build(ta.value).html], fname.replace(/\.pdf$/, "")), { parent: kh, title: "Xem trước báo cáo " + name });
-    function fit() { var w = Math.max(200, xem.clientWidth - 2 * (parseFloat(getComputedStyle(xem).paddingLeft) || 0)), s = Math.min(1, w / 794); kh.style.width = Math.floor(794 * s) + "px"; kh.style.height = Math.floor(1123 * s) + "px"; K.iframe.style.transform = "scale(" + s + ")"; }
+    function fit() { var w = Math.max(200, xem.clientWidth - 2 * (parseFloat(getComputedStyle(xem).paddingLeft) || 0)), s = Math.min(1, w / 794), H = parseFloat(K.iframe.style.height) || 1123;
+      kh.style.width = Math.floor(794 * s) + "px"; kh.style.height = Math.ceil(H * s) + "px"; K.iframe.style.transform = "scale(" + s + ")"; }
     var tm = null;
-    function repaint() { clearTimeout(tm); tm = setTimeout(function () { K.ready.then(function (doc) { doc.body.innerHTML = build(ta.value).html; BaoCao.vuaTrang(doc); }); }, 200); }
+    function repaint() { clearTimeout(tm); tm = setTimeout(function () { K.ready.then(function (doc) { doc.body.innerHTML = build(ta.value).html; BaoCao.vuaTrang(doc); K.iframe.style.height = BaoCao.caoTaiLieu(doc) + "px"; fit(); }); }, 200); }
+    K.ready.then(fit);
     function keepDraft() { try { if (dirty) LS.setItem(DK, JSON.stringify({ text: ta.value, xung: xung, at: Date.now() })); else LS.removeItem(DK); } catch (e) {} }
     ta.addEventListener("input", function () { dirty = !saved || ta.value !== saved.finalText || xung !== saved.xung; count(); setSt(); keepDraft(); repaint(); });
     // Xưng: gợi ý soạn lại; ô sửa đổi theo nếu cô chưa sửa gì (đang đúng bằng gợi ý cũ)
