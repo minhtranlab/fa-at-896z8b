@@ -4,7 +4,10 @@
    2. lamTrang(o) 1 trang A4 (HTML) – nguyên văn thiet-ke/bao-cao/mau/trang-bao-cao.js; thêm o.dongTrong (Xuất cả lớp để in: ô trống có dòng chấm).
    3. dung / taiLieu / khung / vuaTrang / tenFile / xuatPdf – phần của màn giáo viên (teacher-app.js gọi).
    Ngân hàng câu: data/mau-cau.js (window.MAU_CAU, bản Minh duyệt) · logo: data/fa-logo.js · PDF: vendor/html2canvas 1.4.1 + jsPDF 2.5.2 (tải khi bấm Xuất).
-   Chạy cả trong node (kiểm thử: require('app/js/bao-cao.js')). */
+   Chạy cả trong node (kiểm thử: require('app/js/bao-cao.js')).
+   💻 #147 (CHOT thiet-ke/bao-cao-mau/CHOT.md, Minh 19/12 20:05 – bản mẫu #148): hai ô Làm tốt / Cần ôn ghi TÊN KỸ NĂNG (khung v3.2) nhóm theo mạch,
+   mỗi kỹ năng một dòng, Cần ôn ghi số câu; bảng từng câu chỉ ghi mạch; luôn 1 trang (vuaTrang ép gon1–gon3, trang 2 chỉ dự phòng).
+   Tên kỹ năng: data/ten-ky-nang.js (window.TEN_KY_NANG, sinh bằng tools/lam-ten-ky-nang.js) theo mã đề; o.kyNang = false → báo cáo cũ. Đề chưa gắn → như cũ. */
 (function (root) {
 
   const PART = {
@@ -115,7 +118,27 @@
     // hộp Làm tốt / Cần ôn
     const lamTot = ds.filter(g => g.f >= 0.75).sort((a, b) => b.d - a.d || b.f - a.f).map(g => ({ part: g.part, d: g.rows.filter(x => x.kq === 'dung').length, n: g.nc }));
     const canOn = rows.filter(x => x.kq === 'chuaDung' || x.kq === 'motPhan').map(x => ({ so: x.so, nhan: x.nhan, motPhan: x.kq === 'motPhan' }));
-    return { ten, M, p, sao: sao(p), diem, rows, cau, text: cau.map(x => x.t).join(' '), lamTot, canOn, tb, nChua, roomMs };
+    // #147 (#148): gom theo KỸ NĂNG (khung v3.2), mỗi kỹ năng một dòng (bỏ trùng); ≥ 75% điểm → Làm tốt, còn lại → Cần ôn (kèm số câu chưa đúng)
+    let knTot = null, knOn = null;
+    const KN = o.kyNang || null;
+    if (KN) {
+      const m = {};
+      rows.forEach(x => {
+        if (x.kq === 'chuaToi') return;
+        const sk = (KN[x.qid] && KN[x.qid].length) ? KN[x.qid] : [{ ma: 'cau-' + x.so, ten: x.nhan }];   // câu chưa gắn kỹ năng → giữ tên câu như cũ
+        sk.forEach(sv => {
+          const key = sv.ma;   // gộp theo kỹ năng (bỏ trùng); nhóm = mạch của kỹ năng trong khung
+          const g = m[key] = m[key] || { part: sv.mach || x.part, ma: sv.ma, ten: sv.ten, d: 0, n: 0, dau: x.so, cau: [], sai: [], mot: [] };
+          g.d += x.pts; g.n += x.mp; g.cau.push(x.so);
+          if (x.kq === 'chuaDung') g.sai.push(x.so); if (x.kq === 'motPhan') g.mot.push(x.so);
+        });
+      });
+      const all = Object.values(m).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 })).sort((a, b) => a.dau - b.dau);
+      knTot = all.filter(g => g.f >= 0.75); knOn = all.filter(g => g.f < 0.75);
+    }
+    const demPhan = {}; ds.forEach(g => { demPhan[g.part] = { d: g.rows.filter(x => x.kq === 'dung').length, n: g.nc }; });
+    if (KN) rows.forEach(x => { const ms = [...new Set((KN[x.qid] || []).map(sv => sv.mach).filter(Boolean))]; x.mach = ms.length ? ms.join(', ') : x.part; });
+    return { ten, M, p, sao: sao(p), diem, rows, cau, text: cau.map(x => x.t).join(' '), lamTot, canOn, tb, nChua, roomMs, knTot, knOn, demPhan };
   }
   /* ================= trang A4 ================= */
 
@@ -135,8 +158,9 @@
     const tb = k.tb;
     const nhieuCau = k.rows.length > 12;   // đề 20 câu (lớp 3): bảng 2 cột để vẫn 1 trang
     const ngan = ms => { if (ms == null) return ''; const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-    const hang = rows => rows.map(x => '<tr class="' + x.kq + '"><td class="so">' + x.so + '</td><td class="nd">' + esc(x.nhan) +
-      (nhieuCau ? '' : '<small>' + esc(x.part) + '</small>') + '</td><td>' + KQ[x.kq] + '</td><td class="tg">' + (x.kq === 'chuaToi' ? '' : nhieuCau ? ngan(x.timeMs) : thoiGian(x.timeMs)) + '</td>' +
+    const chiMach = !!k.knTot;   // #147: có tên kỹ năng → cột Nội dung chỉ ghi mạch của câu (CHOT mục 2)
+    const hang = rows => rows.map(x => '<tr class="' + x.kq + '"><td class="so">' + x.so + '</td><td class="nd">' + (chiMach ? esc(x.mach || x.part) : esc(x.nhan) +
+      (nhieuCau ? '' : '<small>' + esc(x.part) + '</small>')) + '</td><td>' + KQ[x.kq] + '</td><td class="tg">' + (x.kq === 'chuaToi' ? '' : nhieuCau ? ngan(x.timeMs) : thoiGian(x.timeMs)) + '</td>' +
       (o.cotLop ? '<td class="lop">' + (x.lop && x.lop.n ? x.lop.d + '/' + x.lop.n : '') + '</td>' : '') + '</tr>').join('');
     const dau = nhieuCau
       ? '<thead><tr><th>' + G.cotCau + '</th><th>' + G.cotNoiDung + '</th><th></th><th>' + G.cotThoiGianNgan + '</th>' + (o.cotLop ? '<th>' + G.cotLopNgan + '</th>' : '') + '</tr></thead>'
@@ -145,9 +169,24 @@
     const bang = nhieuCau
       ? '<div class="hai-cot"><table>' + dau + '<tbody>' + hang(k.rows.slice(0, Math.ceil(k.rows.length / 2))) + '</tbody></table><table>' + dau + '<tbody>' + hang(k.rows.slice(Math.ceil(k.rows.length / 2))) + '</tbody></table></div>'
       : '<table>' + dau + '<tbody>' + hang(k.rows) + '</tbody></table>';
-    const tot = k.lamTot.length ? '<ul>' + k.lamTot.map(x => '<li>' + esc(x.part) + ' <span>' + x.d + '/' + x.n + ' câu</span></li>').join('') + '</ul>' : '<p class="trong">' + G.chuaCoTot + '</p>';
-    const dai = k.canOn.length > 8;   // #142: bạn sai nhiều câu → "Con cần ôn" 2 cột (hộp rộng hơn) để trang không tràn
-    const on = k.canOn.length ? '<ul' + (dai ? ' class="hai"' : '') + '>' + k.canOn.map(x => '<li>Câu ' + x.so + ' · ' + esc(x.nhan) + (x.motPhan ? ' <span>(đúng một phần)</span>' : '') + '</li>').join('') + '</ul>' : '<p class="trong">' + G.hetSai + '</p>';
+    let tot = k.lamTot.length ? '<ul>' + k.lamTot.map(x => '<li>' + esc(x.part) + ' <span>' + x.d + '/' + x.n + ' câu</span></li>').join('') + '</ul>' : '<p class="trong">' + G.chuaCoTot + '</p>';
+    let dai = k.canOn.length > 8;   // #142: bạn sai nhiều câu → "Con cần ôn" 2 cột (hộp rộng hơn) để trang không tràn
+    let on = k.canOn.length ? '<ul' + (dai ? ' class="hai"' : '') + '>' + k.canOn.map(x => '<li>Câu ' + x.so + ' · ' + esc(x.nhan) + (x.motPhan ? ' <span>(đúng một phần)</span>' : '') + '</li>').join('') + '</ul>' : '<p class="trong">' + G.hetSai + '</p>';
+    // #147 (#148 kiểu A): tên kỹ năng nhóm theo mạch khung, mỗi kỹ năng một dòng
+    let totRong = false;
+    if (k.knTot) {
+      const cauCua = g => { const l = g.sai.concat(g.mot.map(x => x + ' (một phần)')).sort((a, b) => parseInt(a) - parseInt(b)); return l.length ? 'câu ' + l.join(', ') : ''; };
+      const THU = ['Số và phép tính', 'Toán có lời văn', 'Đo lường', 'Hình học', 'Thống kê và xác suất', 'Tư duy'];
+      const theoPhan = arr => { const nh = []; arr.forEach(g => { let h = nh.find(x => x.part === g.part); if (!h) nh.push(h = { part: g.part, dau: g.dau, ds: [] }); h.ds.push(g); }); return nh.sort((a, b) => ((THU.indexOf(a.part) + 1) || 99) - ((THU.indexOf(b.part) + 1) || 99) || a.dau - b.dau); };
+      const mot = (h, laOn) => '<div class="nhom"><b>' + esc(h.part) + '</b>' +
+        h.ds.map(g => '<div class="kn">' + esc(g.ten) + (laOn ? ' <span>' + cauCua(g) + '</span>' : '') + '</div>').join('') + '</div>';
+      const soDong = arr => theoPhan(arr).reduce((a, h) => a + 1 + h.ds.length, 0);   // > 9 dòng (cả đầu nhóm) → 2 cột trong ô
+      dai = soDong(k.knOn) > 9;
+      const totDai = soDong(k.knTot) > 9;
+      tot = k.knTot.length ? '<div class="ds' + (totDai && !dai ? ' cot2' : '') + '">' + theoPhan(k.knTot).map(h => mot(h, false)).join('') + '</div>' : '<p class="trong">' + G.chuaCoTot + '</p>';
+      totRong = totDai && !dai;   // ô Làm tốt dài → rộng 3/5
+      on = k.knOn.length ? '<div class="ds' + (dai ? ' cot2' : '') + '">' + theoPhan(k.knOn).map(h => mot(h, true)).join('') + '</div>' : '<p class="trong">' + G.hetSai + '</p>';
+    }
     const thanh = tb ? '<div class="thanh"><div class="ray"><i class="con" style="left:' + pc(r.score) + '"></i><i class="tb" style="left:' + pc(tb.avg) + '"></i></div>' +
       '<div class="nhan"><span class="c"><i></i>Con: <b>' + so(r.score) + '</b></span><span class="t"><i></i>' + G.tbLop.replace('{n}', tb.n) + ': <b>' + so(tb.avg) + '</b></span></div></div>' : '';
     return `<section class="a4${nhieuCau ? ' nhieu' : ''}">
@@ -158,7 +197,7 @@
     <div class="o"><div class="k">${G.diem}</div><div class="v">${so(r.score)}<small>/${max}</small></div>${SAO(k.sao)}</div>
     <div class="phai">${thanh}<div class="tgb">${G.thoiGian}: <b>${thoiGian(r.timeUsedMs)}</b></div></div>
   </div>
-  <div class="hop${dai ? ' rong' : ''}"><div class="tot"><h3>${G.lamTot}</h3>${tot}</div><div class="on"><h3>${G.canOn}</h3>${on}</div></div>
+  <div class="hop${dai ? ' rong' : totRong ? ' rong-tot' : ''}"><div class="tot"><h3>${G.lamTot}</h3>${tot}</div><div class="on"><h3>${G.canOn}</h3>${on}</div></div>
   <h2>${G.tungCau}${chuGiai}</h2>
   ${bang}
   ${o.nhanXet ? `<div class="nx"><h3>${G.nhanXet}</h3><p>${esc(o.nhanXet).replace(/\n/g, '<br>')}</p></div>` : o.dongTrong ? `<div class="nx gv"><h3>${G.nhanXet}</h3><div class="dong"></div><div class="dong"></div><div class="dong"></div></div>` : ''}
@@ -208,7 +247,15 @@ h1{font-family:"Baloo 2";font-weight:800;font-size:19pt;color:#3B1C4A;margin:3mm
 .hop ul{margin:0;padding-left:4.5mm;font-size:9pt;line-height:1.4}
 .hop li span{color:#7a6c84;font-size:8.5pt}
 .hop .trong{margin:0;font-size:9.5pt;color:#4a3a55}
-.hop.rong{grid-template-columns:1fr 2fr}.hop ul.hai{columns:2;column-gap:5mm}.hop ul.hai li{break-inside:avoid}
+.hop .nhom{font-size:9pt;line-height:1.32;margin:0 0 1.2mm;break-inside:avoid}.hop .nhom .kn{padding-left:3mm;text-indent:-2mm}.hop .nhom .kn::before{content:'– ';color:#b9a9c2}.hop.rong-tot{grid-template-columns:3fr 2fr}.hop .nhom b{font-weight:700;color:#2b1836}.hop .nhom span{color:#7a6c84;font-size:8pt;white-space:nowrap}.hop li span{white-space:nowrap}.hop .nhom .kn i{font-style:normal;color:#b9a9c2}.hop .ds.cot2{columns:2;column-gap:5mm}
+.nhieu .hop .nhom{font-size:8.5pt;line-height:1.3}
+.hop.rong{grid-template-columns:1fr 2fr}
+.a4.gon1 h1{font-size:16pt;margin:2mm 0 1mm}.a4.gon1 .tt{margin-bottom:2mm}.a4.gon1 .diem{padding:1.5mm 5mm;margin-bottom:2mm}.a4.gon1 .diem .v{font-size:24pt}.a4.gon1 .sao i{font-size:12pt}
+.a4.gon1 .hop{margin-bottom:2mm;gap:3mm}.a4.gon1 .hop>div{padding:2mm 3.5mm}.a4.gon1 td{padding-top:.6mm;padding-bottom:.6mm}.a4.gon1 .nx{margin-top:2mm;padding:1.5mm 3.5mm}.a4.gon1 h2{margin:0}
+.a4.gon2 table{font-size:8.3pt}.a4.gon2 td.so{font-size:9.5pt}.a4.gon2 .hop .nhom,.a4.gon2 .hop ul{font-size:8.4pt;line-height:1.25}.a4.gon2 .hop h3,.a4.gon2 .nx h3{font-size:10.5pt}
+.a4.gon2 header{padding-bottom:2mm}.a4.gon2 header img{height:6.5mm}.a4.gon2 .ray{margin-top:2mm}.a4.gon2 .phai{gap:1.5mm}.a4.gon2 footer{margin-top:1.5mm}
+.a4.gon3 table{font-size:7.8pt}.a4.gon3 td{padding-top:.35mm;padding-bottom:.35mm}.a4.gon3 th{padding:.6mm 1.2mm;font-size:7pt}.a4.gon3 .hop .nhom,.a4.gon3 .hop ul{font-size:8pt;line-height:1.2}.a4.gon3 .hop .nhom{margin-bottom:.8mm}
+.a4.gon3 .tt dd{font-size:9.5pt}.a4.gon3 h1{font-size:14pt;margin:1.5mm 0 1mm}.a4.gon3 .kq b{width:4mm;height:4mm}.a4.gon3{padding-top:7mm;padding-bottom:6mm}.hop ul.hai{columns:2;column-gap:5mm}.hop ul.hai li{break-inside:avoid}
 .tiep h1 small{font-size:11pt;font-weight:700;color:#7a6c84;margin-left:2mm}
 .sang{margin:2mm 0 0;text-align:right;font-size:8.5pt;color:#7a6c84}
 h2{font-family:"Baloo 2";font-size:12pt;font-weight:700;margin:1mm 0 1mm;color:#3B1C4A}
@@ -255,14 +302,19 @@ body.bc.lop .a4{margin:0 0 8mm}
     if (!qs || !qs.length) return null;
     return { nTaken: Math.max.apply(null, qs.map(x => x.nTaken || 0)), questions: qs.map(x => ({ qid: x.qid, nCorrect: x.nCorrect || 0, nTaken: x.nTaken })) };
   }
+  // #147: tên kỹ năng của đề (data/ten-ky-nang.js) – {qid: [{ma, mach, ten}]}; đề chưa gắn kỹ năng → null (báo cáo như cũ)
+  function kyNangCua(testId) {
+    const T = root.TEN_KY_NANG, m = T && T.de && testId ? T.de[testId] : null;
+    return m && Object.keys(m).length ? m : null;
+  }
   /* Dựng 1 bạn: d = {student, class, room, result, classScores, questionStats} (getReport hoặc 1 phần tử getClassReport đã ghép lớp/phòng)
-     o = {bank, test, xung, thuTu, text (bản cô – null = dùng gợi ý), dongTrong, logo} → {ketQua, goiY, html} */
+     o = {bank, test, xung, thuTu, text (bản cô – null = dùng gợi ý), dongTrong, logo, kyNang (bỏ trống = theo mã đề; false = không dùng)} → {ketQua, goiY, html} */
   function dung(d, o) {
     const bank = o.bank, room = d.room || {}, res = Object.assign({}, d.result);
     res.room = Object.assign({}, room, res.room || {});
     if (!res.student) res.student = d.student;
     const k = soan({ bank, result: res, test: o.test, stats: statsOf(d.questionStats), grade: (d.class && d.class.grade) || o.grade || 1,
-      lopDiem: d.classScores, thuTu: o.thuTu, phut: room.minutes, xung: o.xung || 'cô' });
+      lopDiem: d.classScores, thuTu: o.thuTu, phut: room.minutes, xung: o.xung || 'cô', kyNang: o.kyNang === undefined ? kyNangCua((o.test && o.test.id) || room.testId) : o.kyNang || null });
     const text = o.text == null ? k.text : o.text;
     const html = lamTrang({ bank, ketQua: k, result: res, tenHienThi: (d.student && d.student.name) || res.student.name, lop: (d.class && d.class.name) || '',
       giaoVien: room.hostName || '', nhanXet: String(text || '').trim(), dongTrong: !!o.dongTrong, logo: o.logo || root.FA_LOGO || '', cotLop: !!(d.questionStats && d.questionStats.length) });
@@ -279,7 +331,25 @@ body.bc.lop .a4{margin:0 0 8mm}
   // Nhận xét dài + đề 20 câu: thu cỡ chữ ô nhận xét (không dưới 8,5 pt) tới khi vừa 1 trang (plan mục C).
   // #142: vẫn tràn (bạn sai nhiều câu → "Con cần ôn" dài; đề 20 câu…) → KHÔNG cắt: tự sang trang 2 (đầu trang + thông tin bạn,
   //   rồi Nhận xét + chữ ký). Trang 1 vẫn tràn → đưa thêm hộp "Làm tốt / Cần ôn" sang trang 2. PDF / in / xem trước đều theo (mỗi .a4 một trang).
+  // #148 (Minh 19/12 20:05: "mỗi bạn gói gọn một trang"): trước khi sang trang 2, ép gọn dần trong 1 trang –
+  //   thu chữ nhận xét → gon1 (bớt khoảng trắng) → gon2 (chữ bảng/hộp nhỏ hơn) → gon3 (nhỏ nhất, vẫn ≥ 8 pt). Vẫn tràn mới sang trang 2 (như #142).
   function vuaTrang(doc) {
+    const qua = a4 => { const ft = a4.querySelector('footer'), b = a4.getBoundingClientRect().bottom;
+      return a4.scrollHeight > a4.clientHeight + 1 || (ft && ft.getBoundingClientRect().bottom > b + 0.5) || Array.prototype.some.call(a4.children, c => c.getBoundingClientRect().bottom > b + 0.5); };
+    Array.prototype.slice.call(doc.querySelectorAll('.a4')).forEach(a4 => {
+      const p = a4.querySelector('.nx p');
+      const thuChu = (min) => { if (!p) return; let fs = parseFloat(p.style.fontSize) || (a4.classList.contains('nhieu') ? 9 : 10); while (qua(a4) && fs > min) { fs -= 0.25; p.style.fontSize = fs + 'pt'; p.style.lineHeight = '1.4'; } };
+      for (const lv of ['', 'gon1', 'gon2', 'gon3']) {
+        if (lv) a4.classList.add(lv);
+        if (!qua(a4)) break;
+        thuChu(lv === 'gon3' ? 8 : 9);
+        if (!qua(a4)) break;
+      }
+      a4.dataset.gon = ['gon3', 'gon2', 'gon1'].find(c => a4.classList.contains(c)) || '0';
+    });
+    return vuaTrang2(doc);
+  }
+  function vuaTrang2(doc) {
     let tran = 0;
     const qua = a4 => { const ft = a4.querySelector('footer'), b = a4.getBoundingClientRect().bottom;
       return a4.scrollHeight > a4.clientHeight + 1 || (ft && ft.getBoundingClientRect().bottom > b + 0.5) || Array.prototype.some.call(a4.children, c => c.getBoundingClientRect().bottom > b + 0.5); };
