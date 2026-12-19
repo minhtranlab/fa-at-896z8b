@@ -171,15 +171,23 @@
       var h = holder(); fitInto(ctx, h, B); return { scene: h, side: A.pad };
     };
   }
-  function consoleScene(deco, decoW, decoH, cls) {   // khung bảng điều khiển cho đặt tính (câu 2, 5, 8, 11)
+  function consoleScene(deco, decoW, decoH, cls, framed) {   // khung bảng điều khiển cho đặt tính (câu 2, 5, 8, 11)
     return function (ctx) {
       var host = el("div.c20-colhost"), inst = typeAns(ctx, host);
       var main = host.querySelector(".ans-main"), pad = host.querySelector(".ans-pad");
       var con = el("div.c20-console", el("i.bolt.b1"), el("i.bolt.b2"), el("i.bolt.b3"), el("i.bolt.b4"), main);
       var dh = holder("c20-deco"); fitInto(ctx, dh, Box(ctx, deco, decoW, decoH));
       /* #23 (D44e): bỏ ô xanh sáng cột khi đặt tính – con tự biết cột (thay phương án B ở #13). */
-      return { scene: el("div.c20-colscene." + cls, dh, con), side: pad, inst: inst };
+      /* #140 (M60) LUẬT CHUNG: câu KHÔNG có bối cảnh vũ trụ (vở, thùng, đồ vật thường…) → tranh + bảng đặt tính nằm TRONG KHUNG CẢNH
+         (cửa sổ phi thuyền + tranh giấy, như câu 12 "mẹ mua 45 kg gạo"), không để đồ vật bay giữa vũ trụ. Bật bằng framed = true. */
+      return { scene: el("div.c20-colscene." + cls + (framed ? ".c20-framed" : ""), dh, con), side: pad, inst: inst };
     };
+  }
+  /* #140: tranh trong phòng (nền tường + sàn + cửa sổ, cùng màu tranh câu 12 DE4) cho câu không bối cảnh vũ trụ – inner = đồ vật trong tranh */
+  function roomPic(W, H, inner) {
+    return panel(0, 0, W, H) + '<rect x="10" y="10" width="' + (W - 20) + '" height="' + (H - 20) + '" rx="14" fill="#FFF4D6"/>' +
+      '<path d="M10 ' + (H - 78) + " H" + (W - 10) + " V" + (H - 24) + " Q" + (W - 10) + " " + (H - 10) + " " + (W - 24) + " " + (H - 10) + " H24 Q10 " + (H - 10) + " 10 " + (H - 24) + ' Z" fill="#F3D9A4"/>' +
+      '<rect x="' + (W - 74) + '" y="22" width="52" height="40" rx="7" fill="#E8F6F0" stroke="#361D46" stroke-width="3"/><path d="M' + (W - 48) + " 22 V62 M" + (W - 74) + " 42 H" + (W - 22) + '" stroke="#361D46" stroke-width="2.5"/>' + inner;
   }
   function gear(x, y, k) {
     var t = ""; for (var i = 0; i < 10; i++) t += '<rect class="k-yel" x="-6" y="-36" width="12" height="14" rx="3" transform="rotate(' + i * 36 + ')"/>';
@@ -524,20 +532,83 @@
       return { scene: el("div.c20-stack.c20-lockq", h, cards), side: null, inst: inst };
     };
   }
+  /* #140 (M60) LUẬT CHUNG "LẬP SỐ BẰNG THẺ CHỮ SỐ": câu gõ số kiểu "tìm/lập số có n chữ số …" → hàng THẺ chữ số 0–9 dưới khung cảnh;
+     bấm thẻ → chữ số lên ô trống đầu tiên (ô trăm → chục → đơn vị); bấm ô có số → gỡ (thẻ về hàng). KHÔNG gõ, không bàn phím.
+     Đề có "khác nhau" → mỗi thẻ dùng 1 lần (như bộ thẻ thật: thẻ đã đặt lên ô thì hàng còn chỗ trống). Gửi như câu gõ số: chuỗi chữ số
+     theo ô ("105") – máy chủ 4.14 chấm như cũ, không đổi đáp án. Đủ n ô mới bấm Xong được. Khung: cửa sổ phi thuyền + tranh giấy (như câu 12);
+     chữ điều kiện lấy nguyên từ hình của 📝 (bỏ các ô "?"). */
+  function lapSo(n) {
+    var NAMES = { 1: ["đơn vị"], 2: ["chục", "đơn vị"], 3: ["trăm", "chục", "đơn vị"], 4: ["nghìn", "trăm", "chục", "đơn vị"] }[n];
+    return function (ctx) {
+      var q = ctx.q, saved = ctx.saved, once = /khác nhau/.test(q.prompt || "");
+      var F = q.figure && q.figure.svg ? figParts(q.figure.svg).doc : null;
+      var cond = F ? Array.prototype.map.call(F.querySelectorAll("text"), function (t) { return { t: t.textContent.trim(), fill: t.getAttribute("fill") || "" }; }).filter(function (c) { return c.t && c.t !== "?"; }) : [];
+      var before = (q.blanks && q.blanks[0] && q.blanks[0].before) || "";
+      var W = 640, H = cond.length ? 330 : 220, SW = 96, SH = 108, GAP = 18, x0 = W / 2 - (n * SW + (n - 1) * GAP) / 2 + (before ? 50 : 0), sy = 58;
+      var m = sky(W, H) + panel(18, 16, W - 36, H - 32);
+      if (before) m += txt(x0 - 70, sy + SH / 2 + 10, before, 28);
+      for (var i = 0; i < n; i++) {
+        var sx = x0 + i * (SW + GAP);
+        m += txt(sx + SW / 2, sy - 12, NAMES[i], 19, "t-dim") +
+          '<g class="ls-slot" data-i="' + i + '" role="button" tabindex="0" aria-label="ô ' + NAMES[i] + '">' +
+          '<rect class="ls-box" x="' + sx + '" y="' + sy + '" width="' + SW + '" height="' + SH + '" rx="16"/>' +
+          '<text class="ls-dig" x="' + (sx + SW / 2) + '" y="' + (sy + SH / 2 + 22) + '" font-size="64" font-weight="800" text-anchor="middle"></text></g>';
+      }
+      if (cond.length) {
+        m += '<rect x="70" y="' + (sy + SH + 24) + '" width="' + (W - 140) + '" height="' + (cond.length * 38 + 22) + '" rx="16" fill="#E8F6F0"/>';
+        cond.forEach(function (c, k) {   // chữ + màu nguyên như hình của 📝
+          m += '<text x="' + W / 2 + '" y="' + (sy + SH + 24 + 44 + k * 38) + '" font-size="27" font-weight="800" text-anchor="middle" class="t-ink"' + (/^#[0-9a-f]{3,8}$/i.test(c.fill) ? ' style="fill:' + c.fill + '"' : "") + ">" + esc(c.t) + "</text>";
+        });
+      }
+      var B = Box(ctx, m, W, H, "c20-lapso-box");
+      var slots = Array.prototype.slice.call(B.svg.querySelectorAll(".ls-slot")), val = [];
+      for (var j = 0; j < n; j++) val.push("");
+      var row = el("div.c20-dcards", { role: "group", "aria-label": "Thẻ chữ số" }), cards = {};
+      "1234567890".split("").forEach(function (d) {
+        var b = el("button.c20-dcard", { type: "button", "data-d": d, "aria-label": "thẻ " + d }, el("span", d));
+        b.addEventListener("click", function () { put(d); });
+        cards[d] = b; row.appendChild(b);
+      });
+      function paint() {
+        slots.forEach(function (g, i) { g.querySelector(".ls-dig").textContent = val[i]; g.classList.toggle("full", val[i] !== ""); });
+        var next = val.indexOf(""); slots.forEach(function (g, i) { g.classList.toggle("next", i === next); });
+        if (once) Object.keys(cards).forEach(function (d) { var used = val.indexOf(d) >= 0; cards[d].classList.toggle("used", used); cards[d].disabled = used; });
+      }
+      function pop(g) { if (!g || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return; g.classList.remove("pop"); void g.getBoundingClientRect(); g.classList.add("pop"); }
+      function put(d) {
+        var i = val.indexOf(""); if (i < 0) return;
+        if (once && val.indexOf(d) >= 0) return;
+        val[i] = d; paint(); pop(slots[i]); ctx.changed();
+      }
+      function take(i) { if (val[i] === "") return; val[i] = ""; paint(); ctx.changed(); }
+      slots.forEach(function (g, i) {
+        g.addEventListener("click", function () { take(i); });
+        g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " " || e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); take(i); } });
+      });
+      String(saved == null ? "" : saved).replace(/\D/g, "").slice(0, n).split("").forEach(function (d) { if (d) put(d); });
+      paint();
+      var h = holder("c20-lshold"); fitInto(ctx, h, B);
+      return { scene: el("div.c20-stack.c20-lapso", h, row), side: null,
+        inst: { getValue: function () { return val.join(""); }, isComplete: function () { return val.indexOf("") < 0; } } };
+    };
+  }
   /* đặt tính: cùng bảng điều khiển + hình trang trí của L3-HK1 (tên lửa, cần cẩu, rô-bốt); câu 11: vở và 7 thùng; câu 16: hai bạn ngoài hành tinh */
   SC["L3HK1DE4-02"] = SC["L3HK1-02"];
   SC["L3HK1DE4-05"] = SC["L3HK1-05"];
   SC["L3HK1DE4-08"] = SC["L3HK1-08"];
-  SC["L3HK1DE4-11"] = { type: "column", need: ["quyển vở", "7 thùng"], make: consoleScene(
-    '<g class="alien"><g class="alien-in">' + ico("quyen_vo", 52, 6, 66) + ico("quyen_vo", 40, 34, 66) + ico("quyen_vo", 60, 62, 66) + "</g></g>" +
-    ico("thung", 2, 146, 40) + ico("thung", 44, 146, 40) + ico("thung", 86, 146, 40) + ico("thung", 128, 146, 40) +
-    ico("thung", 22, 196, 40) + ico("thung", 64, 196, 40) + ico("thung", 106, 196, 40), 170, 250, "sc11") };
+  /* #140 (M60): câu 11 không có bối cảnh vũ trụ → vở và 7 thùng ở TRONG PHÒNG (tranh giấy), cả câu trong khung cảnh như câu 12 */
+  SC["L3HK1DE4-11"] = { type: "column", need: ["quyển vở", "7 thùng"], make: consoleScene(roomPic(440, 160,
+    '<rect x="22" y="62" width="104" height="10" rx="4" fill="#B5651D" stroke="#361D46" stroke-width="2.5"/>' +
+    '<rect x="32" y="72" width="8" height="66" rx="3" fill="#B5651D" stroke="#361D46" stroke-width="2.5"/><rect x="108" y="72" width="8" height="66" rx="3" fill="#B5651D" stroke="#361D46" stroke-width="2.5"/>' +
+    '<g class="alien"><g class="alien-in">' + ico("quyen_vo", 50, 14, 40) + ico("quyen_vo", 42, 26, 40) + ico("quyen_vo", 56, 36, 40) + "</g></g>" +
+    [0, 1, 2, 3, 4, 5, 6].map(function (i) { return ico("thung", 146 + i * 39, 98, 38); }).join("")), 440, 160, "sc11", true) };
   SC["L3HK1DE4-16"] = { type: "column", make: consoleScene(ART.alien(60, 80, 0.9, "coral") + ART.alien(112, 196, 0.9, "cyan"), 170, 270, "sc16") };
   /* câu gõ số có hình của 📝: hình trong khung giấy + biển có ô số */
   SC["L3HK1DE4-01"] = { number: true, fig: true, need: ["truyện cổ tích", "48 quyển"], make: figSign("de4-q1") };
   SC["L3HK1DE4-04"] = { number: true, fig: true, need: ["đường kính AB", "14 cm"], make: figSign("de4-q4") };
   SC["L3HK1DE4-12"] = { number: true, fig: true, need: ["45 kg", "1/5"], make: figSign("de4-q12") };     // cả nhà ăn cơm + bao gạo (M47: không sơ đồ)
-  SC["L3HK1DE4-19"] = { number: true, fig: true, need: ["tổng các chữ số"], make: figSign("de4-q19") };
+  /* #140 (M60): câu 19 LẬP SỐ bằng THẺ CHỮ SỐ (không gõ) – xem lapSo() */
+  SC["L3HK1DE4-19"] = { number: true, own: true, fig: true, need: ["ba chữ số", "tổng các chữ số"], make: lapSo(3) };
   SC["L3HK1DE4-20"] = { number: true, fig: true, need: ["24 bạn nữ", "6 bạn"], make: figSign("de4-q20") };   // nhóm bạn lố nhố (không đúng số)
   /* câu chọn chỉ có phép tính: phép tính chữ to trên cửa khoá (như câu 15 L3-HK1) */
   SC["L3HK1DE4-10"] = { type: "choice", need: ["32 × 3"], make: lockScene("32 × 3") };
@@ -602,7 +673,7 @@
       var n = parseInt(String(q.id).slice(-2), 10);
       view = el("div.qview.c20.qtype-" + q.type + ".c20-q" + n);
       view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
-      var A = q.type === "number" ? numberAns(ctx) : {};
+      var A = q.type === "number" && !S.own ? numberAns(ctx) : {};   // #140: S.own = cảnh tự giữ câu trả lời (lập số bằng thẻ) – không bàn phím
       var R = S.make(ctx, A);
       inst = R.inst || A.inst;
       view.appendChild(el("div.c20-body" + (q.type === "number" ? ".num" : ""), R.scene, R.side || null));

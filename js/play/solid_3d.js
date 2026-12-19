@@ -4,7 +4,9 @@
      → con phải tự xoay khối mới thấy đỉnh phía sau. Không chữ, không số trong cảnh.
    · KÉO = XOAY (quay ngang tự do + nghiêng ±75°). Góc đầu nhìn từ trên xuống, thấy 3 mặt.
    · CHẠM gần một đỉnh đang thấy = thắp / tắt đèn (đèn đi theo đỉnh; đỉnh quay ra sau thì đèn bị che). Không đếm, không hiện số đèn.
-   · ↻ = góc đầu, tắt hết đèn. Không lưu, không chấm. Góc trên TRÁI để trống cho nút ↻ (khối luôn nằm giữa, bán kính < 160). */
+   · ↻ = góc đầu, tắt hết đèn. Không lưu, không chấm. Góc trên TRÁI để trống cho nút ↻ (khối luôn nằm giữa, bán kính < 160).
+   · #140 (M60, Minh 19/12): VỪA VÀO CÂU khối tự LẮC NHẸ qua lại 2 lần (~1,6 s) rồi đứng đúng góc đầu – để con biết kéo xoay được.
+     Máy bật "giảm chuyển động" → không lắc. Con chạm/kéo vào cảnh hoặc bấm ↻ → thôi lắc ngay (khối giữ ở chỗ đang thấy). */
 (function () {
   "use strict";
   var YAW0 = 0.55, PITCH0 = 0.42, PMAX = 75 * Math.PI / 180;
@@ -34,7 +36,7 @@
       el("ellipse", { "class": "sd-shadow", cx: CX, cy: CY + 150, rx: 150, ry: 14, "data-bg": "1" }, svg);
       var hit = el("rect", { "class": "sd-hit pl-hit", x: 0, y: 0, width: 600, height: 340, fill: "transparent" }, svg);
       var ly = el("g", { "data-ov": "khoi" }, svg);
-      var yaw = YAW0, pitch = PITCH0, lit = {}, P = [], vis = {}, g0 = null;
+      var yaw = YAW0, pitch = PITCH0, lit = {}, P = [], vis = {}, g0 = null, wob = null, WOB_MS = 1600;
       function draw() {
         var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
         var Rv = V.map(function (v) { var x1 = v[0] * cy + v[2] * sy, z1 = -v[0] * sy + v[2] * cy; return [x1, v[1] * cp - z1 * sp, v[1] * sp + z1 * cp]; });
@@ -54,6 +56,19 @@
         var m = svg.getScreenCTM(), sc = m ? Math.abs(m.a) : 1;
         return Math.max(30, 26 / (sc || 1));
       }
+      /* #140: lắc nhẹ khi vào câu – 2 lần qua lại, biên độ giảm dần, kết thúc đúng góc đầu */
+      K.frame(function (dt) {
+        if (!wob) return;
+        wob.t += dt; if (wob.t < 0) return;
+        if (wob.t >= WOB_MS) { wob = null; yaw = YAW0; pitch = PITCH0; draw(); return; }
+        var u = wob.t / WOB_MS, fade = 1 - u;
+        yaw = YAW0 + 0.42 * Math.sin(u * Math.PI * 4) * fade;
+        pitch = PITCH0 + 0.07 * Math.sin(u * Math.PI * 2) * fade;
+        draw();
+      });
+      var touched = false;
+      K.on(K.box || svg, "pointerdown", function () { touched = true; wob = null; }, true);
+      if (!K.reduced) K.later(function () { if (!touched) wob = { t: 0 }; }, 400);
       K.drag(hit, {
         start: function (p0) { g0 = { yaw: yaw, pitch: pitch, x: p0.x, y: p0.y }; },
         move: function (p) {
@@ -68,9 +83,9 @@
         }
       });
       return {
-        reset: function () { yaw = YAW0; pitch = PITCH0; lit = {}; draw(); },
+        reset: function () { wob = null; yaw = YAW0; pitch = PITCH0; lit = {}; draw(); },
         state: function () {   // chỉ cho máy kiểm
-          return { yaw: yaw, pitch: pitch, lit: Object.keys(lit).length, shown: ly.querySelectorAll(".sd-lamp").length,
+          return { wob: !!wob, yaw: yaw, pitch: pitch, lit: Object.keys(lit).length, shown: ly.querySelectorAll(".sd-lamp").length,
             vis: Object.keys(vis).map(Number), P: P.map(function (q) { return [Math.round(q[0]), Math.round(q[1])]; }) };
         }
       };

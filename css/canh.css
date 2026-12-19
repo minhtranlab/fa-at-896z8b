@@ -318,3 +318,34 @@
 .c20-units .opt-text { font-size: 1.15em; }
 /* câu gõ số có hình (DE4 1, 4, 12, 19, 20): điện thoại dọc – khung hình co theo chỗ còn lại (đề dài 5 dòng không đẩy câu tràn) */
 @media (orientation: portrait) and (max-width: 600px) { .stage .c20-body > .c20-hold.de4h { min-height: 0; } }
+
+/* ---------- #140 (M60) · luật chung ---------- */
+/* câu KHÔNG bối cảnh vũ trụ (đặt tính câu 11 DE4 …): tranh + bảng đặt tính trong KHUNG CẢNH (cửa sổ phi thuyền) như câu 12 */
+.c20-colscene.c20-framed { box-sizing: border-box; height: auto; max-height: 100%; max-width: 100%; align-self: center; margin: 0 auto; padding: clamp(8px, 1.4vw, 16px); gap: clamp(8px, 1.6vw, 20px);
+  background: linear-gradient(180deg, var(--c-sky), var(--c-deep)); border: 3px solid var(--c-line-2); border-radius: 26px; }
+.c20-colscene.c20-framed { flex-direction: column; align-items: stretch; }   /* tranh (ngang) trên, bảng đặt tính dưới */
+.c20-colscene.c20-framed > .c20-deco { flex: none; width: 100%; max-width: none; height: auto; aspect-ratio: 440 / 160; }
+.c20-colscene.c20-framed > .c20-console { background: var(--c-panel); }
+/* lập số bằng thẻ chữ số (câu 19 DE4): khung cảnh trên, hàng thẻ 0–9 dưới */
+.c20-lapso { width: 100%; align-items: center; justify-content: center; gap: clamp(10px, 2vh, 22px); }
+.c20-lapso > .c20-lshold { flex: 1 1 auto; width: 100%; min-height: 0; }
+.c20-lapso-box .ls-box { fill: #FFF4D6; stroke: #361D46; stroke-width: 4; }
+.c20-lapso-box .ls-slot { cursor: pointer; outline: none; }
+.c20-lapso-box .ls-slot.next .ls-box { stroke: var(--c-coral); stroke-dasharray: 10 8; animation: lsnext 1.2s ease-in-out infinite; }
+.c20-lapso-box .ls-slot.full .ls-box { fill: var(--c-yel); }
+.c20-lapso-box .ls-slot:focus-visible .ls-box { stroke: var(--c-cyan); stroke-width: 6; }
+.c20-lapso-box .ls-dig { fill: var(--c-night); font-family: var(--f-kid); pointer-events: none; }
+.c20-lapso-box .ls-slot.pop { transform-box: fill-box; transform-origin: center; animation: lspop .32s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes lspop { 0% { transform: scale(.7); } }
+@keyframes lsnext { 50% { stroke-opacity: .45; } }
+.c20-dcards { flex: none; display: grid; grid-template-columns: repeat(10, var(--dc)); gap: clamp(6px, 1vw, 12px); --dc: clamp(44px, min(7.9vw, 8.4vh), 74px); justify-content: center; }
+.c20-dcard { width: var(--dc); height: calc(var(--dc) * 1.22); border: var(--stk-w) solid var(--stk-border); border-radius: 14px; background: var(--c-paper); color: var(--c-night);
+  box-shadow: var(--stk-shadow-sm); font-family: var(--f-kid); font-weight: 800; font-size: calc(var(--dc) * .62); padding-top: .08em; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.c20-dcard:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shade); }
+.c20-dcard.used { background: transparent; color: transparent; box-shadow: none; border: 3px dashed var(--c-line-3); cursor: default; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .c20-dcards { grid-template-columns: repeat(5, var(--dc)); --dc: clamp(48px, 14vw, 62px); gap: 10px 10px; }
+  .stage .c20-lapso { min-height: 0; }
+  .stage .c20-colscene.c20-framed > .c20-deco { display: flex; }   /* đt dọc: câu không bối cảnh vũ trụ vẫn có tranh (trên bảng đặt tính) */
+}
+@media (prefers-reduced-motion: reduce) { .c20-lapso-box .ls-slot.next .ls-box, .c20-lapso-box .ls-slot.pop { animation: none; } }
