@@ -196,4 +196,6 @@
   .stage .play-doc .doc-bottom .key-del { grid-column: 6; grid-row: 1 / span 2; }
   .play-doc.doc-short .q-text { font-size: 1.3em; } .play-doc.doc-mid .q-text { font-size: 1.1em; } .play-doc.doc-long .q-text { font-size: .98em; }
   .play-doc .doc-line { font-size: 1.1em; }
+  .play-doc .doc-bottom .pp-poolwrap { width: 100%; box-sizing: border-box; }
+  .play-doc .doc-bottom .pp-pool-label { display: none; } .play-doc .doc-bottom .pp-poolbox { justify-content: center; gap: .35em; } .play-doc .doc-bottom .pp-poolbox .chip { font-size: .78em; min-height: 40px; padding: .1em .6em; }   /* #151: khay thẻ ngắn (Thứ Hai…) không co thành một cột trên đt */
 }
