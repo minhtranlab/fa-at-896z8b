@@ -213,7 +213,7 @@
     return `<section class="a4${nhieuCau ? ' nhieu' : ''}">
   <header><img src="${o.logo}" alt="Fun Academy"><div class="app"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="6" fill="#FCB515"/><ellipse cx="12" cy="12" rx="11" ry="3.6" fill="none" stroke="#3B1C4A" stroke-width="1.6" transform="rotate(-20 12 12)"/></svg>${G.app}</div></header>
   <h1>${G.tieuDe}</h1>
-  <dl class="tt"><div><dt>${G.hocSinh}</dt><dd>${esc(o.tenHienThi)}</dd></div><div><dt>${G.lop}</dt><dd>${esc(o.lop)}</dd></div><div><dt>${G.bai}</dt><dd>${esc(r.room.testTitle)}</dd></div><div><dt>${G.ngay}</dt><dd>${ngay(r.room.startsAt)}</dd></div></dl>
+  <dl class="tt"><div><dt>${G.hocSinh}</dt><dd>${esc(o.tenHienThi)}</dd></div><div><dt>${G.lop}</dt><dd>${esc(o.lop)}</dd></div><div><dt>${G.bai}</dt><dd>${esc(tenDe(r.room.testTitle))}</dd></div><div><dt>${G.ngay}</dt><dd>${ngay(r.room.startsAt)}</dd></div></dl>
   <div class="diem">
     <div class="o"><div class="k">${G.diem}</div><div class="v">${so(r.score)}<small>/${max}</small></div>${SAO(k.sao)}</div>
     <div class="phai">${thanh}<div class="tgb">${G.thoiGian}: <b>${thoiGian(r.timeUsedMs)}</b></div></div>
@@ -413,7 +413,10 @@ body.bc.lop .a4{margin:0 0 8mm}
       .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
   }
   function ngayFile(ms) { const d = new Date((ms || Date.now()) + 7 * 3600e3); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
-  const deNgan = t => khongDau(String(t || '').replace(/^Toán lớp (\d+)\s*[–-]\s*/, 'Toán $1 '));
+  // #152 (Brain chốt #150 câu 5): báo cáo ghi tên đề NHƯ MÀN CON – bỏ phần ngoặc cuối "(tuần 1–23 · mức Khó)" của đề L2; mô tả đầy đủ chỉ ở chỗ cô chọn đề.
+  //   Chỉ bỏ ngoặc có chữ "tuần" / "mức" – báo cáo L1 "Toán 1 – Đề 1 (dễ)" giữ như mẫu #148 đã duyệt.
+  function tenDe(t) { return String(t || '').replace(/\s*\([^()]*(?:tuần|mức)[^()]*\)\s*$/, '').trim(); }
+  const deNgan = t => khongDau(tenDe(t).replace(/^Toán lớp (\d+)\s*[–-]\s*/, 'Toán $1 '));
   function tenFile(ten, testTitle, ms) { return 'Bao-cao-' + (khongDau(ten) || 'hoc-sinh') + '-' + (deNgan(testTitle) || 'bai') + '-' + ngayFile(ms) + '.pdf'; }
   function tenFileLop(lop, testTitle, ms) { return 'Bao-cao-ca-lop-' + (khongDau(lop) || 'lop') + '-' + (deNgan(testTitle) || 'bai') + '-' + ngayFile(ms) + '.pdf'; }
 

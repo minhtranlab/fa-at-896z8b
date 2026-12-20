@@ -10,7 +10,7 @@
      l2_thap       tháp số (FA v58zd_th: viên gạch 92×56) – bấm thẳng vào viên trống để điền, không nhãn A/B/C
      l2_dat_tinh   đặt tính nhiều phép (multi_number): mỗi phép đặt tính DỌC, các phép tách xa; ô từng chữ số, gõ từ hàng đơn vị
      l2_doc_so     kéo chữ đọc số (drag_place): thẻ chữ vào dải đọc (như Công cụ FA / M47), thẻ nhiễu theo luật SOB.py (linh / không / mươi…)
-     l2_lap_so     lập số bằng thẻ chữ số vào ô trăm – chục – đơn vị (number, như DE4 C19 – khuôn "Lập số – mỗi thẻ một lần")
+     l2_lap_so     lập số bằng thẻ chữ số vào 3 ô trống không nhãn hàng (number, như DE4 C19 – khuôn "Lập số – mỗi thẻ một lần") · #152: chỉ chữ số bay lên lấp ô
      l2_dau        kéo dấu (> < = hoặc + −) vào ô trong phép tính (drag_place) – thẻ dấu VẪN CÒN ở khay (luật 8); mỗi phép một dòng
      l2_vo         trang vở có vết mực che chữ số – bấm thẳng vào vết mực để điền (multi_number)
      l2_hinh_so    hình thay số (tam giác / ô vuông kiểu công cụ FA): dữ kiện vẽ hình đẹp, con điền thẳng vào ô vuông trong phép tính */
@@ -99,6 +99,7 @@
     ".l2-chip.lift{opacity:.35}",
     ".l2-chip:active{transform:translateY(3px);box-shadow:0 1px 0 0 #361D46}",
     ".l2-ghost{position:fixed;left:0;top:0;z-index:999;pointer-events:none;opacity:.92;transform-origin:center}",
+    ".l2-bay,.l2-chip.l2-bay{display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none;font-family:Nunito,'Baloo 2',sans-serif;font-weight:900;color:#361D46;opacity:1;text-shadow:0 0 3px #fff,0 0 8px #fff,0 0 14px rgba(255,255,255,.85)}",   // #152: chỉ chữ số bay (không vòng tròn)
     ".l2-khay{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:10px 14px;background:rgba(243,238,246,.96);border-radius:22px;max-width:100%}",
     ".l2-drop{display:inline-flex;align-items:center;justify-content:center;border:3px dashed #9b8fc7;background:#f3f0ff;border-radius:16px;min-width:64px;min-height:56px;vertical-align:middle}",
     ".l2-drop.next{border-color:#FCB515;box-shadow:0 0 0 4px rgba(252,181,21,.35)}",
@@ -111,11 +112,12 @@
     ".l2-lane .l2-drop.full{min-width:0}",
     ".l2-so-to{display:inline-block;background:#FCB515;color:#361D46;border:5px solid #fff;border-radius:22px;padding:.05em .55em;font-size:2.2em;font-family:Nunito,'Baloo 2',sans-serif;font-weight:900;box-shadow:0 4px 0 rgba(0,0,0,.25)}",
     ".l2-docso{display:flex;flex-direction:column;align-items:center;gap:.6em}",
-    ".l2-ls{display:flex;align-items:flex-end;gap:.6em;padding:.6em 1em}",
-    ".l2-ls-o{display:flex;flex-direction:column;align-items:center;gap:.25em;font-size:.8em;color:#6A5877}",
+    ".l2-ls{display:flex;align-items:center;justify-content:center;gap:.6em;padding:.7em 1em}",   // #152 (luật 10): 3 ô trống KHÔNG nhãn hàng
+    ".l2-ls-o{display:flex;flex-direction:column;align-items:center;font-size:.8em;color:#6A5877}",
     ".l2-ls-o .l2-drop{width:88px;height:96px;font-size:1.6em;border-radius:18px;background:#fff}",
     ".l2-ls-o .l2-drop.full{border:3px solid #361D46;background:#fff}",
-    ".l2-ls-o .l2-drop .l2-chip.so{width:72px;height:72px;font-size:1.5em}",
+    ".l2-ls-o .l2-drop .l2-chip.so,.l2-ls-o .l2-drop .l2-chip.so:active{width:100%;height:100%;min-width:0;min-height:0;background:transparent;border:0;border-radius:14px;box-shadow:none;transform:none;font-size:1.9em;font-weight:900}",   // #152: ô chỉ có CHỮ SỐ
+    ".l2-drop.l2-cho>*{visibility:hidden}",   // #152: chữ số đang bay tới ô
     ".l2-dk{display:flex;flex-direction:column;gap:.25em;padding:.5em 1em;font-size:.9em}",
     ".l2-dk>span::before{content:'✓ ';color:#58B592}",
     ".l2-khoi{display:flex;gap:.8em;align-items:flex-end;padding:.5em 1em;flex-wrap:wrap;justify-content:center}",
@@ -153,7 +155,8 @@
         if (!drag && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) {
           drag = true; var r = chip.getBoundingClientRect(); ox = x0 - r.left; oy = y0 - r.top;
           ghost = chip.cloneNode(true); ghost.classList.add("l2-ghost"); ghost.style.width = r.width + "px"; ghost.style.height = r.height + "px";
-          K.view.appendChild(ghost); chip.classList.add("lift");
+          if (o.chu) ghost.classList.add("l2-bay");   // #152: kéo thẻ chữ số → chỉ chữ số đi theo tay, thẻ tròn đứng yên ở khay
+          K.view.appendChild(ghost); if (!o.chu) chip.classList.add("lift");
         }
         if (drag) {
           ghost.style.transform = "translate(" + (ev.clientX - ox) + "px," + (ev.clientY - oy) + "px) rotate(-3deg)";
@@ -180,6 +183,18 @@
     return c;
   }
   function pop(K, n) { if (K.pop) K.pop(n); }
+  /* #152 (luật 10): bấm thẻ chữ số → CHỈ CHỮ SỐ bay từ thẻ ở khay lên ô (thẻ tròn đứng yên); ô hiện chữ số khi bay tới */
+  function bay(K, text, from, to) {
+    var c = to.firstChild, a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    if (!c || !a.width || !b.width || !to.animate || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { pop(K, to); return; }
+    var g = el("span.l2-ghost.l2-bay", text), done = false;
+    g.style.width = b.width + "px"; g.style.height = b.height + "px"; g.style.fontSize = getComputedStyle(c).fontSize;
+    K.view.appendChild(g); to.classList.add("l2-cho");
+    var x0 = a.left + a.width / 2 - b.width / 2, y0 = a.top + a.height / 2 - b.height / 2;
+    function end() { if (done) return; done = true; g.remove(); to.classList.remove("l2-cho"); pop(K, to); }
+    var an = g.animate([{ transform: "translate(" + x0 + "px," + y0 + "px) scale(.55)" }, { transform: "translate(" + b.left + "px," + b.top + "px) scale(1)" }], { duration: 380, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" });
+    an.onfinish = end; setTimeout(end, 600);
+  }
 
   /* ---------- doc_chung ---------- */
   Play.register("doc_chung", {
@@ -331,6 +346,7 @@
   /* ---------- ô thả + khay (đọc số, lập số, dấu) ---------- */
   function Drops(K, cfg) {
     /* cfg: {slots:[{id, node}], items:[{id, text, cls}], khay, reuse (thẻ còn ở khay), one (mỗi thẻ một lần), lane (dải đọc: dồn trái, thả vào dải = thêm cuối),
+             chu (#152: chỉ CHỮ SỐ bay vào ô / đi theo tay khi kéo, ô hiện chữ số không vòng tròn, thẻ tròn ở khay đứng yên),
              val:{slotId:itemId}, store(slotId, itemId) → id lưu, onChange} */
     var val = {}, sel = null, byId = {}, trayChip = {};
     cfg.items.forEach(function (it) { byId[it.id] = it; });
@@ -343,7 +359,7 @@
     function order() { return cfg.slots.map(function (s) { return s.id; }); }
     function pack() { if (!cfg.lane) return; var ids = order(), vs = ids.map(function (k) { return val[k]; }).filter(function (v) { return v; }); ids.forEach(function (k, i) { val[k] = vs[i] || null; }); }
     function firstEmpty() { var ids = order(); for (var i = 0; i < ids.length; i++) if (!val[ids[i]]) return ids[i]; return null; }
-    function put(itemId, sid, fromSid) {
+    function put(itemId, sid, fromSid, from) {   // from: thẻ ở khay vừa bấm (#152: chữ số bay từ đó)
       if (!sid) return;
       if (cfg.lane && fromSid == null && val[sid]) {   // dải đọc: thả lên chữ đã có → chèn trước chữ đó
         var ids = order(), i = ids.indexOf(sid), last = ids[ids.length - 1];
@@ -352,7 +368,8 @@
       } else if (val[sid] && fromSid) val[fromSid] = val[sid];   // đổi chỗ hai ô
       else if (fromSid) val[fromSid] = null;
       val[sid] = itemId; sel = null; pack(); paint(); K.changed();
-      var n = cfg.slots.filter(function (s) { return s.id === sid; })[0]; if (n) pop(K, n.node);
+      var n = cfg.slots.filter(function (s) { return s.id === sid; })[0];
+      if (n && cfg.chu && from) bay(K, byId[itemId].text, from, n.node); else if (n) pop(K, n.node);
     }
     function take(sid) { val[sid] = null; pack(); paint(); K.changed(); }
     function used(itemId) { return Object.keys(val).some(function (k) { return val[k] === itemId; }); }
@@ -360,7 +377,8 @@
       var c = chip(it.text, it.cls, { "data-id": it.id, "aria-label": "thẻ " + it.text });
       trayChip[it.id] = c; cfg.khay.appendChild(c);
       dragChip(K, c, {
-        tap: function () { if (!cfg.reuse && used(it.id)) return; put(it.id, sel || firstEmpty(), null); },
+        chu: cfg.chu,
+        tap: function () { if (!cfg.reuse && used(it.id)) return; put(it.id, sel || firstEmpty(), null, c); },
         drop: function (t) {
           if (!cfg.reuse && used(it.id)) return;
           var sid = t.dataset.drop; if (sid === "__lane") sid = firstEmpty();
@@ -375,6 +393,7 @@
         s.node.classList.toggle("next", !v && s.id === nx);
         if (cfg.lane) s.node.style.display = v || s.id === firstEmpty() ? "" : "none";
         if (c) dragChip(K, c, {
+          chu: cfg.chu,
           tap: function () { take(s.id); },
           drop: function (t) { var sid = t.dataset.drop; if (sid === "__khay") take(s.id); else if (sid === "__lane") { } else if (sid && sid !== s.id) put(v, sid, s.id); }
         });
@@ -410,7 +429,7 @@
     build: function (K) {
       var P = K.play, n = P.o || 3, TEN = { 1: ["đơn vị"], 2: ["chục", "đơn vị"], 3: ["trăm", "chục", "đơn vị"] }[n], row = el("div.l2-card.l2-ls"), khay = el("div.l2-khay");
       var slots = [], v0 = {}, sv = String(K.saved == null ? "" : K.saved).replace(/\D/g, "");
-      for (var i = 0; i < n; i++) { var d = el("span"); row.appendChild(el("div.l2-ls-o", el("span", TEN[i]), d)); slots.push({ id: "o" + i, node: d }); if (sv.length === n && sv[i]) v0["o" + i] = "d" + sv[i]; }
+      for (var i = 0; i < n; i++) { var d = el("span", { "aria-label": "ô số " + (i + 1) + " – " + TEN[i] }); row.appendChild(el("div.l2-ls-o", d)); slots.push({ id: "o" + i, node: d }); if (sv.length === n && sv[i]) v0["o" + i] = "d" + sv[i]; }   // #152 (Minh duyệt #150): 3 ô trống, KHÔNG nhãn trăm/chục/đơn vị
       var top = el("div.l2-docso");
       if (P.khoi) {   // cấu tạo số bằng hình khối (tấm trăm, thanh chục, ô đơn vị) – như Công cụ FA "Viết số"
         var kb = el("div.l2-card.l2-khoi");
@@ -424,7 +443,7 @@
       if (top.firstChild) K.host.appendChild(top);
       K.ans.appendChild(row); K.bottom.appendChild(khay);
       var items = "1234567890".split("").map(function (d) { return { id: "d" + d, text: d, cls: "so" }; });
-      var Dr = Drops(K, { slots: slots, items: items, khay: khay, reuse: !P.mot_lan, val: v0 });
+      var Dr = Drops(K, { slots: slots, items: items, khay: khay, reuse: !P.mot_lan, val: v0, chu: true });   // #152: chỉ chữ số bay lên lấp ô
       if (top.firstChild) K.fit(top, { max: 1.6 });
       return {
         reset: function (initial) { if (!initial) Dr.reset(); },
