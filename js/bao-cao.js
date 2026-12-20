@@ -49,25 +49,49 @@
       const ld = lopDung[a.qid];
       return { so: i + 1, qid: a.qid, nhan: nhanCau(q, i), kyNang: (q.skill || '') + ' ' + (q.skillIds || []).join(' ') + ' ' + (q.reportLabel || ''), kho: /vận dụng|nâng cao|khó/i.test(q.level || '') ? 1 : 0, part: q.part || '', pk: partKey(q.part), kq, pts, mp, timeMs: a.timeMs, lopTiLe: ld && ld.n ? ld.d / ld.n : null, lop: ld };
     });
+    // #147 (#148): gom theo KỸ NĂNG (khung v3.2), mỗi kỹ năng một dòng (bỏ trùng); ≥ 75% điểm → Làm tốt, còn lại → Cần ôn (kèm số câu chưa đúng)
+    let knTot = null, knOn = null;
+    const KN = o.kyNang || null;
+    if (KN) {
+      const m = {};
+      rows.forEach(x => {
+        const sk = (KN[x.qid] && KN[x.qid].length) ? KN[x.qid] : [{ ma: 'cau-' + x.so, ten: x.nhan }];   // câu chưa gắn kỹ năng → giữ tên câu như cũ
+        sk.forEach(sv => {
+          const key = sv.ma;   // gộp theo kỹ năng (bỏ trùng); nhóm = mạch của kỹ năng trong khung
+          const g = m[key] = m[key] || { part: sv.mach || x.part, ma: sv.ma, ten: sv.ten, d: 0, n: 0, dau: x.so, cau: [], sai: [], mot: [], chua: [] };
+          g.d += x.pts || 0; g.n += x.mp; g.cau.push(x.so);   // #149: câu bỏ trống = 0 điểm, vẫn tính mẫu số
+          if (x.kq === 'chuaDung') g.sai.push(x.so); if (x.kq === 'motPhan') g.mot.push(x.so); if (x.kq === 'chuaToi') g.chua.push(x.so);
+        });
+      });
+      const all = Object.values(m).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 })).sort((a, b) => a.dau - b.dau);
+      knTot = all.filter(g => g.f >= 0.75); knOn = all.filter(g => g.f < 0.75);
+    }
+    // #150 (M68 mục 8b): lời nhận xét gợi ý KHÔNG khen kỹ năng / phần đang nằm ở ô Cần ôn (kể cả vì câu bỏ trống = 0 điểm).
+    //   Câu được khen: đúng hẳn + không kỹ năng nào của câu ở Cần ôn. Phần được khen: tính cả câu bỏ trống vẫn ≥ 75% và không câu nào của phần mang kỹ năng Cần ôn.
+    const onSet = new Set((knOn || []).map(g => g.ma));
+    const skOf = x => (KN && KN[x.qid] && KN[x.qid].length) ? KN[x.qid].map(sv => sv.ma) : ['cau-' + x.so];
+    const khenDuoc = x => x.kq === 'dung' && !(KN && skOf(x).some(ma => onSet.has(ma)));
+    const phanDu = {}; rows.forEach(x => { const g = phanDu[x.part] = phanDu[x.part] || { d: 0, n: 0, on: false }; g.d += x.pts || 0; g.n += x.mp; if (KN && skOf(x).some(ma => onSet.has(ma))) g.on = true; });
+    const phanKhenDuoc = part => { const g = phanDu[part]; return !!g && g.n > 0 && g.d / g.n >= 0.75 && !g.on; };
     // theo mảng (không tính câu chưa làm tới)
     const parts = {};
     rows.forEach(x => { if (x.kq === 'chuaToi') return; const g = parts[x.part] = parts[x.part] || { part: x.part, pk: x.pk, d: 0, n: 0, nc: 0, rows: [] }; g.d += x.pts; g.n += x.mp; g.nc++; g.rows.push(x); });
     const ds = Object.values(parts).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 }));
-    const tot = ds.filter(g => g.f >= 0.75 && g.nc >= 2 && g.rows.some(x => x.kq === 'dung')).sort((a, b) => b.d - a.d || b.f - a.f)[0] || null;   // chỉ khen cả 'phần' khi phần đó có ≥ 2 câu đã làm và có câu đúng hẳn (góp ý ChatGPT)   // mảng được nhiều điểm nhất (không lấy mảng chỉ 1 câu khi có mảng lớn hơn)
+    const tot = ds.filter(g => g.f >= 0.75 && g.nc >= 2 && g.rows.some(khenDuoc) && phanKhenDuoc(g.part)).sort((a, b) => b.d - a.d || b.f - a.f)[0] || null;   // chỉ khen cả 'phần' khi phần đó có ≥ 2 câu đã làm và có câu đúng hẳn (góp ý ChatGPT)   // mảng được nhiều điểm nhất (không lấy mảng chỉ 1 câu khi có mảng lớn hơn)
     const yeu = ds.filter(g => g.f < 0.6).sort((a, b) => a.f - b.f || b.nc - a.nc)[0] || null;
     const khoNhat = arr => arr.slice().sort((a, b) => (a.lopTiLe ?? 1) - (b.lopTiLe ?? 1) || b.kho - a.kho)[0];   // ít bạn đúng nhất → câu vận dụng trước
     const fill = (t, x) => t && t.replace(/\{Ten\}/g, ten).replace(/\{co\}/g, co).replace(/\{Co\}/g, Co).replace(/\{diem\}/g, diem)
       .replace(/\{cau\}/g, x && x.cau ? x.cau : '').replace(/\{n\}/g, x && x.n != null ? x.n : '');
     const cau = [];
     const nDungHan = rows.filter(x => x.kq === 'dung').length;
-    const coManhTot = ds.some(g => g.f >= 0.75 && g.nc >= 2);
+    const coManhTot = ds.some(g => g.f >= 0.75 && g.nc >= 2 && phanKhenDuoc(g.part));
     const moHop = (B.mo[M] || []).filter(t => !(/một số câu|phần lớn các câu/.test(t) && nDungHan === 0) && !(/phần lớn các câu/.test(t) && nDungHan <= rows.length / 2) && !(/làm chắc/.test(t) && !coManhTot));
     cau.push({ loai: 'mo', t: fill(pick(p >= 1 && B.mo.tron ? B.mo.tron : (moHop.length ? moHop : B.mo[M]), seed, 'mo')) });
     // làm tốt
-    const dungRows = rows.filter(x => x.kq === 'dung');
+    const dungRows = rows.filter(khenDuoc);   // #150: chỉ câu khen được
     const dungKho = dungRows.filter(x => x.lopTiLe != null && x.lopTiLe <= 0.5 && x.lop.n >= 3);
     if (tot) {
-      const c = khoNhat(tot.rows.filter(x => x.kq === 'dung')) || tot.rows[0];
+      const c = khoNhat(tot.rows.filter(khenDuoc));
       const bank = B.tot[tot.pk] || B.tot.khac;
       cau.push({ loai: 'tot', t: fill(pick(bank, seed, 'tot'), { cau: goiCau(c) }) });
     } else if (dungKho.length) cau.push({ loai: 'tot', t: fill(pick(B.tot.kho, seed, 'kho'), { cau: goiCau(khoNhat(dungKho)) }) });
@@ -97,7 +121,8 @@
     let cach = null;
     const nopSom = r.finishReason ? r.finishReason === 'self' : !!(roomMs && r.timeUsedMs && r.timeUsedMs < roomMs - 60000);   // bạn tự bấm Nộp (không phải hết giờ / cô kết thúc)
     if (nChua && nopSom) cach = fill(pick(B.cach.boTrong, seed, 'bt'), { n: nChua });
-    else if (nChua) cach = fill(pick(B.cach.chuaToi, seed, 'ct'), { n: nChua });
+    else if (nChua) { const nhac = B.cach.chuaToi.filter(t => /lần sau/.test(t));   // #150 (8b): có câu bỏ trống → luôn 1 câu nhắc nhẹ (mẫu câu đã duyệt có "lần sau")
+      cach = fill(pick(nhac.length ? nhac : B.cach.chuaToi, seed, 'ct'), { n: nChua }); }
     else if (voi.length) {
       const v = voi.find(x => x.qid !== onQ);   // không nhắc lại đúng câu vừa nêu ở phần cần ôn
       cach = v ? fill(pick(B.cach.voi, seed, 'voi'), { cau: goiCau(v) }) : fill(B.cach.voi[0]);
@@ -123,23 +148,6 @@
     const lamTot = Object.values(phan2).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 })).filter(g => g.f >= 0.75).sort((a, b) => b.d - a.d || b.f - a.f).map(g => ({ part: g.part, d: g.dung, n: g.nc }));
     const canOn = rows.filter(x => x.kq !== 'dung').map(x => ({ so: x.so, nhan: x.nhan, motPhan: x.kq === 'motPhan', chuaLam: x.kq === 'chuaToi' }));
     const dungHet = rows.every(x => x.kq === 'dung');
-    // #147 (#148): gom theo KỸ NĂNG (khung v3.2), mỗi kỹ năng một dòng (bỏ trùng); ≥ 75% điểm → Làm tốt, còn lại → Cần ôn (kèm số câu chưa đúng)
-    let knTot = null, knOn = null;
-    const KN = o.kyNang || null;
-    if (KN) {
-      const m = {};
-      rows.forEach(x => {
-        const sk = (KN[x.qid] && KN[x.qid].length) ? KN[x.qid] : [{ ma: 'cau-' + x.so, ten: x.nhan }];   // câu chưa gắn kỹ năng → giữ tên câu như cũ
-        sk.forEach(sv => {
-          const key = sv.ma;   // gộp theo kỹ năng (bỏ trùng); nhóm = mạch của kỹ năng trong khung
-          const g = m[key] = m[key] || { part: sv.mach || x.part, ma: sv.ma, ten: sv.ten, d: 0, n: 0, dau: x.so, cau: [], sai: [], mot: [], chua: [] };
-          g.d += x.pts || 0; g.n += x.mp; g.cau.push(x.so);   // #149: câu bỏ trống = 0 điểm, vẫn tính mẫu số
-          if (x.kq === 'chuaDung') g.sai.push(x.so); if (x.kq === 'motPhan') g.mot.push(x.so); if (x.kq === 'chuaToi') g.chua.push(x.so);
-        });
-      });
-      const all = Object.values(m).map(g => Object.assign(g, { f: g.n ? g.d / g.n : 0 })).sort((a, b) => a.dau - b.dau);
-      knTot = all.filter(g => g.f >= 0.75); knOn = all.filter(g => g.f < 0.75);
-    }
     const demPhan = {}; ds.forEach(g => { demPhan[g.part] = { d: g.rows.filter(x => x.kq === 'dung').length, n: g.nc }; });
     if (KN) rows.forEach(x => { const ms = [...new Set((KN[x.qid] || []).map(sv => sv.mach).filter(Boolean))]; x.mach = ms.length ? ms.join(', ') : x.part; });
     return { ten, M, p, sao: sao(p), diem, rows, cau, text: cau.map(x => x.t).join(' '), lamTot, canOn, tb, nChua, roomMs, knTot, knOn, demPhan, dungHet };
@@ -175,11 +183,12 @@
       : '<table>' + dau + '<tbody>' + hang(k.rows) + '</tbody></table>';
     let tot = k.lamTot.length ? '<ul>' + k.lamTot.map(x => '<li>' + esc(x.part) + ' <span>' + x.d + '/' + x.n + ' câu</span></li>').join('') + '</ul>' : '<p class="trong">' + G.chuaCoTot + '</p>';
     let dai = k.canOn.length > 8;   // #142: bạn sai nhiều câu → "Con cần ôn" 2 cột (hộp rộng hơn) để trang không tràn
+    // #150 (8a): hai câu mặc định G.chuaLamSo / G.xemCauSai nằm trong mau-cau.json (giaoDien.baoCao), không viết cứng trong code
     // #149: dòng đầu ô Cần ôn khi có câu bỏ trống; "đúng tất cả" (G.hetSai) chỉ khi mọi câu đều làm và đúng hết
     const nChuaLam = k.rows.filter(x => x.kq === 'chuaToi').length;
-    const dauOn = nChuaLam ? '<p class="chua-lam">' + esc((G.chuaLamSo || 'Con chưa làm {x}/{y} câu.').replace('{x}', nChuaLam).replace('{y}', k.rows.length)) + '</p>' : '';
+    const dauOn = nChuaLam ? '<p class="chua-lam">' + esc(G.chuaLamSo.replace('{x}', nChuaLam).replace('{y}', k.rows.length)) + '</p>' : '';
     const conSai = k.rows.filter(x => x.kq === 'chuaDung' || x.kq === 'motPhan').map(x => x.so);
-    const onTrong = () => dauOn ? '' : k.dungHet ? '<p class="trong">' + G.hetSai + '</p>' : '<p class="trong">' + esc((G.xemCauSai || 'Bố mẹ xem lại câu {cau} (chưa đúng) ở bảng dưới.').replace('{cau}', conSai.join(', '))) + '</p>';
+    const onTrong = () => dauOn ? '' : k.dungHet ? '<p class="trong">' + G.hetSai + '</p>' : '<p class="trong">' + esc(G.xemCauSai.replace('{cau}', conSai.join(', '))) + '</p>';
     let on = dauOn + (k.canOn.length ? '<ul' + (dai ? ' class="hai"' : '') + '>' + k.canOn.map(x => '<li>Câu ' + x.so + ' · ' + esc(x.nhan) + (x.motPhan ? ' <span>(đúng một phần)</span>' : x.chuaLam ? ' <span>(chưa làm)</span>' : '') + '</li>').join('') + '</ul>' : onTrong());
     // #147 (#148 kiểu A): tên kỹ năng nhóm theo mạch khung, mỗi kỹ năng một dòng
     let totRong = false;

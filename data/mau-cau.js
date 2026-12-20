@@ -345,7 +345,10 @@ window.MAU_CAU = {
       "giaoVien": "Giáo viên",
       "chanTrang": "Điểm trung bình lớp chỉ để bố mẹ tham khảo, không dùng để so sánh hay xếp hạng.",
       "cotThoiGianNgan": "Phút:giây",
-      "cotLopNgan": "Số bạn đúng"
+      "cotLopNgan": "Số bạn đúng",
+      "chuaLamSo": "Con chưa làm {x}/{y} câu.",
+      "xemCauSai": "Bố mẹ xem lại câu {cau} (chưa đúng) ở bảng dưới.",
+      "_ghiChu_150": "#150 (M68 8a): chuaLamSo – dòng đầu ô Cần ôn khi có câu bỏ trống ({x} câu bỏ trống / {y} câu); xemCauSai – ô Cần ôn khi không có kỹ năng cần ôn mà vẫn còn câu sai ({cau} = số câu). Chuyển nguyên văn từ code (#149), chưa đổi chữ."
     },
     "manGiaoVien": {
       "nutBaoCao": "Báo cáo",

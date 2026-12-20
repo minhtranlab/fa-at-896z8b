@@ -33,21 +33,32 @@
   function register(kind, def) { KINDS[kind] = def; }
   /* #58A: vài kind lớp 1 nằm chung file với kind "anh em" (dùng chung hình vẽ): story → phep_tinh.js (cảnh), so_sanh_n → so_sanh.js (cá sấu) */
   var FILE = { story: "phep_tinh", so_sanh_n: "so_sanh" };
+  /* #150 (M68): mọi kind "l2_…" và "doc_…" (bố cục dọc, đề lớp 2) nằm chung một file js/play/l2.js – nạp 1 lần cho cả đề */
+  function fileOf(kind) { return FILE[kind] || (/^(l2|doc)_/.test(kind) ? "l2" : kind); }
+  var FILES = {};
   function load(kind) {
     if (KINDS[kind]) return Promise.resolve(KINDS[kind]);
     if (!/^[a-z0-9_]+$/.test(kind)) return Promise.reject(new Error("kind lạ"));
-    if (!LOADING[kind]) LOADING[kind] = new Promise(function (res, rej) {
+    var file = fileOf(kind);
+    if (!FILES[file]) FILES[file] = new Promise(function (res, rej) {
       var s = document.createElement("script");
-      s.src = BASE + (FILE[kind] || kind) + ".js" + VQ; s.async = true;
-      s.onload = function () { if (KINDS[kind]) res(KINDS[kind]); else rej(new Error("file không đăng ký kind " + kind)); };
-      s.onerror = function () { delete LOADING[kind]; rej(new Error("không nạp được " + kind)); };
+      s.src = BASE + file + ".js" + VQ; s.async = true;
+      s.onload = function () { res(); };
+      s.onerror = function () { delete FILES[file]; rej(new Error("không nạp được " + file)); };
       document.head.appendChild(s);
     });
+    if (!LOADING[kind]) LOADING[kind] = FILES[file].then(function () {
+      if (KINDS[kind]) return KINDS[kind];
+      delete LOADING[kind]; throw new Error("file không đăng ký kind " + kind);
+    }, function (e) { delete LOADING[kind]; throw e; });
     return LOADING[kind];
   }
   /* nạp sẵn mọi kind của đề (lúc vào phòng) để câu game hiện ngay, không chờ */
   function preload(test) {
-    ((test && test.questions) || []).forEach(function (q) { if (q && q.play && q.play.kind) load(q.play.kind).catch(function () { FAILED[q.play.kind] = true; }); });
+    ((test && test.questions) || []).forEach(function (q) {
+      var k = q && q.play && q.play.kind ? q.play.kind : q && q.layout === "doc" ? "doc_chung" : null;
+      if (k) load(k).catch(function () { FAILED[k] = true; });
+    });
   }
   function style(id, css) {
     if (STYLED[id]) return; STYLED[id] = 1;
@@ -525,5 +536,153 @@
     return w;
   }
 
-  window.Play = { register: register, load: load, preload: preload, mount: mount, isL1: isL1, has: function (kind) { return !!KINDS[kind]; }, failed: FAILED, kinds: KINDS, style: style };
+  /* =====================================================================================================
+     #150 · BỐ CỤC DỌC (M68 – thiet-ke/LUAT-TUONG-TAC.md luật 3–5). Câu có q.layout === "doc" (đề lớp 2 L2-ON23 và đề mới từ nay):
+     ĐỀ → HÌNH (cảnh) → CHỖ TRẢ LỜI → bàn phím số / khay thẻ DƯỚI CÙNG. Đề đã duyệt trước #150 (không có trường layout) đi đường cũ – không đổi.
+     Kind = q.play.kind, không có → "doc_chung" (cả hai ở js/play/l2.js). def như kind lớp 1:
+       def.html → cảnh HTML vẽ vào K.host · def.scene(q) === false → câu không có cảnh (chỉ đề + chỗ trả lời) · def.answer → kind TỰ GIỮ câu trả lời
+       (api.getValue / api.isComplete, gọi K.changed() khi đổi) · không answer → lõi lo: number / multi_number = ô số dưới cảnh (mỗi ô một dòng)
+       + bàn phím dưới cùng; loại khác = thành phần cũ vào K.ans, khay thẻ (drag_place / order) chuyển xuống dưới cùng.
+     Thêm cho kind: K.ans (chỗ trả lời ngay dưới cảnh) · K.bottom (dải dưới cùng) · K.digits() → bộ ô số chung + bàn phím ở K.bottom
+       ({cell(id, width, cls) → ô; value(id); on(fn); start()}) · K.fit(node, {max, min}) phóng/co khối HTML cho vừa K.host (như lớp 1).
+     ===================================================================================================== */
+  function docDigits(ctx, bottom) {
+    var subs = [], el = UI.el, byId = {};
+    var d = new QTypes._Digits({ readOnly: ctx.opts.readOnly, onChange: function () { subs.forEach(function (f) { try { f(); } catch (e) {} }); ctx.changed(); } });
+    var pad = el("div.ans-pad.doc-pad"); bottom.appendChild(pad);
+    ctx.off.push(QTypes._attachPad(d, pad, ctx.opts));
+    var orig = d.key.bind(d);
+    d.key = function (k) {   // gõ đủ chữ số của một ô → tự sang ô sau (như multi_number)
+      orig(k);
+      var c = d.cells[d.active];
+      if (/^[0-9]$/.test(k) && c && c.value.length >= c.width && d.active < d.cells.length - 1) d.setActive(d.active + 1);
+    };
+    function val0(id) { var s = ctx.saved; if (ctx.q.type === "number") return typeof s === "string" || typeof s === "number" ? String(s) : ""; return s && s[id] != null ? String(s[id]) : ""; }
+    return {
+      d: d, pad: pad,
+      cell: function (id, width, cls) {
+        var node = el("span.blank-box.doc-cell" + (cls ? "." + cls.split(" ").join(".") : ""), { "data-b": id, "aria-label": "Ô điền số" });
+        node.style.minWidth = (Math.max(1, width || 2) * 0.72 + 0.9) + "em";
+        byId[id] = d.add(node, { id: id, width: width || 2, value: val0(id) });
+        return node;
+      },
+      value: function (id) { return byId[id] ? byId[id].value : ""; },
+      set: function (id, v) { var c = byId[id]; if (c) { c.value = v == null ? "" : String(v); d.paint(c); } },
+      on: function (fn) { subs.push(fn); },
+      start: function () { var f = 0; d.cells.some(function (c, i) { if (!c.value) { f = i; return true; } return false; }); d.setActive(f); }
+    };
+  }
+  function mountDoc(q, host, saved, opts, kit) {
+    opts = opts || {};
+    var kind = (q.play && q.play.kind) || "doc_chung", el = UI.el;
+    if (FAILED[kind] || opts.noPlay) return null;
+    var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
+    function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
+    var n = parseInt(String(q.id).slice(-2), 10) || 0, len = String(q.prompt || "").length;
+    var view = el("div.qview.c20.c20-play.play-doc.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-") + (len <= 48 ? ".doc-short" : len <= 110 ? ".doc-mid" : ".doc-long"));
+    view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
+    var body = el("div.doc-body"); view.appendChild(body);
+    var api = null, K = null, done = false, dead = false;
+    var inst = { getValue: function () { return saved; }, isComplete: function () { return false; } }, cur = inst;
+    function build(def) {
+      if (done) return; done = true;
+      var html = !!def.html, sz = def.size ? def.size(q) || {} : {}, W = sz.W || def.W || 600, H = sz.H || def.H || 400;
+      var noScene = def.scene === false || (typeof def.scene === "function" && !def.scene(q));
+      var hold = kit.holder("play-hold"), B;
+      hold.classList.add("doc-hold");
+      if (html || noScene) {
+        var hb = el("div.play-html.doc-html"), gh = document.createElementNS(NS, "svg");
+        gh.setAttribute("class", "play-ghost"); gh.setAttribute("width", "0"); gh.setAttribute("height", "0"); gh.setAttribute("aria-hidden", "true");
+        hb.appendChild(gh); hold.appendChild(hb);
+        B = { svg: gh, box: hb };
+      } else {   // khung cảnh SVG: chiều cao do bố cục dọc chia (doc-hold co giãn), cảnh giữ tỉ lệ W:H bên trong
+        B = kit.Box(ctx, "", W, H, "play-box");
+        B.svg.setAttribute("class", "c20-svg play-svg");
+      }
+      K = makeKit(q, W, H, B, ctx.off);
+      K.saved = saved; K.changed = ctx.changed; K.h = el; K.view = view; K.doc = true; K.host = html || noScene ? B.box : null;
+      K.ans = el("div.doc-ans"); K.bottom = el("div.doc-bottom");
+      var dig = null;
+      K.digits = function () { if (!dig) dig = docDigits(ctx, K.bottom); return dig; };
+      K.fit = function (node, o) {   // như lớp 1 (#63): phóng/co cả khối HTML cho vừa K.host, không tràn
+        o = o || {}; var max = o.max || 2, min = o.min || 0.55, raf = 0;
+        function run() {
+          raf = 0; if (!node.isConnected || !K.host) return;
+          node.style.zoom = "";
+          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = node.offsetHeight, cw = node.offsetWidth;
+          if (hh < 30 || ww < 40 || !ch || !cw) return;
+          var z = Math.max(min, Math.min(max, (hh - 4) / ch, (ww - 6) / cw));
+          if (Math.abs(z - 1) > 0.01) node.style.zoom = z.toFixed(3);
+          node._fitZ = z;
+        }
+        function later() { if (!raf) raf = requestAnimationFrame(run); }
+        if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.host); ctx.off.push(function () { ro.disconnect(); }); }
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+        ctx.off.push(function () { if (raf) cancelAnimationFrame(raf); });
+        run();
+        return run;
+      };
+      if (def.answer) {
+        inst = { getValue: function () { try { return api && api.getValue ? api.getValue() : saved; } catch (e) { return saved; } },
+          isComplete: function () { try { return !!(api && api.isComplete && api.isComplete()); } catch (e) { return false; } } };
+      } else if ((q.type === "number" || q.type === "multi_number") && !def.cells) {   // lõi: mỗi ô một dòng (luật 4), bàn phím dưới cùng
+        var D = K.digits(), bl = q.blanks && q.blanks.length ? q.blanks : [{ id: "b1", width: 4 }];
+        if (q.type === "number") bl = [bl[0]];
+        bl.forEach(function (b) {
+          K.ans.appendChild(el("div.doc-line", b.before ? el("span.doc-txt", b.before) : null, D.cell(b.id, b.width || 3, b.cls), b.label ? el("span.doc-txt", b.label) : null));
+        });
+        inst = { getValue: function () { if (q.type === "number") return D.value(bl[0].id); var o = {}; bl.forEach(function (b) { o[b.id] = D.value(b.id); }); return o; },
+          isComplete: function () { return bl.every(function (b) { return D.value(b.id) !== ""; }); } };
+      } else if (def.cells) {   // kind đặt ô số vào cảnh (K.digits().cell) – lõi chỉ đọc giá trị
+        var D2 = K.digits(), bl2 = q.blanks && q.blanks.length ? q.blanks : [{ id: "b1" }];
+        inst = { getValue: function () { if (q.type === "number") return D2.value(bl2[0].id); var o = {}; bl2.forEach(function (b) { o[b.id] = D2.value(b.id); }); return o; },
+          isComplete: function () { return bl2.every(function (b) { return D2.value(b.id) !== ""; }); } };
+      } else {
+        var card = kit.typeAns(ctx, K.ans); inst = card;
+        var pw = K.ans.querySelector(".pp-poolwrap"); if (pw) K.bottom.appendChild(pw);   // khay thẻ xuống dưới cùng (luật 3)
+      }
+      cur = inst;
+      if (!noScene) body.appendChild(hold); else view.classList.add("doc-noscene");
+      body.appendChild(K.ans); body.appendChild(K.bottom);
+      if ((!html && !noScene) || def.redo) {
+        var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
+        redo.addEventListener("click", function () { K.select(null); if (api && api.reset) api.reset(false); });
+        tools.appendChild(redo); B.box.appendChild(tools);
+        K.tool = function (markup, label, onClick) {
+          var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
+          b.addEventListener("click", function () { onClick(b); }); tools.appendChild(b); return b;
+        };
+      } else K.tool = function () { return el("button"); };
+      if (!html && !noScene) kit.fitInto(ctx, hold, B);
+      api = def.build(K) || {};
+      if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
+      if (api.reset) api.reset(true);
+      if (dig) dig.start();
+      if (!K.bottom.firstChild) K.bottom.classList.add("doc-empty");
+      if (!K.ans.firstChild) K.ans.classList.add("doc-empty");
+      view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { return f.call(api); } catch (e) {} };
+      view.classList.add("play-ready");
+    }
+    function toLegacy(why) {
+      if (dead || done === "legacy") return;
+      FAILED[kind] = true; done = "legacy";
+      if (window.console) console.warn("Play: câu " + q.id + " (bố cục dọc) dùng bản thường – " + why);
+      var keep; try { keep = cur.getValue(); } catch (e) {}
+      cleanup();
+      if (!view.parentNode || view.parentNode !== host) return;
+      cur = QTypes.mount(q, host, keep, opts);
+      view = host.firstChild;
+      if (opts.onChange) opts.onChange();
+    }
+    UI.clear(host); host.appendChild(view);
+    if (KINDS[kind]) { try { build(KINDS[kind]); } catch (e) { toLegacy(e.message); } }
+    else load(kind).then(function (def) { try { build(def); if (opts.onChange) opts.onChange(); } catch (e) { toLegacy(e.message); } }, function (e) { toLegacy(e.message); });
+    var w = { getValue: function () { return cur.getValue(); }, isComplete: function () { return cur.isComplete(); },
+      destroy: function () { dead = true; done = true; cleanup(); if (cur && cur.destroy && cur !== inst) try { cur.destroy(); } catch (e) {} },
+      play: function () { return done === "legacy" ? null : api; } };
+    Object.defineProperty(w, "view", { get: function () { return view; } });
+    return w;
+  }
+
+  window.Play = { register: register, load: load, preload: preload, mount: mount, mountDoc: mountDoc, isL1: isL1, has: function (kind) { return !!KINDS[kind]; }, failed: FAILED, kinds: KINDS, style: style };
 })();

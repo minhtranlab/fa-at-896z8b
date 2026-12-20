@@ -658,6 +658,12 @@
   function mount(q, host, saved, opts) {
     opts = opts || {};
     if (opts.readOnly) return null;
+    /* #150 (M68, thiet-ke/LUAT-TUONG-TAC.md): câu có layout "doc" → BỐ CỤC DỌC (đề → hình → trả lời → bàn phím / khay dưới cùng).
+       Đề đã duyệt trước #150 không có trường này → đi đường cũ bên dưới, không đổi. */
+    if (q && q.layout === "doc" && !opts.noPlay && window.Play && Play.mountDoc && QTypes[q.type]) {
+      var dv = null; try { dv = Play.mountDoc(q, host, saved, opts, KIT); } catch (e) { if (window.console) console.warn("Play: bỏ bố cục dọc " + q.id + " – " + e.message); }
+      if (dv) return dv;
+    }
     /* #43 (🎲 #40, D52): câu có trường `play` → cảnh GAME (js/components/play.js + js/play/<kind>.js) thay cho cảnh 20-cau.
        Không có `play` (hoặc play.js chưa nạp / lỗi) → như cũ. */
     if (q && q.play && q.play.kind && !opts.noPlay && window.Play && QTypes[q.type]) {
