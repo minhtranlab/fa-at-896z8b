@@ -20,7 +20,7 @@
       root.appendChild(slotsBox);
       root.appendChild(el("div.pp-poolwrap", el("span.pp-pool-label", opts.readOnly ? "" : "Thẻ:"), pool));
       host.appendChild(root);
-      var pp = new QTypes._PickPlace(root, { root: root, items: q.items || [], slots: slots, pool: pool, value: saved, readOnly: opts.readOnly, onChange: opts.onChange });
+      var pp = new QTypes._PickPlace(root, { root: root, items: q.items || [], slots: slots, pool: pool, value: saved, readOnly: opts.readOnly, onChange: opts.onChange, carry: QTypes._isL1(q) });
       return {
         getValue: function () { return pp.value(); },
         isComplete: function () {   // đủ khi mọi chỗ đã có thẻ, HOẶC mọi thẻ đã được đặt (đề bản 2: 1 thẻ – 3 chỗ)

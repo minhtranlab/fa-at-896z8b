@@ -125,11 +125,61 @@
     if (Math.abs(dx) + Math.abs(dy) < 2) return;
     try { c.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "translate(0,0)" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" }); } catch (e) {}
   };
-  PickPlace.prototype.select = function (id) {
+  PickPlace.prototype.select = function (id, ev) {
     if (this.sel && this.chips[this.sel]) this.chips[this.sel].classList.remove("picked");
+    this.uncarry();
     this.sel = id;
     if (id) this.chips[id].classList.add("picked");
     this.cfg.root && this.cfg.root.classList.toggle("has-pick", !!id);
+    if (id && ev && this.cfg.carry && !this.cfg.tapFill) this.carryStart(id, ev);
+  };
+  /* #156 luật 22 (CHỈ TTH + lớp 1): bấm thẻ → bản sao thẻ NỔI lên có bóng, DÍNH theo con trỏ (chuột) / nổi tại chỗ (cảm ứng);
+     bấm ô (vùng thả rộng – luật 28) = đặt · bấm lại thẻ / ra ngoài vùng thả / Esc = bỏ, thẻ về chỗ cũ. Kéo kiểu cũ vẫn chạy. */
+  PickPlace.prototype.carryStart = function (id, ev) {
+    var self = this, chip = this.chips[id], r = chip.getBoundingClientRect(), mouse = !ev.pointerType || ev.pointerType === "mouse" || ev.pointerType === "pen";
+    var g = chip.cloneNode(true); g.classList.remove("picked"); g.classList.add("ghost", "carry"); g.removeAttribute("id");
+    g.style.width = r.width + "px"; g.style.height = r.height + "px";
+    var ox = ev.clientX != null && mouse ? ev.clientX - r.left : r.width / 2, oy = ev.clientY != null && mouse ? ev.clientY - r.top : r.height / 2;
+    function at(x, y) { g.style.transform = "translate(" + (x - ox) + "px," + (y - oy) + "px) rotate(-3deg) scale(1.06)"; }
+    at(r.left + ox, r.top + oy - (mouse ? 0 : 8));
+    document.body.appendChild(g); chip.classList.add("lifted");
+    var c = this.carry = { id: id, g: g, off: [] };
+    function on(t, n, f, o) { t.addEventListener(n, f, o); c.off.push(function () { t.removeEventListener(n, f, o); }); }
+    if (mouse) on(window, "pointermove", function (e) { if (e.pointerType === "mouse" || e.pointerType === "pen") at(e.clientX, e.clientY); }, true);
+    on(window, "keydown", function (e) { if (e.key === "Escape" || e.key === "Esc") self.select(null); }, true);
+    on(window, "scroll", function () { self.select(null); }, true);
+    on(document, "pointerdown", function (e) {
+      if (!self.carry || e.button > 0) return;
+      var t = e.target, ch = t.closest && t.closest(".chip");
+      if (ch === chip) { e.preventDefault(); e.stopPropagation(); self.select(null); return; }   // bấm lại thẻ đang dính = bỏ
+      if (ch && self.cfg.root.contains(ch)) return;                                         // thẻ khác: tap() của thẻ đó lo (đổi chỗ / nhấc thẻ khác)
+      var z = self.dropAt(e.clientX, e.clientY, null);
+      if (z && z.dataset.slot) { e.preventDefault(); e.stopPropagation(); self.place(id, z.dataset.slot); }
+      else if (z && z.classList.contains("pp-pool")) { e.preventDefault(); e.stopPropagation(); if (self.where[id]) self.place(id, null); else self.select(null); }
+      else self.select(null);                                                               // ngoài vùng thả: bỏ, thẻ ở nguyên chỗ cũ
+    }, true);
+  };
+  PickPlace.prototype.uncarry = function () {
+    var c = this.carry; if (!c) return; this.carry = null;
+    c.off.forEach(function (f) { f(); }); c.g.remove();
+    if (this.chips[c.id]) this.chips[c.id].classList.remove("lifted");
+  };
+  /* #156 luật 28 – vùng thả RỘNG (mọi lớp): trúng thẳng ô → ô đó; không thì ô GIAO NHIỀU NHẤT với thẻ đang kéo (rect);
+     không giao thì ô gần nhất trong 40 px quanh điểm thả. */
+  PickPlace.prototype.dropAt = function (x, y, rect) {
+    var root = this.cfg.root, n = document.elementFromPoint(x, y), d = n && n.closest ? n.closest(".pp-drop, .pp-pool") : null;
+    if (d && root.contains(d)) return d;
+    var best = null, bv = 0, zs = root.querySelectorAll(".pp-drop");
+    Array.prototype.forEach.call(zs, function (z) {
+      var b = z.getBoundingClientRect(); if (!b.width) return;
+      var v = 0;
+      if (rect) { var w = Math.min(b.right, rect.right) - Math.max(b.left, rect.left), h = Math.min(b.bottom, rect.bottom) - Math.max(b.top, rect.top); if (w > 0 && h > 0) v = 1e6 + w * h; }
+      if (!v) { var dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom), dd = Math.hypot(dx, dy); if (dd <= 40) v = 40 - dd + 1; }
+      if (v > bv) { bv = v; best = z; }
+    });
+    if (best) return best;
+    var p = this.cfg.pool, pb = p && p.getBoundingClientRect();
+    return pb && x >= pb.left && x <= pb.right && y >= pb.top && y <= pb.bottom ? p : null;
   };
   PickPlace.prototype.place = function (id, sid) {
     var from = this.where[id];
@@ -186,7 +236,7 @@
       }
       if (st.drag) {
         st.ghost.style.transform = "translate(" + (e.clientX - st.ox) + "px," + (e.clientY - st.oy) + "px) rotate(-3deg)";
-        var over = dropAt(e.clientX, e.clientY);
+        var over = dropAt(e.clientX, e.clientY, st.ghost.getBoundingClientRect());
         document.querySelectorAll(".pp-drop.over,.pp-pool.over").forEach(function (n) { if (n !== over) n.classList.remove("over"); });
         if (over) over.classList.add("over");
       }
@@ -197,26 +247,21 @@
       var s = st; st = null;
       document.querySelectorAll(".over").forEach(function (n) { n.classList.remove("over"); });
       if (s.drag) {
-        s.ghost.remove(); chip.classList.remove("lifted");
-        var target = cancel ? null : dropAt(e.clientX, e.clientY);
+        var gr = s.ghost.getBoundingClientRect(); s.ghost.remove(); chip.classList.remove("lifted");
+        var target = cancel ? null : dropAt(e.clientX, e.clientY, gr);
         if (target && target.dataset.slot) self.place(id, target.dataset.slot);
         else if (target && target.classList.contains("pp-pool")) self.place(id, null);
         else self.select(null);
-      } else if (!cancel) self.tap(id);
+      } else if (!cancel) self.tap(id, e);
     }
     chip.addEventListener("pointerup", function (e) { end(e, false); });
     /* bị huỷ (máy giành cử chỉ / mất bắt pointer): thẻ đứng yên chỗ cũ, bỏ bóng, không đặt, không coi là chạm */
     chip.addEventListener("pointercancel", function (e) { end(e, true); });
     chip.addEventListener("lostpointercapture", function (e) { if (st && e.pointerId === st.pid) end(e, true); });
     chip.addEventListener("click", function (e) { if (e.detail === 0) self.tap(id); }); // bàn phím (Enter/Space)
-    function dropAt(x, y) {
-      var n = document.elementFromPoint(x, y);
-      if (!n) return null;
-      var d = n.closest(".pp-drop, .pp-pool");
-      return d && self.cfg.root.contains(d) ? d : null;
-    }
+    function dropAt(x, y, rect) { return self.dropAt(x, y, rect); }
   };
-  PickPlace.prototype.tap = function (id) {
+  PickPlace.prototype.tap = function (id, ev) {
     var w = this.where[id], self = this;
     if (this.cfg.tapFill) {   // #48 (D54): chạm là đi – không chọn, không chạm–chạm
       this.select(null);
@@ -230,9 +275,15 @@
     if (this.sel && this.sel !== id) {
       if (w) { this.place(this.sel, w); return; }          // chạm thẻ trong ô → đặt thẻ đang cầm vào ô đó
     }
-    this.select(this.sel === id ? null : id);
+    this.select(this.sel === id ? null : id, ev);
   };
   QTypes._PickPlace = PickPlace;
+  /* #156 luật 22: câu tiền tiểu học / lớp 1 → bấm để nhấc (lớp 2 trở lên giữ kéo thả thường) */
+  QTypes._isL1 = function (q) {
+    if (!q) return false;
+    if (q.bamNhac != null) return !!q.bamNhac;
+    return /^(L1|FATTH|FA-TTH|DK1|DKT)/i.test(String(q.id || "")) || !!q.audio;
+  };
 
   /* ---------- tiện ích ---------- */
   QTypes._letter = function (i) { return "ABCDEFGH"[i] || String(i + 1); };

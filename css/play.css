@@ -199,3 +199,7 @@
   .play-doc .doc-bottom .pp-poolwrap { width: 100%; box-sizing: border-box; }
   .play-doc .doc-bottom .pp-pool-label { display: none; } .play-doc .doc-bottom .pp-poolbox { justify-content: center; gap: .35em; } .play-doc .doc-bottom .pp-poolbox .chip { font-size: .78em; min-height: 40px; padding: .1em .6em; }   /* #151: khay thẻ ngắn (Thứ Hai…) không co thành một cột trên đt */
 }
+/* #156 luật 25: dòng chỉ cách bấm (chỉ khi thật cần) – nhỏ, mờ, ngay dưới hình */
+.play-doc .play-hd { flex: none; text-align: center; font-size: clamp(12px, 1.6vh, 15px); color: var(--muted, #7a6f86); opacity: .8; margin: -4px 0 2px; line-height: 1.3; }
+/* #156 luật 26: cảnh HTML (bố cục dọc) – nút ↻ ở góc trên trái khung trắng (play.js đặt left/top) */
+.play-doc .doc-html > .play-tools { position: absolute; top: 0; left: 0; z-index: 4; display: flex; flex-direction: column; gap: 6px; }

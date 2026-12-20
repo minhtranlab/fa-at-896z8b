@@ -220,3 +220,5 @@ button:disabled { cursor: default; }
 .tclock.big { width: clamp(150px, 22vw, 260px); height: clamp(150px, 22vw, 260px); }
 .tclock.mid { width: 54px; height: 54px; }
 @media (prefers-reduced-motion: reduce) { .tclock .ring-pie, .tclock .orb-moon { transition: none; } .mascot.bob svg { animation: none; } }
+/* #156 luật 22 (TTH + lớp 1): thẻ đang được bấm–nhấc – nổi lên, có bóng, dính theo con trỏ */
+.chip.ghost.carry { opacity: 1; box-shadow: 0 14px 26px rgba(54,29,70,.28), 0 3px 8px rgba(54,29,70,.18); transition: none; }

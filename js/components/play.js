@@ -582,7 +582,7 @@
     var view = el("div.qview.c20.c20-play.play-doc.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-") + (len <= 48 ? ".doc-short" : len <= 110 ? ".doc-mid" : ".doc-long"));
     view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
     var body = el("div.doc-body"); view.appendChild(body);
-    var api = null, K = null, done = false, dead = false;
+    var api = null, K = null, done = false, dead = false, tools0 = null;
     var inst = { getValue: function () { return saved; }, isComplete: function () { return false; } }, cur = inst;
     function build(def) {
       if (done) return; done = true;
@@ -646,10 +646,20 @@
       }
       cur = inst;
       if (!noScene) body.appendChild(hold); else view.classList.add("doc-noscene");
+      if (q.play && q.play.hd) body.appendChild(el("div.play-hd", q.play.hd));   // #156 luật 25: cách bấm (nếu thật cần) – 1 dòng nhỏ, mờ, ngay dưới hình
       body.appendChild(K.ans); body.appendChild(K.bottom);
       if ((!html && !noScene) || def.redo) {
-        var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
-        redo.addEventListener("click", function () { K.select(null); if (api && api.reset) api.reset(false); });
+        var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO; tools0 = tools;
+        redo.addEventListener("click", function () {
+          K.select(null);
+          if (api && api.reset) api.reset(false);
+          else if (def.redo === "lai") {   /* #156 redo lai (luật 26): kind không có reset → dựng lại cảnh từ đầu (giữ số con đã gõ ở ô lõi) */
+            if (api && api.destroy) try { api.destroy(); } catch (e) {}
+            Array.prototype.slice.call(K.host.children).forEach(function (n) { if (n.classList && n.classList.contains("l2-card")) n.remove(); });
+            api = def.build(K) || {};
+            if (K.datTools) K.datTools();
+          }
+        });
         tools.appendChild(redo); B.box.appendChild(tools);
         K.tool = function (markup, label, onClick) {
           var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
@@ -658,6 +668,15 @@
       } else K.tool = function () { return el("button"); };
       if (!html && !noScene) kit.fitInto(ctx, hold, B);
       api = def.build(K) || {};
+      if (html && tools0) {   /* #156 luật 26: cảnh HTML – nút ↻ đặt đúng GÓC TRÊN TRÁI của khung trắng (thẻ cảnh), tính lại khi khung đổi cỡ / dựng lại */
+        var datT = function () { var c = B.box.querySelector(".l2-card, .l2-th, .l2-lb"); if (!c || !c.isConnected) return; var a = c.getBoundingClientRect(), bb = B.box.getBoundingClientRect();
+          var tw = tools0.offsetWidth || 44, x = a.left - bb.left - tw - 6, y = a.top - bb.top;   /* sát NGOÀI góc trên trái thẻ – không che vật */
+          if (x < 0) { x = Math.max(0, a.left - bb.left); y = Math.max(0, a.top - bb.top - tw - 6); }
+          tools0.style.left = x + "px"; tools0.style.top = y + "px"; };
+        var lapT = function () { requestAnimationFrame(datT); };
+        if (window.ResizeObserver) { var ro2 = new ResizeObserver(lapT); ro2.observe(K.host); ctx.off.push(function () { ro2.disconnect(); }); }
+        lapT(); setTimeout(lapT, 300); K.datTools = lapT;
+      }
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
       if (api.reset) api.reset(true);
       if (dig) dig.start();
