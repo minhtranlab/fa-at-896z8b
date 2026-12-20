@@ -628,8 +628,11 @@
       } else if ((q.type === "number" || q.type === "multi_number") && !def.cells) {   // lõi: mỗi ô một dòng (luật 4), bàn phím dưới cùng
         var D = K.digits(), bl = q.blanks && q.blanks.length ? q.blanks : [{ id: "b1", width: 4 }];
         if (q.type === "number") bl = [bl[0]];
+        var dongOf = {};   // #154 luật 17: các ô cùng b.dong nằm chung một dòng ngang ("… giờ … phút", "… tấn … kg")
         bl.forEach(function (b) {
-          K.ans.appendChild(el("div.doc-line", b.before ? el("span.doc-txt", b.before) : null, D.cell(b.id, b.width || 3, b.cls), b.label ? el("span.doc-txt", b.label) : null));
+          var line = b.dong != null ? dongOf[b.dong] : null;
+          if (!line) { line = el("div.doc-line"); K.ans.appendChild(line); if (b.dong != null) dongOf[b.dong] = line; }
+          if (b.before) line.appendChild(el("span.doc-txt", b.before)); line.appendChild(D.cell(b.id, b.width || 3, b.cls)); if (b.label) line.appendChild(el("span.doc-txt", b.label));
         });
         inst = { getValue: function () { if (q.type === "number") return D.value(bl[0].id); var o = {}; bl.forEach(function (b) { o[b.id] = D.value(b.id); }); return o; },
           isComplete: function () { return bl.every(function (b) { return D.value(b.id) !== ""; }); } };
