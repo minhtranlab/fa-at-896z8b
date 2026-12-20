@@ -425,7 +425,7 @@
       var user = txt(t ? t.username : "", { autocapitalize: "none", autocorrect: "off", inputmode: "email" });
       var pass = txt("", { autocapitalize: "none", autocorrect: "off", placeholder: isNew ? "" : "Để trống = giữ mật khẩu cũ" });
       var typed = !isNew;
-      if (isNew) { user.addEventListener("input", function () { typed = !!user.value; }); name.addEventListener("input", function () { if (!typed) user.value = suggestUser(name.value); }); }
+      /* #157 (#98 mục 2): hộp Thêm giáo viên KHÔNG tự gợi ý tên đăng nhập – cô gõ tên đăng nhập */
       var role = t ? t.role : (preset === "admin" && ov.canManageAdmins ? "admin" : "teacher");
       var roleBox = el("div.chips.qroles");
       function drawRole() {

@@ -189,6 +189,7 @@
      ngay khi nhận đề (trước Play.preload) → không nút loa, không yêu cầu mạng tới mp3, cảnh đi đường lớp của đề (không đi đường lớp 1 vì có audio). */
   function voiceOk(t) {
     if (!t) return false;
+    if (/^DUYET-K[1T]-/i.test(String(t.id || ""))) return true;   /* #157: bài duyệt khuôn lớp 1 / tiền tiểu học (khối 90) vẫn có giọng đọc như đề thật */
     var g = Number(t.chang != null && t.chang !== "" ? t.chang : t.grade);
     if (isFinite(g) && g > 0) return g >= 10 ? g < 20 : g <= 1;
     var id = String(t.id || "");
@@ -940,6 +941,14 @@
     netCheck();   // #61: màn mới → vẽ dải theo trạng thái gửi hiện tại (không bật chỉ vì câu trước còn đang gửi)
     startPoll(APP_CONFIG.pollStudentMs); startTick();
     function submit(e) {
+      if (missing.length && !submit.ok) {   /* #157 (#98 mục 2): bài về nhà còn câu chưa làm → hỏi lại một lần "Còn n câu chưa làm, vẫn nộp?" */
+        var row = e.currentTarget.parentNode; UI.clear(row);
+        row.classList.add("ask-submit");
+        row.appendChild(el("p.check-sub.ask-msg", "Còn " + missing.length + " câu chưa làm, vẫn nộp?"));
+        row.appendChild(el("button.btn.review", { type: "button", on: { click: function () { go(missing[0], true); } } }, UI.icon("back"), "Làm tiếp"));
+        row.appendChild(el("button.btn.coral.big.submit", { type: "button", on: { click: function (ev) { submit.ok = true; submit(ev); } } }, UI.icon("flag"), "Vẫn nộp"));
+        return;
+      }
       e.currentTarget.disabled = true;
       S.finished = true; S.submittedAt = serverNow(); saveLocal();
       UI.call("finish", S.token, { reason: "self" }).then(function (r) { if (r && r.praise) { S.praise = r.praise; paintPraise(); } }, function (er) { if (UI.errCode(er) === "KICKED") onKicked(); });

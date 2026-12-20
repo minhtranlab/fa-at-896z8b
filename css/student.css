@@ -769,3 +769,5 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
   .ed-foot .rv-next { flex: 1; min-width: 0; max-width: 200px; min-height: 58px; font-size: 22px; padding: 0 12px; }
   .done-card .done-wait { font-size: 18px; }
 }
+/* #157 (#98 mục 2): hỏi lại trước khi nộp bài còn câu chưa làm */
+.row-btns .ask-msg { flex: 0 0 100%; text-align: center; margin: 0 0 4px; font-weight: 800; }

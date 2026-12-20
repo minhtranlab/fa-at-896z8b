@@ -283,7 +283,11 @@
       }, function () {});
     }
     paint();
-    every(function () { drop("cls:"); if (QL) QL.drop(); paint(); }, 30000);
+    /* #157 (#98 mục 2): trang chủ cô KHÔNG tải lại mỗi vài giây – giãn ≥ 60 s; tab ẩn thì thôi; quay lại tab (sau ≥ 60 s) thì tải ngay */
+    var lastPaint = Date.now(), paint0 = paint; paint = function () { lastPaint = Date.now(); return paint0.apply(null, arguments); };
+    every(function () { if (document.hidden || Date.now() - lastPaint < 55000) return; drop("cls:"); if (QL) QL.drop(); paint(); }, 60000);
+    var onVis = function () { if (!document.hidden && Date.now() - lastPaint >= 60000) { drop("cls:"); if (QL) QL.drop(); paint(); } };
+    document.addEventListener("visibilitychange", onVis); keyOff.push(function () { document.removeEventListener("visibilitychange", onVis); });
   }
 
   /* #62 (M26): ô lớp ở trang chủ (cô; thầy phụ trách / admin qua quan-ly.js) – tên, sĩ số, bài gần nhất; cả ô là link vào lớp. */
@@ -825,6 +829,43 @@
     }
     var fitT = 0, onRs = function () { clearTimeout(fitT); fitT = setTimeout(fitQ, 120); };
     window.addEventListener("resize", onRs); keyOff.push(function () { window.removeEventListener("resize", onRs); clearTimeout(fitT); });
+    /* #157 (#98 kiểu D): mỗi "nhóm" = một phần chấm → dãy ô số. ok=true/false chỉ tính khi withOk (đang Hiện đáp án); null = chưa tô màu */
+    function kdTxt(q, id) { var it = (q.items || []).concat(q.choices || []).filter(function (x) { return x.id === id; })[0]; return it ? (it.text || it.alt || id) : id; }
+    function kdSame(x, y) {
+      if (Array.isArray(x) || Array.isArray(y)) return JSON.stringify(x == null ? [] : x) === JSON.stringify(y == null ? [] : y);
+      if (x && y && typeof x === "object" && typeof y === "object") { var ks = Object.keys(x).concat(Object.keys(y)); return ks.every(function (k) { return kdSame(x[k], y[k]); }); }
+      return String(x == null ? "" : x).trim() === String(y == null ? "" : y).trim();
+    }
+    function kdGroups(q, key, v, withOk) {
+      var g0 = kdGroups0(q, key, v, withOk);
+      if (withOk && key && g0.some(function (g) { return g.ok === null; })) {   // nhóm chưa có đúng/sai riêng (số, chọn, kéo thả…) → tô theo cả câu
+        var alts = [key.answer].concat(key.accept || []), all = alts.some(function (k) { return kdSame(v, k) || (q.type === "tap" && Array.isArray(k) && Array.isArray(v) && k.slice().sort().join("|") === v.slice().sort().join("|")); });
+        g0.forEach(function (g) { if (g.ok === null) g.ok = all; });
+      }
+      return g0;
+    }
+    function kdGroups0(q, key, v, withOk) {
+      var a = key && key.answer, alts = [a].concat((key && key.accept) || []), t = q.type, tk = function (ok) { return withOk ? ok : null; };
+      if (v && typeof v === "object" && !Array.isArray(v) && t === "number") v = v[Object.keys(v)[0]];
+      if (t === "number") return [{ ok: null, cells: [v] }];
+      if (t === "column" && v && typeof v === "object") { var dOk = String(v.digits || "") === String(a && a.digits); return [{ ok: tk(dOk), cells: [v.digits] }].concat(q.column && q.column.remainder ? [{ ok: tk(dOk && String(v.rest || "") === String(a && a.rest)), cells: [v.rest] }] : []); }
+      if (t === "multi_number" && v && typeof v === "object") {
+        var parts = q.parts || [{ ids: (q.blanks || []).map(function (b) { return b.id; }) }], best = null;
+        alts.forEach(function (k) {
+          var r = parts.map(function (p) { return { ok: tk(p.ids.every(function (id) { return String(v[id] == null ? "" : v[id]) === String(k && k[id]); })), cells: p.ids.map(function (id) { return v[id]; }) }; });
+          var c = r.filter(function (x) { return x.ok === true; }).length; if (!best || c > best.c) best = { c: c, r: r };
+        });
+        return best ? best.r : [];
+      }
+      if (t === "drag_place" && v && typeof v === "object") {
+        var cell = function (sl) { var ids = v[sl.id] || []; return ids.length ? ids.map(function (i) { return kdTxt(q, i); }).join("") : ""; };
+        var L = (q.slots || []).filter(function (sl) { return !/^=/.test(sl.label || ""); }), R = (q.slots || []).filter(function (sl) { return /^=/.test(sl.label || ""); });
+        return [{ ok: null, cells: L.map(cell) }].concat(R.length ? [{ ok: null, cells: R.map(cell) }] : []);
+      }
+      if (Array.isArray(v)) return [{ ok: null, cells: v.map(function (i) { return kdTxt(q, i); }) }];
+      if (t === "tap" || t === "choice") return [{ ok: null, cells: [kdTxt(q, v)] }];
+      return [{ ok: null, cells: [fmt(q, v).replace(/\[\s*([^\]]*?)\s*\]/g, "$1")] }];
+    }
     function paintKids() {
       var on = !!(cur && kidsOpen);
       kbox.classList.toggle("hidden", !on); stage.classList.toggle("kopen", on); paintMenu();
@@ -840,9 +881,11 @@
         UI.clear(list);
         var shown = (rows || []).filter(function (x) { return x.joined || x.answered; });
         if (!shown.length) { list.appendChild(el("p.mut", "Chưa bạn nào vào phòng.")); fitQ(); return; }
-        shown.forEach(function (x) {   // theo tên – KHÔNG màu đúng / sai, không thứ tự đúng / sai
-          list.appendChild(el("div.karow", avatar(x.avatar, x.name, "sm"), el("b.kn", x.name),
-            el("span.kv" + (x.answered ? "" : ".none"), x.answered ? fmt(q.q, x.value).replace(/\[\s*([^\]]*?)\s*\]/g, "$1") : "chưa làm"), el("span.kt", x.answered && x.timeMs != null ? secs(x.timeMs) : "")));
+        shown.forEach(function (x) {   // #157 (#98 kiểu D): chỉ tên + ô số bạn điền; các phần cách xa, ô trống viền đứt; màu đúng/sai CHỈ khi bấm "Hiện đáp án"
+          if (!x.answered) { list.appendChild(el("div.kdr.chua", el("span.kdn", x.name), el("span.kdv", "chưa làm"))); return; }
+          list.appendChild(el("div.kdr", el("span.kdn", x.name), el("span.kchips", kdGroups(q.q, q.key, x.value, showAns).map(function (g) {
+            return el("span.kgrp", g.cells.map(function (c) { var e = c === "" || c == null; return el("span.ko" + (e ? ".trong" : g.ok === true ? ".ok" : g.ok === false ? ".sai" : ""), e ? "" : String(c)); }));
+          }))));
         });
         fitQ();
       }, function (e) { clearTimeout(t0); if (cur !== id) return; UI.clear(list); list.appendChild(el("p.err", errText(e))); fitQ(); });
@@ -888,7 +931,7 @@
       var cp = el("div.classpick.hidden", el("b", "Cả lớp ở câu này"), el("div.bar", el("i", { style: "width:" + (nOk / tot * 100) + "%;background:var(--c-green)" }), el("i", { style: "width:" + (nBad / tot * 100) + "%;background:var(--c-coral)" })),
         el("span", nOk + " bạn đúng · " + nBad + " bạn sai"));
       function paintAns() { cp.classList.toggle("hidden", !showAns); paintMenu(); paintHead(); }
-      curToggle = function () { showAns = !showAns; mountQ(); paintAns(); if (kidsOpen) fitQ(); };   // #82 (M30.7): nút Hiện đáp án ở menu dưới phải
+      curToggle = function () { showAns = !showAns; mountQ(); paintAns(); if (kidsOpen) paintKids(); };   // #82 (M30.7): nút Hiện đáp án ở menu dưới phải
       function mountQ() {
         if (inst && inst.destroy) try { inst.destroy(); } catch (e) {}
         var saved = showAns ? JSON.parse(JSON.stringify(q.key.answer == null ? null : q.key.answer)) : undefined;

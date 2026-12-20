@@ -34,7 +34,7 @@
   /* #58A: vài kind lớp 1 nằm chung file với kind "anh em" (dùng chung hình vẽ): story → phep_tinh.js (cảnh), so_sanh_n → so_sanh.js (cá sấu) */
   var FILE = { story: "phep_tinh", so_sanh_n: "so_sanh" };
   /* #150 (M68): mọi kind "l2_…" và "doc_…" (bố cục dọc, đề lớp 2) nằm chung một file js/play/l2.js – nạp 1 lần cho cả đề */
-  function fileOf(kind) { return FILE[kind] || (/^(l2|doc)_/.test(kind) ? "l2" : kind); }
+  function fileOf(kind) { return FILE[kind] || (/^(l2|l3|doc)_/.test(kind) ? "l2" : kind); }
   var FILES = {};
   function load(kind) {
     if (KINDS[kind]) return Promise.resolve(KINDS[kind]);
