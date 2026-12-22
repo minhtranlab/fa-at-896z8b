@@ -226,7 +226,7 @@
     var atHome = /^#?\/?$/.test(location.hash);   // #62 (M26): nút "Trang chủ" cạnh tên – về màn các lớp (bấm logo cũng vậy)
     /* #78: điện thoại – tên app ẩn (giữ logo, title/aria vẫn có tên), "Trang chủ" còn icon (≤ 410 px), mọi chữ 1 dòng (css/teacher.css "#78") */
     return el("header.top", el("a.logo", { href: "#/", title: APP_NAME, "aria-label": APP_NAME }, UI.svg(LOGO), el("span.appname", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
-      el("div.sp"), mucLop(atHome, "a.hlink.sec", "Lớp của tôi"), mucCongCu("a.hlink.sec.cc", "Công cụ dạy học"), mucGiaoAn("span.hlink.sec"),
+      el("div.sp"), mucLop(atHome, "a.hlink.sec", "Lớp của tôi"), mucCongCu("a.hlink.sec.cc", "Công cụ dạy học"), mucDe("a.hlink.sec", "Đề của tôi"), mucGiaoAn("span.hlink.sec"),
       el("span.who", G.user.name), el("button.lnk.out", { type: "button", on: { click: logout } }, "Đăng xuất"));
   }
   /* #160 (CHOT #158 – mẫu A): "Lớp của tôi · Công cụ dạy học · Giáo án (sắp có)" trên thanh trên; điện thoại (≤ 760 px) 3 mục thành hàng tab ngay dưới.
@@ -234,10 +234,27 @@
   function header() {
     var atHome = /^#?\/?$/.test(location.hash), f = document.createDocumentFragment(), khit = /^#?\/?(chua|tongket)\//.test(location.hash);
     var h = thanhTren(); f.appendChild(h);
-    if (!khit) { h.classList.add("withtabs"); f.appendChild(el("nav.tabs2", { "aria-label": "Mục chính" }, mucLop(atHome, "a", "Lớp của tôi"), mucCongCu("a.cc", "Công cụ"), mucGiaoAn("span"))); }
+    if (!khit) { h.classList.add("withtabs"); f.appendChild(el("nav.tabs2", { "aria-label": "Mục chính" }, mucLop(atHome, "a", "Lớp của tôi"), mucCongCu("a.cc", "Công cụ"), mucDe("a", "Đề"), mucGiaoAn("span"))); }
     return f;
   }
   function mucLop(on, tag, chu) { return el(tag + (on ? ".on" : ""), { href: "#/", title: "Lớp của tôi", "aria-current": on ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("luoi"), el("span.hl-t", chu)); }
+  /* #171 (CHOT #168): "Đề của tôi" – giáo viên tự tạo đề (js/tu-tao-de.js). Máy chủ chưa có 4.17 thì màn tự báo "chưa bật". */
+  function mucDe(tag, chu) { var on = /^#?\/?(de-cua-toi|tao-de|de-gv)/.test(location.hash); return el(tag + (on ? ".on" : ""), { href: "#/de-cua-toi", title: "Đề của tôi", "aria-current": on ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/de-cua-toi"); } } }, ic("sach"), el("span.hl-t", chu)); }
+  function showTuTao(man, id, goiY) {
+    var host = el("main.wrap.td-host"), boss = G.user && G.user.role !== "teacher";
+    page("tutao", [header(), host]);
+    if (!window.TuTaoDe) { host.appendChild(el("p", "Thiếu js/tu-tao-de.js")); return; }
+    var nav0 = NAV;
+    // lớp mặc định = khối của lớp đầu tiên giáo viên dạy (CHOT: "mặc định lớp đang dạy")
+    UI.call("listMyClasses", G.token).then(function (r) { var ds = Array.isArray(r) ? r : (r && (r.classes || r.lop)) || []; var c0 = ds.filter(function (c) { return c && c.grade; })[0]; return c0 ? String(c0.grade) : ""; }, function () { return ""; }).then(function (lop) {
+      if (nav0 !== NAV) return;
+      var ctx = { token: G.token, user: G.user, go: go, lop: lop || "2" };
+      if (man === "gv" && boss) return TuTaoDe.deGv(host, ctx);
+      if (man === "tao") return TuTaoDe.trinhTao(host, ctx, id && id !== "moi" ? id : null, goiY || null);
+      if (boss) host.appendChild(el("p", el("a", { href: "#/de-gv" }, "Đề giáo viên tạo (mọi giáo viên) ›")));
+      var h2 = el("div"); host.appendChild(h2); TuTaoDe.deCuaToi(h2, ctx);
+    });
+  }
   function mucGiaoAn(tag) { return el(tag + ".soon", { "aria-disabled": "true", title: "Giáo án – sắp có" }, ic("sach"), el("span.hl-t", "Giáo án"), el("span.soonpill", "sắp có")); }
   /* Máy chủ có Công cụ dạy học (Code.gs ≥ 4.16) chưa? Đọc `contract` của lượt warmUp mà store đã tự gọi khi trang mở (không gọi thêm).
      Chưa có → mục mờ + "chưa bật", bấm chỉ hiện lời nhắn. Hỏi không được (mạng) → để như bật, trang cong-cu.html tự báo. */
@@ -1654,6 +1671,9 @@
     if (p[0] === "tongket" && p[1]) return showSummary(p[1]);   // #82 (M30.9)
     if (p[0] === "ban" && p[1] && p[2]) return showProfile(p[1], p[2]);
     if (p[0] === "bao-cao" && p[1] && p[2]) return showReport(p[1], p[2]);   // #88
+    if (p[0] === "de-cua-toi") return showTuTao("de");   // #171
+    if (p[0] === "tao-de") return showTuTao("tao", p[1], qs.get("goi-y"));
+    if (p[0] === "de-gv") return showTuTao("gv");
     return showHome();
   }
   var SKEY = V4 ? "apptest.login.v4" : "apptest.gv", checking = null;

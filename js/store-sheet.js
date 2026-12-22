@@ -571,6 +571,19 @@
       /* 4.16 (#160): Công cụ dạy học – chỉ cô / thầy / admin. congCu(token) → bản đang dùng; congCu(token, {khuc, sha256Gz}) → {b64}. Máy chủ cũ: UNKNOWN_FN. */
       congCu: function (token, p) { return call("congCu", p ? [token, p] : [token], { tries: 3, timeout: 60000 }); },
       demCongCu: dem,
+      /* 4.17 (#171): giáo viên tự tạo đề (CHOT #168). Máy chủ cũ / chưa có SinhCau.gs → UNKNOWN_FN / TU_TAO_CHUA_BAT (màn báo "chưa bật").
+         Đọc: thử lại an toàn. Ghi (luuDe, xoaDe, datChiaSe, datQuyenGv): chỉ thử lại khi BUSY. */
+      tuTaoDeBat: function (token) { return call("tuTaoDeBat", [token], { tries: 2, timeout: 20000 }); },
+      kyNangGv: function (token) { return call("kyNangGv", [token], { tries: 3, timeout: 20000 }); },
+      cauMau: function (token, p) { return call("cauMau", [token, p], { tries: 3, timeout: 20000 }); },
+      deGoiY: function (token, p) { return call("deGoiY", [token, p], { tries: 3, timeout: 30000 }); },
+      luuDe: function (token, de) { return call("luuDe", [token, de], { onlyBusy: true, tries: 3, timeout: 40000 }); },
+      deCuaToi: function (token) { return call("deCuaToi", [token], { tries: 3, timeout: 20000 }); },
+      moDe: function (token, id) { return call("moDe", [token, id], { tries: 3, timeout: 30000 }); },
+      xoaDe: function (token, id) { return call("xoaDe", [token, id], { onlyBusy: true, tries: 3, timeout: 20000 }); },
+      deGvTatCa: function (token) { return call("deGvTatCa", [token], { tries: 3, timeout: 20000 }); },
+      datChiaSe: function (token, id, bat) { return call("datChiaSe", [token, id, !!bat], { onlyBusy: true, tries: 3, timeout: 20000 }); },
+      datQuyenGv: function (token, tid, q) { return call("datQuyenGv", [token, tid, q], { onlyBusy: true, tries: 3, timeout: 20000 }); },
       /* 4.16 khối C (#169 4b): đề thả vào Google Drive – CHỈ admin. {xem:true} → {bat, theoGio, luot, lichSu}; không có → quét ngay (có thể vài phút, không tự gửi lại). Máy chủ cũ: UNKNOWN_FN. */
       quetDrive: function (token, p) { return p && p.xem ? call("quetDrive", [token, { xem: true }], { tries: 2, timeout: 20000 }) : call("quetDrive", [token], { tries: 1, timeout: 330000 }); },
 
