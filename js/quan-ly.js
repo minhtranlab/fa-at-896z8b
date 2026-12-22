@@ -465,6 +465,7 @@
     document.body.classList.add("qboss");
     return overview(X).then(function (ov) {
       UI.clear(body);
+      if (ov.me && ov.me.role === "admin") driveNut(X, body);   // 4.16 khối C
       list.filter(function (c) { return c.openRoom; }).forEach(function (c) { body.appendChild(X.rejoinBand(c)); });
       var byId = {}; list.forEach(function (c) { byId[c.id] = c; });
       var used = {};
@@ -502,6 +503,51 @@
     if (!admins.length) rows.appendChild(el("p.mut.qempty", "Chưa có admin."));
     var add = el("button.gb.sm.qaddadm", { type: "button", on: { click: function () { teacherForm(X, null, "admin"); } } }, X.ic("plus"), "Thêm admin");
     return el("section.qblk.qadmblk", el("div.titlerow.qadmtitle", el("h2", "Admin"), el("span.mut", "xem + quản lý mọi lớp, giao bài về nhà · chỉ giáo viên phụ trách thêm / sửa"), el("div.sp"), add), rows);
+  }
+  /* ---------- 4.16 khối C (#169 4b): đề thả vào Google Drive – CHỈ admin ----------
+     Trang chủ hỏi máy chủ 1 lần (nhớ 1 phút): UNKNOWN_FN (máy chủ cũ) → không có nút; chưa bật → nút mờ "chưa bật"; đã bật → hộp có "Quét ngay" + kết quả từng đề. */
+  var DR = { luc: 0, p: null };
+  function driveTin(X) {
+    if (!DR.p || Date.now() - DR.luc > 60000) { DR.luc = Date.now(); DR.p = X.api("quetDrive", { xem: true }).then(null, function (e) { if (UI.errCode(e) !== "UNKNOWN_FN") DR.p = null; return null; }); }
+    return DR.p;
+  }
+  function driveNut(X, body) {
+    if (!window.Store || typeof Store.quetDrive !== "function") return;
+    driveTin(X).then(function (t) {
+      var hang = body.parentNode && body.parentNode.querySelector(".titlerow");
+      if (!t || !hang || hang.querySelector(".qdrive")) return;
+      hang.appendChild(el("button.gb.qdrive" + (t.bat ? "" : ".tat"), { type: "button", title: t.bat ? "Nạp đề từ Google Drive" : "Đề từ Drive – chưa bật", on: { click: function () { if (t.bat) driveHop(X); else UI.toast("Chưa bật nạp đề từ Google Drive", "warn"); } } },
+        "Đề từ Drive", t.bat ? null : el("span.soonpill", "chưa bật")));
+    });
+  }
+  var DR_TT = { nap: ["Đã nạp", ".ok"], loi: ["Lỗi", ".warn"], cho: ["Chờ", ".lop"] };
+  function driveDong(x, luc) {
+    var t = DR_TT[x.tt] || DR_TT.cho;
+    return el("li.qdrow", el("div.qdtop", el("code.qun", x.ma), el("span.pill" + t[1], t[0]), el("span.mut", [x.nCau ? x.nCau + " câu" : "", luc ? gio(luc) : ""].filter(Boolean).join(" · "))),
+      x.lyDo ? el("p.qdly", x.lyDo) : null, x.nguoi && x.tt !== "cho" ? el("p.qdng", x.nguoi) : null);
+  }
+  function gio(t) { var d = new Date(t), h = function (n) { return ("0" + n).slice(-2); }; return h(d.getHours()) + ":" + h(d.getMinutes()) + " " + h(d.getDate()) + "/" + h(d.getMonth() + 1); }
+  function driveHop(X) {
+    var than = el("div.qdbox", { "aria-live": "polite" }, el("p.loading", "Đang tải…")), er = el("p.err.qerr");
+    var nut = el("button.gb.primary.big.qdquet", { type: "button", on: { click: quet } }, "Quét ngay");
+    var v = X.sheet("Đề từ Google Drive", el("div.qdcuon", than, er), [nut]); v.querySelector(".sheet").classList.add("qsheet", "qdsheet");
+    function ve(t, kq) {
+      UI.clear(than);
+      var l = t.luot, cb = kq ? t.canhBao : l && l.canhBao, ls = (t.lichSu || []).filter(function (x) { return !kq || !l || x.luc < l.luc; });   // việc vừa quét đã hiện ở trên
+      if (cb) than.appendChild(el("p.qdcb", { role: "alert" }, cb));
+      if (kq) { than.appendChild(el("h3", "Vừa quét")); than.appendChild(kq.length ? el("ul.qdlist.qdmoi", kq.map(function (x) { return driveDong(x); })) : el("p.mut", cb ? "Chưa xem file nào." : "Không có file mới.")); }
+      else than.appendChild(el("p.mut", (l ? "Quét lần cuối " + gio(l.luc) + (l.cho ? " · " + l.cho + " đề đang chờ" : "") : "Chưa quét lần nào") + (t.theoGio ? " · tự quét mỗi giờ" : " · không tự quét")));
+      if (ls.length) { than.appendChild(el("h3", "Gần đây")); than.appendChild(el("ul.qdlist", ls.map(function (x) { return driveDong(x, x.luc); }))); }
+    }
+    function tai() { return X.api("quetDrive", { xem: true }).then(function (t) { if (v.isConnected) ve(t); }, function (e) { UI.clear(than); er.textContent = msg(e); }); }
+    function quet() {
+      er.textContent = ""; nut.disabled = true; nut.classList.add("busy"); nut.textContent = "Đang quét…";
+      X.api("quetDrive").then(function (t) { ve(t, t.kq || []); if ((t.kq || []).some(function (x) { return x.tt === "nap"; })) X.drop("tests:"); }, function (e) {
+        var c = UI.errCode(e);
+        er.textContent = c === "TIMEOUT" || c === "NETWORK" ? "Chưa nhận được kết quả. Máy chủ có thể vẫn đang quét, vài phút nữa mở lại hộp này để xem." : c === "DRIVE_CHUA_BAT" ? "Chưa bật nạp đề từ Google Drive." : /^(DANG_QUET|NO_DRIVE)$/.test(c) && e.message ? e.message : msg(e);
+      }).then(function () { nut.disabled = false; nut.classList.remove("busy"); nut.textContent = "Quét ngay"; });
+    }
+    tai();
   }
   function homeButtons(X) {
     return [el("button.gb", { type: "button", on: { click: function () { classForm(X, null); } } }, X.ic("plus"), "Thêm lớp"),

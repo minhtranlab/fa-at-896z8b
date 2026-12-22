@@ -45,14 +45,17 @@
   var HOME = false;
   /* #91 (Minh 15/12 15:04): bài TRÊN LỚP (cô host, có nút Kết thúc) – con KHÔNG tự nộp: làm xong → "Bạn đã làm xong · đợi cô kết thúc"
      + "Xem lại bài" (từ câu 1, SỬA ĐƯỢC, lưu như lúc làm) tới khi cô Kết thúc / hết giờ. Bài về nhà + Làm thử (không ai bấm Kết thúc) giữ Nộp bài. */
-  function inClass() { return !HOME && !PREVIEW; }
+  function inClass() { return !HOME && !PREVIEW && !rieng(); }
+  /* #166 (Code.gs 4.16, khối B): cô "Mở lại bài" cho bạn này. S.mo = {at, rieng}; rieng = phòng đã đóng, bạn có hạn riêng
+     → không còn ai bấm Kết thúc hộ, nên làm như bài về nhà: có nút Nộp bài, nộp xong ra màn khen. */
+  function rieng() { return !!(S.mo && S.mo.rieng); }
   /* #91: trò chơi chờ ("Ghép đôi bằng 10", "Tàu theo dãy số") + "Chơi lại cho vui" – TẮT bằng cờ (mã giữ lại; ý tưởng chép ở
      thiet-ke/y-tuong-tro-choi-lop-duoi.md cho các trò lớp dưới). Bật lại: APP_CONFIG.kidGames = true. */
   var KID_GAMES = !!(window.APP_CONFIG && APP_CONFIG.kidGames);
   function memStorage() { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; }
   var LS = PREVIEW ? memStorage() : window.localStorage, SS = PREVIEW ? memStorage() : window.sessionStorage;
   var S = { token: null, user: null, test: null, answers: {}, times: {}, idx: 0, maxIdx: 0, inst: null, phase: null, startsAt: null, endsAt: null,
-    endedAt: null, timing: null, skew: 0, finished: false, ended: false, praise: null, late: false, joinedAt: null, submittedAt: null, fsAsked: false };
+    endedAt: null, timing: null, skew: 0, finished: false, ended: false, praise: null, late: false, joinedAt: null, submittedAt: null, fsAsked: false, mo: null };
   var pollTimer = null, tickTimer = null, cdTimer = null, game = null, qShownAt = null, curQid = null, warmTimer = null;
 
   /* ---------- lời khen THEO SAO (🎨 #36, D50b + D51: Minh duyệt cả 10 câu; tiêu đề theo M22 #41: 3★ "Tuyệt vời!", 2★ "Giỏi lắm!", 1★ "Bạn đã cố gắng!"). {t} = tên. KHÔNG hiện số câu đúng, không câu nào sai. ----------
@@ -79,7 +82,7 @@
   function saveSession() { SS.setItem(sKey(), JSON.stringify({ token: S.token, user: S.user })); SS.setItem(CUR, JSON.stringify({ key: KEY, home: HOME })); }
   function dropSession() { SS.removeItem(sKey()); SS.removeItem(CUR); S.token = null; }
   function readSession() { try { return JSON.parse(SS.getItem(sKey()) || "null"); } catch (e) { return null; } }
-  function saveLocal() { if (!S.user) return; LS.setItem(pKey(), JSON.stringify({ answers: S.answers, times: S.times, idx: S.idx, maxIdx: S.maxIdx, finished: S.finished, submittedAt: S.submittedAt, reachedEnd: !!S.reachedEnd, review: !!S.review, atDone: !!S.atDone })); }
+  function saveLocal() { if (!S.user) return; LS.setItem(pKey(), JSON.stringify({ answers: S.answers, times: S.times, idx: S.idx, maxIdx: S.maxIdx, finished: S.finished, submittedAt: S.submittedAt, reachedEnd: !!S.reachedEnd, review: !!S.review, atDone: !!S.atDone, mo: S.mo ? S.mo.at : null })); }
 
   /* ---------- giờ máy chủ ---------- */
   function serverNow() { return Store.serverNow ? Store.serverNow() : Date.now() + S.skew; }
@@ -327,7 +330,10 @@
 
   /* ---------- #28 (D45) · ĐĂNG NHẬP chung (mọi vai trò) – máy nhớ (Store.savedLogin, "apptest.login.v4") ---------- */
   function acc() { try { return Store.savedLogin ? Store.savedLogin() : null; } catch (e) { return null; } }
+  /* #160: ?ve= – chưa đăng nhập mà bấm link công cụ trong giáo án → đăng nhập xong quay về ĐÚNG link đó. Chỉ nhận trang nội bộ cong-cu.html + tham số (không nhận địa chỉ nào khác). */
+  function veCongCu() { var v = Q.get("ve") || ""; return v.length <= 300 && /^cong-cu\.html(\?[\w=&.,%~+-]*)?$/.test(v) ? v : ""; }
   function goStaff() {   // giữ các tham số chạy thử (store / fast / may), bỏ phần còn lại
+    if (veCongCu()) { location.replace(veCongCu()); return; }
     var keep = new URLSearchParams(); ["store", "fast", "may"].forEach(function (k) { if (Q.get(k)) keep.set(k, Q.get(k)); });
     location.replace((APP_CONFIG.teacherUrl || "teacher.html") + (keep.toString() ? "?" + keep : ""));
   }
@@ -378,7 +384,7 @@
   function resetRoom() {
     S.token = null; S.test = null; S.answers = {}; S.times = {}; S.idx = 0; S.maxIdx = 0; S.phase = null; S.startsAt = null; S.endsAt = null; S.endedAt = null;
     S.timing = null; S.finished = false; S.ended = false; S.praise = null; S.late = false; S.submittedAt = null; S.fsAsked = false; S.crew = null; KEY = ""; HOME = false;
-    S.reachedEnd = false; S.fromCheck = false; S.praiseGaveUp = false; S.review = false; S.atDone = false; S.editAt = null; EDIT = null;
+    S.reachedEnd = false; S.fromCheck = false; S.praiseGaveUp = false; S.review = false; S.atDone = false; S.editAt = null; EDIT = null; S.mo = null;
   }
   function homeBtn() { return el("button.btn.yellow.big#to-hub", { type: "button", on: { click: function () { dropSession(); resetRoom(); showHub(); } } }, UI.svg(ICO.home, "ico"), "Trang của bạn"); }
   function logout() { var a = acc(); dropSession(); forgetLast(); resetRoom(); Promise.resolve(Store.logout ? Store.logout(a && a.token) : null).catch(function () {}); showLogin(); }
@@ -518,9 +524,13 @@
       S.test = s.test; S.user = { id: (s.user && s.user.id) || S.user.id, name: (s.user && s.user.name) || S.user.name, avatar: (s.user && s.user.avatar) || S.user.avatar || myAv() };
       setTiming(Object.assign({ now: s.now }, s.room));
       var local = readJSON(pKey()) || {}, prog = s.progress || {};
-      S.answers = Object.assign({}, local.answers || {}, prog.answers || {});
+      /* #169: cô mở lại bài → store đã gộp câu máy chủ có + câu trên máy còn gửi bù được. Câu chỉ có trên máy mà không gửi được (làm sau giờ…)
+         thì KHÔNG hiện là "đã làm", để con làm lại chứ không mất câu mà không biết. */
+      S.answers = prog.moLai && prog.moLai.khoa ? Object.assign({}, prog.answers || {}) : Object.assign({}, local.answers || {}, prog.answers || {});
       S.times = Object.assign({}, local.times || {}, prog.times || {});
       Object.keys(local.times || {}).forEach(function (k) { S.times[k] = Math.max(S.times[k] || 0, local.times[k]); });
+      S.mo = prog.moLai || null;
+      if (S.mo && local.mo !== S.mo.at) { local.finished = false; local.submittedAt = null; local.review = false; local.atDone = false; }   // #166: dấu "đã nộp" trên máy là của lần trước khi cô mở lại
       S.finished = !!prog.finished || !!prog.submitted || !!local.finished;
       S.submittedAt = local.submittedAt || null; S.reachedEnd = !!local.reachedEnd;
       S.review = !!local.review && inClass(); S.atDone = !!local.atDone && inClass();   // #91: tải lại trang lúc đang xem lại / ở màn "đã làm xong"
@@ -535,7 +545,7 @@
   }
   function route() {
     if (S.phase === "ended") return showEnd();
-    if (S.finished) return HOME ? showEnd() : showSubmitted();
+    if (S.finished) return HOME || rieng() ? showEnd() : showSubmitted();
     if (S.phase === "waiting") return HOME ? showHomeStart() : showWaiting();
     if (S.phase === "countdown" || (S.startsAt && serverNow() < S.startsAt)) { showWaiting(); return schedule(); }
     if (inClass() && S.atDone && S.reachedEnd) return showFinishCheck();   // #91
@@ -557,6 +567,7 @@
       setTiming(r);
       if (r.classmates) { S.crew = { list: r.classmates, nJoined: r.nJoined, nStudents: r.nStudents }; paintCrew(); }
       if (S.phase === "ended") return onEnded();
+      if (S.finished && moMoi(r)) return moLai();   // #166: đang ở màn "đã nộp" mà cô mở lại
       if (r.submitted && !S.finished) { S.finished = true; saveLocal(); }
       if (!HOME && S.startsAt) schedule();
     }, function (e) {
@@ -565,6 +576,22 @@
       if (c === "ROOM_CANCELLED") return onCancelled();   // #81 (M29): cô huỷ phòng lúc chờ → về ô gõ mã
       netCheck();   // #61: poll hỏng không phải lần gửi bài hỏng → dải chỉ theo hàng đợi gửi bài
     });
+  }
+  /* #166: lần mở lại MỚI (khác lần đang giữ – bạn vừa nộp lại mà lệnh nộp chưa tới máy chủ thì không tính là mở lần nữa) */
+  function moMoi(r) { return !!(r && r.moLai && !r.submitted && r.status === "running" && r.moLai.at !== (S.mo && S.mo.at)); }
+  function moLai() {
+    stopPoll(); RV = null; Voice.stop();
+    S.ended = false; S.finished = false; S.submittedAt = null; S.praise = null; S.praiseGaveUp = false; S.atDone = false; S.review = false; S.editAt = null;
+    showLoading(); UI.toast("Cô đã mở lại bài cho bạn", "good"); enter();
+  }
+  /* Màn khen: hỏi thưa (20 giây/lần, thôi sau 20 phút; quay lại tab thì hỏi ngay) xem cô có mở lại không. Lỗi / bị đẩy tên → im lặng, giữ màn khen. */
+  var MO_HOI = { ms: APP_CONFIG.pollMoLaiMs || 20000, den: 0 };
+  function hoiMoLai() {
+    if (!S.token || !document.body.classList.contains("s-done") || Date.now() > MO_HOI.den) return stopPoll();
+    if (document.hidden) return;
+    var t = S.token;
+    UI.call("poll", t, {}).then(function (r) { if (S.token === t && document.body.classList.contains("s-done") && moMoi(r)) { setTiming(r); moLai(); } },
+      function (e) { var c = UI.errCode(e); if (c === "KICKED" || c === "BAD_TOKEN") MO_HOI.den = 0; });
   }
   function stopPoll() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
   /* #95 (Code.gs 4.14): cờ "ĐÃ LÀM XONG" của bài TRÊN LỚP – để giáo viên thấy "Đã làm xong" / "Đang làm" và hộp Kết thúc chỉ đếm
@@ -770,6 +797,7 @@
     if (document.hidden) { if (curQid && qShownAt != null) { S.times[curQid] = (S.times[curQid] || 0) + Math.max(0, Date.now() - qShownAt); qShownAt = null; saveLocal(); } }
     else if (curQid && qShownAt == null) qShownAt = Date.now();
     if (inTest && S.token) UI.call("reportEvent", S.token, document.hidden ? "hidden" : "visible").catch(function () {});
+    if (!document.hidden && document.body.classList.contains("s-done")) hoiMoLai();   // #166
     if (!document.hidden && !HOME && S.token) schedule();       // quay lại tab lúc đang chờ / đếm → bắt kịp giờ máy chủ
   });
 
@@ -808,7 +836,7 @@
 
   function showQuestion() {
     if (S.ended) return showEnd();
-    if (S.finished) return HOME ? showEnd() : showSubmitted();
+    if (S.finished) return HOME || rieng() ? showEnd() : showSubmitted();
     var qs = S.test.questions, q = qs[S.idx];
     var EDITING = inClass() && S.review && S.reachedEnd;   // #91: đang "Xem lại bài" (sửa được)
     var stageInner = el("div.stage-inner");
@@ -952,7 +980,7 @@
       e.currentTarget.disabled = true;
       S.finished = true; S.submittedAt = serverNow(); saveLocal();
       UI.call("finish", S.token, { reason: "self" }).then(function (r) { if (r && r.praise) { S.praise = r.praise; paintPraise(); } }, function (er) { if (UI.errCode(er) === "KICKED") onKicked(); });
-      if (S.phase === "ended" || HOME || PREVIEW) showEnd(); else showSubmitted();
+      if (S.phase === "ended" || HOME || PREVIEW || rieng()) showEnd(); else showSubmitted();
     }
   }
 
@@ -1017,7 +1045,7 @@
   function closeAux() {
     RV = null; Voice.stop();
     if (S.ended || S.phase === "ended") return showEnd();
-    if (HOME || PREVIEW) return showEnd(true);
+    if (HOME || PREVIEW || rieng()) return showEnd(true);
     showSubmitted();
   }
   function auxJourney(idx, done, onGo) {
@@ -1227,7 +1255,7 @@
     var qs = S.test ? S.test.questions : [], nq = qs.length, na = 0;
     qs.forEach(function (q) { var v = S.answers[q.id]; if (v != null && v !== "" && !(Array.isArray(v) && !v.length)) na++; });
     var f = nq ? na / nq : 0, effort = na >= nq && nq ? "all" : f >= 0.7 ? "most" : f >= 0.3 ? "some" : "few";
-    var from = S.startsAt || (S.timing && S.timing.startedAt) || serverNow(), to = S.submittedAt || S.endedAt || serverNow();
+    var from = (rieng() && S.timing && S.timing.startedAt) || S.startsAt || (S.timing && S.timing.startedAt) || serverNow(), to = S.submittedAt || S.endedAt || serverNow();
     return { stars: effort === "all" || effort === "most" ? 3 : effort === "some" ? 2 : 1, effort: effort, nAnswered: na, nQuestions: nq,
       timeUsedMs: Math.max(0, Math.min(to - from, S.endsAt && from ? S.endsAt - from : Infinity)) };
   }
@@ -1280,7 +1308,8 @@
     }
     if (!PREVIEW && (!S.praise || S.praise.nCorrect == null)) ask(true);
     if (S.token && pendingN() && Store.flush) Store.flush();
-    if (UI.fullscreen.is()) setTimeout(function () { UI.fullscreen.exit(); }, 2500);
+    if (!PREVIEW && S.token) { if (again !== true) MO_HOI.den = Date.now() + 20 * 60e3; stopPoll(); pollTimer = setInterval(hoiMoLai, MO_HOI.ms); }   // #166
+    if (UI.fullscreen.is()) setTimeout(function () { if (document.body.classList.contains("s-done")) UI.fullscreen.exit(); }, 2500);
   }
 
   /* ---------- LÀM THỬ (thầy cô) ---------- */

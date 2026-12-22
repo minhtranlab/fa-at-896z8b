@@ -56,6 +56,7 @@
     ".play-doc .l2-ico svg{width:100%;height:100%}",
     ".play-doc .l2-ghep{position:relative;display:inline-block;width:2.2em;height:2.2em;flex:none}",
     ".play-doc .l2-ghep>.l2-ico{position:absolute;height:auto;aspect-ratio:1}",
+    ".play-doc .l2-ghep>.l2-ico svg{position:absolute;inset:0}",   // #169: Safari kéo giãn hình ghép (hộp bút lòi khỏi khung)
     /* tranh toán lời văn */
     ".l2-tranh{display:flex;align-items:flex-end;justify-content:center;gap:1.4em;padding:.55em 1.1em .45em;width:max-content;max-width:none}",
     ".l2-nhom{display:flex;flex-direction:column;align-items:center;gap:.2em}",

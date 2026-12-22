@@ -349,3 +349,20 @@
   .stage .c20-colscene.c20-framed > .c20-deco { display: flex; }   /* đt dọc: câu không bối cảnh vũ trụ vẫn có tranh (trên bảng đặt tính) */
 }
 @media (prefers-reduced-motion: reduce) { .c20-lapso-box .ls-slot.next .ls-box, .c20-lapso-box .ls-slot.pop { animation: none; } }
+
+/* ---------- #166 (M47) · đề L3: câu CHỈ CÓ PHÉP TÍNH – chữ và số to hơn (đặt tính; cửa khoá phép tính câu 15 L3-HK1, 10 / 14 / 15 DE4) ---------- */
+.c20-q15 .cards-choice .opt-text, .c20-lockq .opt-text { font-size: 1.9em; line-height: 1.1; }
+.c20-q15 .c20-gem, .c20-lockq .c20-gem { width: 1.9em; height: 1.9em; }
+.qview.c20.c20-tinh .q-text { font-size: 1.12em; }
+.c20.qtype-column:not(.c20-play) .col-grid .dg { font-size: calc(var(--cw) * .88); line-height: 1; }   /* khung giữ nguyên cỡ (cạnh bàn phím không còn chỗ), chỉ chữ số to lên */
+.c20.qtype-column:not(.c20-play) .div-layout .dg { font-size: calc(var(--cw) * .84); }
+.c20.qtype-column:not(.c20-play) .dcell.res, .c20.qtype-column:not(.c20-play) .dcell.rest { font-size: calc(var(--cw) * .84); }
+.c20.qtype-column:not(.c20-play) .q-text { font-size: 1.12em; }
+@media (min-width: 601px) and (orientation: portrait) {   /* iPad dọc: chữ gốc nhỏ (2,5% bề ngang) → phóng thêm */
+  .c20-q15 .cards-choice .opt-text, .c20-lockq .opt-text { font-size: 2.5em; } .c20-q15 .c20-gem, .c20-lockq .c20-gem { width: 2.6em; height: 2.6em; }
+  .qview.c20.c20-tinh .q-text, .c20.qtype-column:not(.c20-play) .q-text { font-size: 1.4em; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .c20.qtype-column:not(.c20-play) { --cw: clamp(42px, 12.6vw, 58px); }
+  .c20-q15 .cards-choice .opt-text, .c20-lockq .opt-text { font-size: 1.35em; } .c20-q15 .cards-choice .card-opt, .c20-lockq .cards-choice .card-opt { padding: .3em .1em; }
+}

@@ -412,8 +412,8 @@
       '<rect class="k-line2" x="110" y="126" width="420" height="34" rx="12"/><circle class="k-green" cx="170" cy="143" r="8"/><circle class="k-yel" cx="200" cy="143" r="8"/><circle class="k-cyan" cx="230" cy="143" r="8"/><rect class="k-panel2" x="300" y="134" width="190" height="18" rx="9"/></g>' +
       '<g class="door"><rect class="k-panel door-l" x="70" y="18" width="250" height="152" rx="10"/><rect class="k-panel door-r" x="320" y="18" width="250" height="152" rx="10"/>' +
       '<rect class="s-line2" fill="none" stroke-width="4" x="70" y="18" width="500" height="152" rx="10"/><line class="s-line2" x1="320" y1="18" x2="320" y2="170" stroke-width="4"/></g></g>' +
-      '<g class="lock"><rect class="k-paper c20-lock" x="150" y="44" width="340" height="80" rx="18"/>' + txt(320, 98, "6 × (15 − 8)", 44) +
-      '<circle class="k-line3 lock-led" cx="512" cy="84" r="10"/></g>', W, H, "c20-sc15");
+      '<g class="lock"><rect class="k-paper c20-lock" x="110" y="38" width="420" height="96" rx="20"/>' + txt(320, 108, "6 × (15 − 8)", 62) +   /* #166: phép tính to hơn (44 → 62) */
+      '<circle class="k-line3 lock-led" cx="549" cy="150" r="9"/></g>', W, H, "c20-sc15");
     var h = holder("c20-short"); fitInto(ctx, h, B);
     return { scene: el("div.c20-stack", h, cards), side: null, inst: inst };
   } };
@@ -520,14 +520,14 @@
     return function (ctx) {
       var host = el("div"), inst = typeAns(ctx, host), cards = host.querySelector(".cards");
       cards.querySelectorAll(".card-opt").forEach(function (b, i) { b.insertBefore(UI.svg(ART.crystal(["k-cyan", "k-green", "k-coral", "k-yel"][i % 4]), "c20-gem"), b.firstChild); });
-      var W = 640, H = 170, s = sky(W, H), clip = clipOf(s), fs = Math.min(44, Math.floor(600 / expr.length));
+      var W = 640, H = 170, s = sky(W, H), clip = clipOf(s), fs = Math.min(66, Math.floor((/^[\d\s()+−×:.]+$/.test(expr) ? 740 : 680) / expr.length));   // #166: phép tính to hơn (trước: tối đa 44)
       var B = Box(ctx, s +
         '<g clip-path="url(#' + clip + ')"><g class="cockpit"><rect class="k-panel" x="70" y="18" width="500" height="152" rx="10"/><rect class="k-sky" x="150" y="34" width="340" height="80" rx="40"/><circle class="k-coral" cx="420" cy="74" r="22"/><ellipse class="s-dim" fill="none" stroke-width="4" cx="420" cy="76" rx="38" ry="8"/>' +
         '<rect class="k-line2" x="110" y="126" width="420" height="34" rx="12"/><circle class="k-green" cx="170" cy="143" r="8"/><circle class="k-yel" cx="200" cy="143" r="8"/><circle class="k-cyan" cx="230" cy="143" r="8"/><rect class="k-panel2" x="300" y="134" width="190" height="18" rx="9"/></g>' +
         '<g class="door"><rect class="k-panel door-l" x="70" y="18" width="250" height="152" rx="10"/><rect class="k-panel door-r" x="320" y="18" width="250" height="152" rx="10"/>' +
         '<rect class="s-line2" fill="none" stroke-width="4" x="70" y="18" width="500" height="152" rx="10"/><line class="s-line2" x1="320" y1="18" x2="320" y2="170" stroke-width="4"/></g></g>' +
-        '<g class="lock"><rect class="k-paper c20-lock" x="' + (expr.length > 12 ? 110 : 150) + '" y="44" width="' + (expr.length > 12 ? 420 : 340) + '" height="80" rx="18"/>' + txt(320, Math.round(84 + fs * 0.36), expr, fs) +
-        '<circle class="k-line3 lock-led" cx="512" cy="84" r="10"/></g>', W, H, "c20-sc15");
+        '<g class="lock"><rect class="k-paper c20-lock" x="' + (expr.length > 12 ? 84 : 110) + '" y="38" width="' + (expr.length > 12 ? 472 : 420) + '" height="96" rx="20"/>' + txt(320, Math.round(86 + fs * 0.36), expr, fs) +
+        '<circle class="k-line3 lock-led" cx="549" cy="150" r="9"/></g>', W, H, "c20-sc15");
       var h = holder("c20-short"); fitInto(ctx, h, B);
       return { scene: el("div.c20-stack.c20-lockq", h, cards), side: null, inst: inst };
     };
@@ -683,6 +683,7 @@
       var R = S.make(ctx, A);
       inst = R.inst || A.inst;
       view.appendChild(el("div.c20-body" + (q.type === "number" ? ".num" : ""), R.scene, R.side || null));
+      if (view.querySelector(".c20-lock")) view.classList.add("c20-tinh");   // #166: câu chỉ có phép tính (cửa khoá) → chữ to hơn (canh.css)
     } catch (e) {   // đề đổi khác bản cảnh vẽ → bỏ cảnh, dùng cách hiện thường
       cleanup();
       if (window.console) console.warn("Canh: bỏ cảnh " + q.id + " – " + e.message);

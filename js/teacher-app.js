@@ -61,6 +61,9 @@
     pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
     help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17.2v.1" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
+    luoi: '<svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>',   // #160: 3 mục thanh trên (mẫu A)
+    bang: '<svg viewBox="0 0 24 24"><path d="M3.5 4.5h17v11h-17zM12 15.5V20M8 20h8M7.5 12l3-3.2 2.4 2.2 3.6-4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    sach: '<svg viewBox="0 0 24 24"><path d="M5 4.5h10.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10.5M9 8.5h6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6 9.5V20h12V9.5M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     wifi: '<svg viewBox="0 0 24 24"><path d="M3 8.5a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0M9 15.5a4.5 4.5 0 0 1 6 0M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z M14.5 6l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -156,6 +159,59 @@
     return V49P;
   }
   function when49(node) { if (V49 !== true) { node.classList.add("hidden"); has49().then(function (y) { node.classList.toggle("hidden", !y); }); } return node; }
+  /* ---------- #166 · MỞ LẠI BÀI cho một bạn (nộp nhầm, mất mạng) – Code.gs 4.16 khối B ----------
+     Nút chỉ hiện khi máy chủ có hàm moLaiBai (hỏi thử 1 lần với mã phòng giả, không ghi gì; chưa có → 5 phút sau mới hỏi lại). */
+  var MO = { co: null, luc: 0, p: null };
+  function coMoLai() {
+    if (MO.co === true || (MO.co === false && Date.now() - MO.luc < 300e3)) return Promise.resolve(MO.co);
+    try { if (sessionStorage.getItem("apptest.gv.molai") === "1") { MO.co = true; return Promise.resolve(true); } } catch (e) {}
+    if (!MO.p) MO.p = apiRaw("moLaiBai", "000000", "-").then(function () { return true; }, function (e) { return UI.errCode(e) === "ROOM_NOT_FOUND"; }).then(function (y) {
+      MO.p = null; MO.co = y; MO.luc = Date.now(); if (y) try { sessionStorage.setItem("apptest.gv.molai", "1"); } catch (e) {} return y; });
+    return MO.p;
+  }
+  function moDang(s) { return !!(s.moLai && s.moLai.dang); }
+  function moNut(code, rs, s, after) {   // null = bạn này không có gì để mở lại
+    if (moDang(s) || !(s.submitted || ((rs.status === "ended" || s.phase === "ended") && (s.joined || s.answered)))) return null;   // s.phase (bài về nhà): bạn hết giờ riêng mà máy mất mạng chưa nộp được
+    var b = el("button.gb.sm.monut", { type: "button", title: "Cho " + s.name + " làm tiếp bài này", on: { click: function () { moHop(code, rs, s, after); } } }, "Mở lại");
+    if (MO.co !== true) { b.classList.add("hidden"); coMoLai().then(function (y) { b.classList.toggle("hidden", !y); }); }
+    return b;
+  }
+  function moConLai(s, rs) { var den = s.moLai.den || s.endsAt || rs.endsAt; return den ? Math.max(1, Math.ceil((den - (typeof Store.serverNow === "function" ? Store.serverNow() : Date.now())) / 60000)) : null; }
+  function moNhan(s, rs) { var c = moConLai(s, rs); return el("span.st.molai", "Đang làm lại" + (c ? " · còn " + c + " phút" : "")); }
+  function moHop(code, rs, s, after) {
+    var n = rs.nQuestions || 20, home = rs.mode === "home", kt = home ? s.endsAt : rs.endsAt, now = rs.now || Date.now();
+    var dong = rs.status === "ended" || (home && (!kt || kt - now < 5 * 60e3));   // hết giờ rồi → bạn này có giờ riêng, cô chọn mấy phút
+    var phut = Math.max(5, Math.min(rs.minutes || 40, 60, s.moLai ? 5 : Math.ceil(((kt || 0) - (s.submittedAt || kt || 0)) / 60e3) || 5));
+    var yes = el("button.gb.primary.big.moyes", { type: "button", on: { click: function () {
+      yes.disabled = true; UI.clear(yes); yes.appendChild(document.createTextNode("Đang mở…"));
+      api("moLaiBai", code, s.id, dong ? { phut: phut, luc: now } : { luc: now }).then(function (r) {
+        v._close(); drop("rooms:"); drop("kids:"); drop("la:");
+        UI.toast(r.already ? s.name + " đang được làm lại rồi" : "Đã mở lại. Bảo " + s.name + (home ? " vào lại bài về nhà nhé." : " mở lại trang làm bài, hoặc gõ mã " + (rs.code || code) + "."), "good");
+        after();
+      }, function (e) {
+        v._close(); var c = UI.errCode(e);
+        if (c === "UNKNOWN_FN") { MO.co = false; MO.luc = Date.now(); try { sessionStorage.removeItem("apptest.gv.molai"); } catch (x) {} }
+        UI.toast({ UNKNOWN_FN: "Máy chủ chưa bật phần Mở lại bài.", CHUA_NOP: s.name + " đang làm bài, chưa cần mở lại.", QUA_HAN: "Bài đã đóng quá 7 ngày, không mở lại được.",
+          NOT_IN_ROOM: s.name + " chưa vào phòng nên chưa có bài để mở lại.", NOT_STARTED: s.name + " chưa bắt đầu làm bài." }[c] || errText(e), "warn");
+        after();
+      });
+    } } }, "Mở lại");
+    var v = sheet("Mở lại bài cho " + s.name + "?", el("div.mohop",
+      el("p", "Bạn làm tiếp từ bài đang có, " + (s.answered || 0) + "/" + n + " câu đã làm còn nguyên. Nộp lại thì điểm tính lại."),
+      el("p.mut", "Điểm bây giờ " + diem(scoreOf(s, rs)) + "/" + diem(maxOf(rs, n)) + " được ghi vào lịch sử."),
+      dong ? el("div.mophut", el("span.lbl", "Cho thêm"), stepper(phut, 1, 60, function (x) { phut = x; })) : el("p", home ? "Bạn làm tiếp trong thời gian còn lại của bạn." : "Bạn làm tiếp theo giờ chung của phòng."),
+      rs.status === "ended" && !home ? el("p.moluu", "Nếu lớp đã chữa bài chung thì bạn có thể đã biết đáp án.") : null),
+      [el("button.gb.big", { type: "button", on: { click: function () { v._close(); } } }, "Không"), yes]);
+  }
+  /* Trang kết quả tự làm mới 10 giây/lần khi có bạn đang làm lại; vẽ lại chỉ khi có gì đổi. */
+  function moTheoDoi(code, rs, veLai) {
+    if (!rs.students.some(moDang)) return;
+    var dau = function (r) { return JSON.stringify(r.students.map(function (s) { return [s.submitted, s.answered, s.score, s.moLai && [s.moLai.at, s.moLai.dang, moDang(s) && moConLai(s, r)]]; })); }, cu = dau(rs), ban = false;
+    var hen = every(function () {
+      if (document.hidden || ban || document.querySelector(".veil")) return;
+      ban = true; api("roomStatus", code).then(function (r) { ban = false; if (!r.students.some(moDang)) clearInterval(hen); if (dau(r) !== cu) { cu = dau(r); drop("rooms:"); drop("kids:"); veLai(); } }, function () { ban = false; });
+    }, APP_CONFIG.pollTeacherMs || 10000);
+  }
   var getTest = function (id) { return guard(cached("test:" + id, 3600e3, function () { return apiRaw("getTest", id); })); };
   var myClasses = function (tid) { return guard(cached("cls:" + (tid || ""), 15e3, function () { return apiRaw("listMyClasses", tid ? { teacherId: tid } : {}); })); };
   var roster = function () { return guard(cached("roster", 60e3, function () { return apiRaw("listClasses"); })); };
@@ -165,13 +221,39 @@
   var roomsOf = function (cid) { return guard(cached("rooms:" + cid, 15e3, function () { return apiRaw("listRooms", cid).then(function (l) { return (l || []).filter(hasWork); }); })); };
 
   /* ---------- khung trang ---------- */
-  function header() {
+  function thanhTren() {
     var r = ROLE_TAG[G.user.role] || ROLE_TAG.teacher;
     var atHome = /^#?\/?$/.test(location.hash);   // #62 (M26): nút "Trang chủ" cạnh tên – về màn các lớp (bấm logo cũng vậy)
     /* #78: điện thoại – tên app ẩn (giữ logo, title/aria vẫn có tên), "Trang chủ" còn icon (≤ 410 px), mọi chữ 1 dòng (css/teacher.css "#78") */
     return el("header.top", el("a.logo", { href: "#/", title: APP_NAME, "aria-label": APP_NAME }, UI.svg(LOGO), el("span.appname", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
-      el("div.sp"), el("a.hlink" + (atHome ? ".on" : ""), { href: "#/", title: "Trang chủ", "aria-current": atHome ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("home"), el("span.hl-t", "Trang chủ")),
+      el("div.sp"), mucLop(atHome, "a.hlink.sec", "Lớp của tôi"), mucCongCu("a.hlink.sec.cc", "Công cụ dạy học"), mucGiaoAn("span.hlink.sec"),
       el("span.who", G.user.name), el("button.lnk.out", { type: "button", on: { click: logout } }, "Đăng xuất"));
+  }
+  /* #160 (CHOT #158 – mẫu A): "Lớp của tôi · Công cụ dạy học · Giáo án (sắp có)" trên thanh trên; điện thoại (≤ 760 px) 3 mục thành hàng tab ngay dưới.
+     Màn chữa bài / tổng kết (khít chiều cao màn hình) không có hàng tab: điện thoại chỉ giữ nút "Lớp của tôi" như nút Trang chủ trước đây. */
+  function header() {
+    var atHome = /^#?\/?$/.test(location.hash), f = document.createDocumentFragment(), khit = /^#?\/?(chua|tongket)\//.test(location.hash);
+    var h = thanhTren(); f.appendChild(h);
+    if (!khit) { h.classList.add("withtabs"); f.appendChild(el("nav.tabs2", { "aria-label": "Mục chính" }, mucLop(atHome, "a", "Lớp của tôi"), mucCongCu("a.cc", "Công cụ"), mucGiaoAn("span"))); }
+    return f;
+  }
+  function mucLop(on, tag, chu) { return el(tag + (on ? ".on" : ""), { href: "#/", title: "Lớp của tôi", "aria-current": on ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("luoi"), el("span.hl-t", chu)); }
+  function mucGiaoAn(tag) { return el(tag + ".soon", { "aria-disabled": "true", title: "Giáo án – sắp có" }, ic("sach"), el("span.hl-t", "Giáo án"), el("span.soonpill", "sắp có")); }
+  /* Máy chủ có Công cụ dạy học (Code.gs ≥ 4.16) chưa? Đọc `contract` của lượt warmUp mà store đã tự gọi khi trang mở (không gọi thêm).
+     Chưa có → mục mờ + "chưa bật", bấm chỉ hiện lời nhắn. Hỏi không được (mạng) → để như bật, trang cong-cu.html tự báo. */
+  var CC = typeof Store.congCu === "function" && typeof Store.warmUp === "function" ? null : false;
+  if (CC === null) { try { Store.warmUp().then(function (r) {
+    var c = /^(\d+)\.(\d+)$/.exec(String((r && r.contract) || "")); if (!c) return;
+    CC = +c[1] > 4 || (+c[1] === 4 && +c[2] >= 16); Array.prototype.forEach.call(document.querySelectorAll(".top .cc, .tabs2 .cc"), veCC);
+  }, function () {}); } catch (e) {} }
+  function veCC(a) {
+    var tat = CC === false, p = a.querySelector(".soonpill"); a.classList.toggle("soon", tat);
+    if (tat) { a.removeAttribute("href"); a.setAttribute("role", "button"); a.tabIndex = 0; a.title = "Công cụ dạy học – chưa bật"; if (!p) a.appendChild(el("span.soonpill", "chưa bật")); }
+    else { a.href = "cong-cu.html"; a.title = "Công cụ dạy học"; if (p) p.remove(); }
+    return a;
+  }
+  function mucCongCu(tag, chu) {
+    return veCC(el(tag, { on: { click: function (e) { if (CC === false) { e.preventDefault(); UI.toast("Công cụ dạy học chưa bật", "warn"); } } } }, ic("bang"), el("span.hl-t", chu)));
   }
   function crumb(parts) {
     var c = el("div.crumb");
@@ -257,7 +339,7 @@
     var QL = boss && window.QuanLy && QuanLy.isBoss(G.user) ? QuanLy : null;   // #49 (D55): admin + thầy phụ trách – trang chủ xếp theo thầy cô
     var body = el("div", el("p.loading", "Đang tải…")), chips = el("div.chips");
     var sel = QL ? "" : LS.getItem("apptest.gv.teacher") || "";
-    page("t-home", [header(), el("main.wrap", el("div.titlerow", el("h1", boss ? "Tất cả các lớp" : "Các lớp"), QL ? [el("div.sp"), QL.homeButtons(X)] : null), boss && !QL ? chips : null, body)]);
+    page("t-home", [header(), el("main.wrap", el("div.titlerow", el("h1", boss ? "Tất cả các lớp" : "Lớp của tôi"), QL ? [el("div.sp"), QL.homeButtons(X)] : null), boss && !QL ? chips : null, body)]);
     function paint() {
       myClasses(sel).then(function (list) {
         if (QL) return QL.home(X, body, list).then(function () { list.forEach(function (c) { testsFor(c.id).catch(function () {}); }); },
@@ -531,8 +613,14 @@
     var rs = null, sk = 0, mode = null, startingAt = 0, V = {};
     var RKEY = "apptest.gv.showres." + code, showRes = false;   // #82 (M30.4): "Hiện kết quả" mặc định TẮT, nhớ theo phòng
     try { showRes = localStorage.getItem(RKEY) === "1"; } catch (e) {}
-    var peekK = null, peekInst = null;                           // #82 (M30.5): câu đang mở dưới bảng (chơi thử, không lưu)
-    keyOff.push(function () { if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {} peekInst = null; });
+    var peekK = null, peekInst = null, peekPen = null;           // #82 (M30.5): câu đang mở dưới bảng (chơi thử, không lưu) · #166: + bộ bút của màn chữa bài (nét chỉ nằm trên canvas máy này)
+    function peekBo() { if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {} peekInst = null; if (peekPen) peekPen.off(); peekPen = null; document.body.classList.remove("peek-to"); }
+    keyOff.push(peekBo);
+    (function () { function f(e) { if (e.key === "Escape" && document.body.classList.contains("peek-to")) peekTo(false); } document.addEventListener("keydown", f); keyOff.push(function () { document.removeEventListener("keydown", f); }); })();
+    function peekTo(on) {   // #166: câu phủ cả màn để cô hướng dẫn
+      document.body.classList.toggle("peek-to", on); var b = V.peek && V.peek.querySelector(".peekbig"); if (!b) return;
+      b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = on ? "Thu nhỏ" : "Phóng to";
+    }
     var strip = el("div"), titleRow = el("div.titlerow", el("h1", "…")), bar = el("section.hostbar"), body = el("div", el("p.loading", "Đang tải…"));
     var upd = el("span.upd", { title: "Làm mới", on: { click: function () { refresh(); } } }, "");
     page("t-room", [header(), strip, el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/"], ["…", ""]]), titleRow, bar, body)]);
@@ -665,12 +753,12 @@
         else if (!s.joined) stt = el("span.st.chua", "Chưa vào");
         else if (DW && s.doneWork) stt = el("span.st.xong", ic("ok"), "Đã làm xong");   // #95: con vẫn xem lại / sửa được tới khi Kết thúc
         else if (!s.online) stt = el("span.st.mat", ic("wifi"), "Mất mạng" + (s.lastSeen ? " · " + mmss(t - s.lastSeen).replace("'", " phút ").replace(/"$/, " giây") : ""));
-        else stt = el("span.st.lam", (DW ? "Đang làm · " : "") + "Câu " + (i0(s) + 1));   // #95: máy chủ 4.14 → "Đang làm · Câu N"
+        else stt = el("span.st.lam", (DW && !moDang(s) ? "Đang làm · " : "") + "Câu " + (i0(s) + 1));   // #95: máy chủ 4.14 → "Đang làm · Câu N"
         var lateM = s.joinedAt && st ? Math.round((s.joinedAt - st) / 60000) : 0;
         if (s.late) pills.push(el("span.pill.late", "vào muộn" + (lateM >= 1 ? " " + lateM + "'" : "")));
         if (!s.submitted && s.fullscreen === false) pills.push(el("span.st.fs", "⚠ thoát toàn màn hình"));
         var wrong = (s.answered || 0) - (s.correct || 0);
-        tb.appendChild(el("tr", el("td", el("div.who2", avatar(s.avatar, s.name, "sm"), el("a.ten", { href: "#/bai/" + code + "/" + s.id, target: "_blank", rel: "noopener" }, s.name))), el("td", el("div.stcell", stt, pills.length ? el("span", pills) : null)), cell,
+        tb.appendChild(el("tr", el("td", el("div.who2", avatar(s.avatar, s.name, "sm"), el("a.ten", { href: "#/bai/" + code + "/" + s.id, target: "_blank", rel: "noopener" }, s.name))), el("td", el("div.stcell", moDang(s) ? moNhan(s, rs) : null, stt, pills.length ? el("span", pills) : null, moNut(code, rs, s, refresh))), cell,
           showRes ? el("td.num", el("b", diem(scoreOf(s, rs))), el("span", "/" + diem(maxOf(rs, n)))) : null, showRes ? el("td.num.sai-n", wrong > 0 ? String(wrong) : "–") : null,
           el("td.tm", s.submitted && s.submittedAt && st ? "nộp lúc " + Math.max(1, Math.round((s.submittedAt - st) / 60000)) + "'" : s.timeMs ? mins(s.timeMs) : "–")));
       });
@@ -683,20 +771,21 @@
       if (!rs || !(k >= 0)) return;
       getTest(rs.testId).then(function (t) {
         var q = t.questions[k]; if (!q) return;
-        if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {}
+        var to = document.body.classList.contains("peek-to"); peekBo();   // sang câu khác → nét vẽ cũ mất
         peekK = k; UI.clear(V.peek); V.peek.classList.remove("hidden");
         var host = el("div.qhost");
         V.peek.appendChild(el("div.peekhead", el("b", "Câu " + (k + 1)), el("span.mut", "Làm mẫu cho các con – không lưu, không chấm"), el("div.sp"),
+          el("button.gb.sm.peekbig", { type: "button", "aria-pressed": "false", on: { click: function () { peekTo(!document.body.classList.contains("peek-to")); } } }, "Phóng to"),
           el("button.gb.sm.peekx", { type: "button", "aria-label": "Đóng câu", title: "Đóng", on: { click: closePeek } }, ic("x"))));
-        V.peek.appendChild(el("div.kid-q.peekq", host));
+        var pq = el("div.kid-q.peekq", host), pbar = el("div.peekpen"); V.peek.appendChild(pbar); V.peek.appendChild(pq);
+        peekPen = penBar(pq, pbar); if (to) peekTo(true);
         peekInst = (window.Canh && Canh.mount(q, host, undefined, {})) || QTypes.mount(q, host, undefined, {});
         paintSel();
         if (V.peek.scrollIntoView) try { V.peek.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
       }, toastErr);
     }
     function closePeek() {
-      if (peekInst && peekInst.destroy) try { peekInst.destroy(); } catch (e) {}
-      peekInst = null; peekK = null; UI.clear(V.peek); V.peek.classList.add("hidden"); paintSel();
+      peekBo(); peekK = null; UI.clear(V.peek); V.peek.classList.add("hidden"); paintSel();
     }
     function paintSel() { Array.prototype.forEach.call(V.tbl.querySelectorAll("th.qs i.h"), function (x) { x.classList.toggle("sel", Number(x.getAttribute("data-k")) === peekK); }); }
     function i0(s) { return Math.max(0, Math.min((rs.nQuestions || 20) - 1, s.current != null ? s.current : (s.answered || 0))); }
@@ -988,7 +1077,7 @@
 
   /* Bút 4 màu (D41: hồng neon · xanh chanh · vàng tươi; #92: + đen) – Bút ra bút; Tẩy = chạm nét nào xoá CẢ nét đó; Thùng rác (nút riêng, D50) = xoá hết;
      ✕ = tắt bút. Nét không lưu, đổi câu là mất. */
-  function penBar(stage) {
+  function penBar(stage, chua) {   // chua (#166): chỗ đặt thanh bút khi không để nổi trên câu
     var cv = el("canvas.ink"), ctx = cv.getContext("2d"), tool = null, cur = null, strokes = [];
     var cs = getComputedStyle(document.body);
     var COL = { pink: cs.getPropertyValue("--pen-pink").trim() || "#FF4FD8", lime: cs.getPropertyValue("--pen-lime").trim() || "#B8FF3C", yel: cs.getPropertyValue("--pen-yel").trim() || "#FFE14D",
@@ -1036,7 +1125,7 @@
         bar.appendChild(el("hr")); bar.appendChild(bX);
       }
     }
-    stage.appendChild(cv); stage.appendChild(bar); setTimeout(size, 0);
+    stage.appendChild(cv); (chua || stage).appendChild(bar); setTimeout(size, 0);
     var ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(stage);
     set(null);
     return { off: function () { if (ro) ro.disconnect(); strokes = []; ctx.clearRect(0, 0, cv.width, cv.height); } };
@@ -1050,7 +1139,9 @@
   function showSession(code) {
     var box = el("div", el("p.loading", "Đang tải…"));
     page("t-sess", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/"], ["Bài đã thi", ""]]), box)]);
-    Promise.all([api("roomStatus", code), api("reviewStats", code).catch(function () { return null; })]).then(function (r) {
+    (function tai(lai) { Promise.all([api("roomStatus", code), api("reviewStats", code).catch(function () { return null; })]).then(function (r) {
+      if (!lai) moTheoDoi(code, r[0], function () { tai(true); });
+      var lamLai = function () { clearAll(); tai(); };   // #166
       var rs = r[0], stats = r[1], n = rs.nQuestions || 20, st = rs.startsAt || rs.startedAt;
       var a = app.querySelectorAll(".crumb a"); a[1].textContent = rs.className || "Lớp"; a[1].href = "#/lop/" + rs.classId;
       app.querySelector(".crumb b").textContent = ddmm(st) + " · " + shortTitle(rs.testTitle);
@@ -1072,7 +1163,8 @@
       rs.students.forEach(function (s) {
         var joined = s.joined || s.answered, nr = s.notReached != null ? s.notReached : n - (s.answered || 0);
         var stt = !joined ? el("span.mut", "vắng") : s.submitted ? el("span.st.nop", "Đã nộp") : el("span.pill.late", "chưa làm tới " + nr + " câu");
-        var tdSt = slots[s.id] = el("td.bcst-td", stt);
+        if (moDang(s)) stt = moNhan(s, rs);   // #166
+        var tdSt = slots[s.id] = el("td.bcst-td", stt, " ", moNut(code, rs, s, lamLai));
         tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), tdSt, el("td", joined ? dotsOf(s.marks) : ""),
           el("td.r", joined ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(mx))] : el("span.mut", "–")), el("td.r.mut", joined ? mins(s.timeMs) : "–"),
           el("td.r", joined ? [el("a.lnk", { href: "#/bai/" + code + "/" + s.id }, "Xem bài"), BC_ON ? bcLink(code, s.id, ".ml") : null] : canAssign() ? el("a.lnk", { href: "#/lop/" + rs.classId + "/nha?ban=" + s.id }, "Giao bài về nhà") : null)));   // #88: + Báo cáo
@@ -1088,7 +1180,7 @@
         side.appendChild(ol);
       }
       box.appendChild(el("div.cols", el("div", el("table.t", el("thead", el("tr", el("th", "Học sinh"), el("th"), el("th", n + " câu"), el("th.r", "Điểm"), el("th.r", "Thời gian"), el("th"))), tb)), side));
-    }, onFail(box));
+    }, onFail(box)); })();
   }
 
   /* ---------- T12 bài của một bạn ---------- */
@@ -1108,6 +1200,8 @@
           el("div", el("span.lbl", "Thời gian"), el("b", mins(res.timeUsedMs || res.answers.reduce(function (x, a) { return x + (a.timeMs || 0); }, 0) || null))), el("div", el("span.lbl", "Nộp"), el("b", res.submitted ? (res.finishReason === "time" ? "hết giờ" : "tự nộp") : res.joined ? "chưa nộp" : "vắng")),
           nr > 0 && res.joined ? el("div", el("span.lbl", "Chưa làm tới"), el("b", nr + " câu")) : null, res.mode === "home" ? el("span.pill.home", "làm ở nhà") : null,
           el("div.sp"), BC_ON && (res.joined || res.nAnswered) ? when410(el("a.gb.bcnut", { href: "#/bao-cao/" + code + "/" + sid }, ic("pdf"), "Báo cáo")) : null));   // #88   // #62 (M26): bỏ "Bạn trước / Bạn sau" – đang xem bạn nào thì chỉ bạn đó
+        if (res.lichSuMo && res.lichSuMo.length) box.appendChild(el("div.lichsumo", el("b", "Đã mở lại " + res.lichSuMo.length + " lần"), res.lichSuMo.map(function (m) {   // #166
+          return el("span", (m.ten || "Giáo viên") + " mở " + hhmm(m.at) + " ngày " + ddmm(m.at) + ", trước đó " + diem(m.diem) + "/" + diem(m.toiDa) + " điểm (" + m.lam + " câu)" + (m.nopLuc ? ", nộp " + hhmm(m.nopLuc) : ", chưa nộp")); })));
         var tb = el("tbody"), mini = el("div.mini", el("p.qlbl", ""), el("div.qhost"));
         function preview(ans) {
           var q = Q[ans.qid]; mini.querySelector(".qlbl").textContent = "Câu " + (ans.index + 1) + " · bài của " + res.student.name;
@@ -1192,7 +1286,9 @@
   function showHomeResult(code) {
     var box = el("div", el("p.loading", "Đang tải…"));
     page("t-home-res", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/"], ["Bài về nhà", ""]]), box)]);
-    api("roomStatus", code).then(function (rs) {
+    (function tai(lai) { api("roomStatus", code).then(function (rs) {
+      if (!lai) moTheoDoi(code, rs, function () { tai(true); });
+      var lamLai = function () { clearAll(); tai(); };   // #166
       var n = rs.nQuestions || 20, open = rs.status !== "ended";
       var a = app.querySelectorAll(".crumb a"); a[1].textContent = rs.className || "Lớp"; a[1].href = "#/lop/" + rs.classId;
       var closeB = open && rs.canControl ? el("button.gb.danger", { type: "button", on: { click: function () {
@@ -1206,14 +1302,14 @@
         BC_ON && rs.students.some(function (s) { return s.startedAt || s.joined; }) ? bcClassButton(code) : null));   // #88: Xuất cả lớp
       var tb = el("tbody");
       rs.students.forEach(function (s) {
-        var started = s.startedAt || s.joined, stt = s.submitted ? el("span.st.nop", "Đã nộp") : started ? (open ? el("span.st", "Đang làm") : null) : el("span.st.chua", "Chưa làm");
-        var nr = s.notReached != null ? s.notReached : null;
-        tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), el("td", stt, nr && (s.submitted || !open) ? [" ", el("span.pill.late", "chưa làm tới " + nr + " câu")] : null),
+        var started = s.startedAt || s.joined, stt = s.submitted ? el("span.st.nop", "Đã nộp") : started ? (open ? (s.phase === "ended" ? el("span.st.hetgio", "Hết giờ, chưa nộp") : el("span.st", "Đang làm")) : null) : el("span.st.chua", "Chưa làm");
+        var nr = s.notReached != null ? s.notReached : null; if (moDang(s)) stt = moNhan(s, rs);
+        tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), el("td", stt, nr && (s.submitted || !open) ? [" ", el("span.pill.late", "chưa làm tới " + nr + " câu")] : null, " ", moNut(code, rs, s, lamLai)),
           el("td", started ? dotsOf(s.marks) : ""), el("td.r", started ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(maxOf(rs, n)))] : el("span.mut", "–")), el("td.r.mut", started ? mins(s.timeMs) : "–"),
           el("td.r", s.submittedAt ? el("span.mut", ddmm(s.submittedAt) + " " + hhmm(s.submittedAt)) : "", BC_ON && started ? bcLink(code, s.id, ".ml") : null)));   // #88: + Báo cáo
       });
       box.appendChild(el("table.t", el("thead", el("tr", el("th", "Học sinh"), el("th", "Trạng thái"), el("th", n + " câu"), el("th.r", "Điểm"), el("th.r", "Thời gian"), el("th.r", "Nộp lúc"))), tb));
-    }, onFail(box));
+    }, onFail(box)); })();
   }
 
   /* ---------- Hồ sơ một bạn (#24, D44c) ----------

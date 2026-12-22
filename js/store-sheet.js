@@ -35,6 +35,9 @@
    Bản 4.9 (#81): cancelRoom (huỷ phòng chưa Start – xoá sạch; token phòng cũ → ROOM_CANCELLED) · reviewAnswers (đáp án các bạn cho 1 câu).
    Bản 4.10 (#87): getReport / saveReport / markExported / getClassReport (báo cáo từng bạn, nhận xét lưu ở tab `reports`).
    Bản 4.11 (#89): saveStudents (nhiều học sinh MỘT lượt, ≤ 30 bạn; máy chủ cũ → UNKNOWN_FN, màn tự lưu từng bạn).
+   Bản 4.16 (#166): moLaiBai (cô mở lại bài cho một bạn) · finish gửi kèm at.
+   Bản 4.16 (#169 4b): quetDrive (đề thả vào Google Drive – admin).
+   Bản 4.16 (#160): congCu (tải Công cụ dạy học theo khúc) · demCongCu (đệm trên máy, tự xoá khi quên phiên).
    Bản 4.5 (#60, D64): deleteStudent – admin + thầy phụ trách xoá hẳn 1 học sinh ({check:true} = chỉ xem số bài + có đang trong phòng).
    Bản 4.1 (#32B + #33B, D46b + D47): trường mới tự có trong trả lời (avatar, classmates, nJoined, openRoom.autoCloseAt…) – store không cần đổi;
      thêm setAvatar(token, studentId, avatar) (admin / thầy phụ trách) + Store.AVATARS (16 id icon). */
@@ -60,7 +63,15 @@
 
     function url() { return opt.url || (root.APP_CONFIG && root.APP_CONFIG.sheetUrl) || ""; }
     function now() { return Date.now(); }
-    function clientAt() { var t = now(); lastClientAt = t > lastClientAt ? t : lastClientAt + 1; return lastClientAt; }
+    /* Dấu thứ tự của câu trả lời: theo GIỜ MÁY CHỦ (#169, đổi iPad có đồng hồ lệch vẫn đúng thứ tự), luôn tăng, kể cả sau khi tải lại trang. */
+    var ATKEY = "apptest.sheet.lastAt";
+    function clientAt() {
+      var t = now() + clockOffset;
+      if (!lastClientAt) { var cu = 0; try { cu = Number(LS.getItem(ATKEY)) || 0; } catch (e) {} if (cu < t + 120000) lastClientAt = cu; }
+      lastClientAt = t > lastClientAt ? t : lastClientAt + 1;
+      try { LS.setItem(ATKEY, String(lastClientAt)); } catch (e) {}
+      return lastClientAt;
+    }
     function err(code, message) { var e = new Error(message || code); e.code = code; return e; }
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -164,6 +175,40 @@
         qWrite(q);
       }
     }
+    /* #169: câu máy chủ KHÔNG nhận vì phòng đã đóng / đã nộp / máy khác vào thay. Giữ riêng trên máy theo bạn + phòng (8 ngày), không gửi.
+       Chỉ khi cô mở lại bài (getSession có progress.moLai) mới xét gửi bù, với đúng giờ bấm Xong cũ – xem noiMoLai. */
+    var BKEY = "apptest.sheet.cho-mo.v1", GIU = { ROOM_ENDED: 1, SUBMITTED: 1, KICKED: 1 }, vuaLuu = {};
+    function bRead() { try { return JSON.parse(LS.getItem(BKEY) || "{}") || {}; } catch (e) { return {}; } }
+    function bWrite(o) { try { if (Object.keys(o).length) LS.setItem(BKEY, JSON.stringify(o)); else LS.removeItem(BKEY); } catch (e) {} }
+    function giuCau(token, items, e) {
+      var o = ownerOf(token), ks = Object.keys(items || {}); if (!o || !e || !GIU[e.code] || !ks.length) return;
+      var kho = bRead(), k = o.user + "|" + o.room, b = kho[k] || (kho[k] = { items: {} });
+      Object.keys(kho).forEach(function (x) { if (x !== k && !(now() - kho[x].luc < 8 * 864e5)) delete kho[x]; });
+      ks.forEach(function (q) { if (!b.items[q] || b.items[q].clientAt < items[q].clientAt) b.items[q] = items[q]; });
+      b.luc = now(); bWrite(kho);
+    }
+    function daLuu(token, qid, it) { (vuaLuu[token] || (vuaLuu[token] = {}))[qid] = { value: it.value, clientAt: it.clientAt }; }
+    function mot(qid, it) { var o = {}; o[qid] = it; return o; }
+    /* Cô đã mở lại: bài con thấy phải đúng bằng bài máy chủ có hoặc sắp có. Câu trên máy (hàng đợi + câu bị trả về) chỉ gửi khi MỚI HƠN bản
+       trên máy chủ và KHÔNG bấm Xong trong quãng bài đang khoá. Máy chủ tự xét lại y như vậy. */
+    function noiMoLai(token, prog) {
+      var m = prog.moLai, q = qRead(), b = q[token], items = (b && b.items) || {}, o = ownerOf(token), kho = bRead(), k = o ? o.user + "|" + o.room : "", cu = kho[k];
+      if (cu) {
+        Object.keys(cu.items || {}).forEach(function (x) { if (!items[x] || items[x].clientAt < cu.items[x].clientAt) { items[x] = cu.items[x]; items[x].current = null; } });
+        delete kho[k]; bWrite(kho);
+      }
+      Object.keys(items).forEach(function (x) {
+        var it = items[x], khoa = m.khoa.some(function (r) { return it.doneAt > r[0] && it.doneAt < r[1]; });
+        if (khoa || it.clientAt <= (m.luc[x] || 0)) delete items[x];
+      });
+      if (Object.keys(items).length) {
+        if (!b) b = q[token] = {};
+        b.items = items; if (o) { b.user = o.user; b.room = o.room; }
+      } else if (b) { b.items = {}; if (!b.finish) delete q[token]; }
+      qWrite(q);
+      Object.keys(vuaLuu[token] || {}).forEach(function (x) { var v = vuaLuu[token][x]; if (v.clientAt > (m.luc[x] || 0)) prog.answers[x] = v.value; });   // vừa gửi xong trong lúc chờ getSession
+      if (Object.keys(items).length) flushToken(token).then(function () { return flushToken(token); }).catch(function () {});
+    }
     /* Gửi hết hàng đợi của 1 token, lần lượt từng câu (mỗi token chỉ 1 lượt gửi một lúc). */
     function flushToken(token) {
       if (flushing[token]) return flushing[token];
@@ -185,15 +230,17 @@
         if (typeof it.timeMs === "number") meta.timeMs = it.timeMs;
         if (typeof it.doneAt === "number") meta.doneAt = it.doneAt;   // 3.1: giờ bấm Xong (giờ máy chủ)
         return call("saveAnswer", [token, qid, it.value, meta], { tries: 1 })
-          .then(function () { dequeue(token, qid, it.clientAt); return loop(); }, function (e) {
+          .then(function () { daLuu(token, qid, it); dequeue(token, qid, it.clientAt); return loop(); }, function (e) {
             if (RETRYABLE[e.code]) throw e;                // mạng: giữ lại, lần sau gửi tiếp
             if (e.code === "BAD_TOKEN") throw e;           // giữ lại: đăng nhập lại sẽ chuyển sang token mới
             if (e.code === "KICKED") {                     // máy khác vừa vào tên này: token này hết dùng → bỏ cả hàng đợi của nó
               var qk = qRead(), bk = qk[token] || { items: {} };
               Object.keys(bk.items || {}).forEach(function (k) { rejected[token + "|" + k + "|" + bk.items[k].clientAt] = e; });
+              giuCau(token, bk.items, e);
               delete qk[token]; qWrite(qk);
               throw e;
             }
+            giuCau(token, mot(qid, it), e);
             rejected[token + "|" + qid + "|" + it.clientAt] = e;
             dequeue(token, qid, it.clientAt);              // lỗi hẳn (đã nộp, phòng đóng quá 3 phút, câu không có…): bỏ, gửi câu khác
             return loop();
@@ -221,7 +268,8 @@
         list.forEach(function (x) {
           var r = by[x.qid];
           if (!r) return;                                          // máy chủ cắt bớt → lần sau gửi tiếp
-          if (!r.ok) rejected[token + "|" + x.qid + "|" + x.clientAt] = Object.assign(err(r.error.code, r.error.message), { detail: r.error.detail });
+          if (!r.ok) { rejected[token + "|" + x.qid + "|" + x.clientAt] = Object.assign(err(r.error.code, r.error.message), { detail: r.error.detail }); giuCau(token, mot(x.qid, b.items[x.qid]), r.error); }
+          else daLuu(token, x.qid, x);
           dequeue(token, x.qid, x.clientAt);
         });
       }, function (e) {
@@ -230,9 +278,11 @@
         if (e.code === "KICKED") {
           var qk = qRead(), bk = qk[token] || { items: {} };
           Object.keys(bk.items || {}).forEach(function (k) { rejected[token + "|" + k + "|" + bk.items[k].clientAt] = e; });
+          giuCau(token, bk.items, e);
           delete qk[token]; qWrite(qk);
           throw e;
         }
+        giuCau(token, b.items, e);
         list.forEach(function (x) { rejected[token + "|" + x.qid + "|" + x.clientAt] = e; dequeue(token, x.qid, x.clientAt); });   // lỗi cả lượt (NOT_STARTED, ROOM_ENDED…): bỏ
       });
     }
@@ -301,7 +351,40 @@
       if (o.expiresAt && now() + clockOffset >= o.expiresAt) { forgetLogin(); return null; }
       return o;
     }
-    function forgetLogin() { try { LS.removeItem(LKEY); } catch (e) {} }
+    function forgetLogin() { try { LS.removeItem(LKEY); } catch (e) {} demXoa(); }
+
+    /* ---------- bản 4.16 (#160): đệm Công cụ dạy học trên máy cô (IndexedDB "testhub-cong-cu") – chỉ bản NÉN + phiên bản, dùng lại khi máy chủ xác nhận.
+       Quên phiên (đăng xuất, hết hạn, BAD_TOKEN) → xoá. Cờ DEM ở localStorage: trang chuyển đi trước khi xoá xong thì trang sau (đăng nhập) xoá nốt. ---------- */
+    var DEM = "apptest.congcu.dem";
+    function demDb() {
+      return new Promise(function (ok, no) {
+        var IDB = root.indexedDB; if (!IDB) return no(err("NO_IDB"));
+        var r = IDB.open("testhub-cong-cu", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("ban"); };
+        r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; r.onblocked = function () { no(err("NO_IDB")); };
+      });
+    }
+    function demLam(mode, viec) {
+      return demDb().then(function (db) {
+        return new Promise(function (ok, no) {
+          var t = db.transaction("ban", mode), q = viec(t.objectStore("ban"));
+          t.oncomplete = function () { db.close(); ok(q && q.result); };
+          t.onerror = t.onabort = function () { db.close(); no(t.error || err("NO_IDB")); };
+        });
+      });
+    }
+    function demCo() { try { return LS.getItem(DEM) === "1"; } catch (e) { return false; } }
+    function demXoa() {
+      if (!demCo()) return Promise.resolve();
+      return demLam("readwrite", function (s) { return s.clear(); }).then(function () { if (!savedRaw()) LS.removeItem(DEM); }).catch(function () {});
+    }
+    function savedRaw() { try { return LS.getItem(LKEY); } catch (e) { return null; } }
+    var dem = {
+      doc: function () { return demCo() ? demLam("readonly", function (s) { return s.get("nay"); }).catch(function () { return null; }) : Promise.resolve(null); },
+      ghi: function (o) { try { LS.setItem(DEM, "1"); } catch (e) { return Promise.resolve(); } return demLam("readwrite", function (s) { return s.put(o, "nay"); }).catch(function () {}).then(function () { if (!savedRaw()) return demXoa(); }); },
+      xoa: demXoa
+    };
+    if (demCo() && !savedLogin()) demXoa();
 
     /* ---------- các hàm theo hợp đồng ---------- */
     var staff = function (fn) { return function () { return call(fn, Array.prototype.slice.call(arguments), { tries: 3 }); }; };
@@ -376,9 +459,14 @@
       getSession: function (token) {
         flushToken(token).catch(function () {});
         return call("getSession", [token], { tries: 4 }).then(function (s) {
+          if (s && s.progress && s.progress.moLai && s.progress.moLai.khoa && s.progress.moLai.luc) noiMoLai(token, s.progress);   // #169
           // câu chưa gửi được (đang nằm trong hàng đợi) mới hơn bản trên máy chủ → hiện bản trên máy
           var b = qRead()[token];
           if (b && b.items && s && s.progress) Object.keys(b.items).forEach(function (k) { s.progress.answers[k] = b.items[k].value; });
+          if (b && b.finish && s && s.progress && s.progress.moLai && !(((b.finishInfo || {}).at || 0) > s.progress.moLai.at)) {   // #166: cô đã mở lại sau lần bấm nộp đó
+            var q2 = qRead(); if (q2[token]) { q2[token].finish = false; if (!Object.keys(q2[token].items || {}).length) delete q2[token]; qWrite(q2); }
+            b.finish = false;
+          }
           if (b && b.finish && s && s.progress) { s.progress.submitted = true; s.progress.finished = true; }   // đã bấm Nộp, chưa gửi được
           return s;
         });
@@ -403,7 +491,7 @@
 
       finish: function (token, info) {
         var q = qRead(); var b = q[token] || (q[token] = { items: {} }); b.finish = true;
-        b.finishInfo = { reason: info && info.reason === "time" ? "time" : "self" };
+        b.finishInfo = { reason: info && info.reason === "time" ? "time" : "self", at: now() + clockOffset };   // at (#166): lệnh nộp kẹt trong máy từ trước lúc cô mở lại bài → máy chủ bỏ qua
         var o = ownerOf(token); if (o) { b.user = o.user; b.room = o.room; }
         qWrite(q);
         return flushToken(token).then(function () {
@@ -421,7 +509,7 @@
           if (activePending() > 0 && !flushing[token]) { waitIdx = 0; flushAll(); }
           return r;
         }, function (e) {
-          if (e.code === "KICKED") { var q = qRead(); if (q[token]) { delete q[token]; qWrite(q); } }
+          if (e.code === "KICKED") { var q = qRead(); if (q[token]) { giuCau(token, q[token].items, e); delete q[token]; qWrite(q); } }
           throw e;
         });
       },
@@ -480,6 +568,11 @@
       studentAnswers: staff("studentAnswers"),
       exportRoom: function (token, code) { return call("exportRoom", [token, code], { tries: 3, timeout: 60000 }); },
       getTest: staff("getTest"),
+      /* 4.16 (#160): Công cụ dạy học – chỉ cô / thầy / admin. congCu(token) → bản đang dùng; congCu(token, {khuc, sha256Gz}) → {b64}. Máy chủ cũ: UNKNOWN_FN. */
+      congCu: function (token, p) { return call("congCu", p ? [token, p] : [token], { tries: 3, timeout: 60000 }); },
+      demCongCu: dem,
+      /* 4.16 khối C (#169 4b): đề thả vào Google Drive – CHỈ admin. {xem:true} → {bat, theoGio, luot, lichSu}; không có → quét ngay (có thể vài phút, không tự gửi lại). Máy chủ cũ: UNKNOWN_FN. */
+      quetDrive: function (token, p) { return p && p.xem ? call("quetDrive", [token, { xem: true }], { tries: 2, timeout: 20000 }) : call("quetDrive", [token], { tries: 1, timeout: 330000 }); },
 
       /* 4.3 (#49, D55): admin + thầy phụ trách quản lý lớp, thầy cô, học sinh (cô: NOT_ALLOWED). Đọc: thử lại an toàn.
          Ghi: chỉ thử lại khi chắc máy chủ CHƯA làm (BUSY) – khỏi thêm 2 lần. Mật khẩu học sinh CHỈ có trong manageClass – store không lưu gì xuống máy. */
@@ -495,6 +588,8 @@
       deleteStudent: function (token, p) { p = typeof p === "string" ? { id: p } : (p || {}); return call("deleteStudent", [token, p], p.check ? { tries: 3, timeout: 30000 } : { tries: 3, onlyBusy: true, timeout: 45000 }); },
       /* 4.9 (#81): huỷ phòng chưa Start (xoá sạch) – gọi lại không sao (already) · câu trả lời của mọi bạn cho 1 câu (chữa bài, không đúng/sai) */
       cancelRoom: function (token, code) { return call("cancelRoom", [token, code], { tries: 3, timeout: 45000 }); },
+      /* 4.16 khối B (#166): cô mở lại bài cho 1 bạn – {phut, luc}; luc = roomStatus.now lúc vẽ nút → gửi lại / bấm 2 lần chỉ mở 1 lần. Máy chủ cũ: UNKNOWN_FN. */
+      moLaiBai: function (token, code, studentId, o) { return call("moLaiBai", [token, code, studentId, o || {}], { tries: 3, timeout: 30000 }); },
       reviewAnswers: function (token, code, qid) { return call("reviewAnswers", [token, code, qid], { tries: 3, timeout: 30000 }); },
       /* 4.10 (#87, plan Báo cáo mục C): báo cáo từng bạn. Đọc → thử lại an toàn; Lưu = ghi đè cả dòng (gửi lại không sao); markExported chỉ ghi giờ xuất. */
       getReport: function (token, code, studentId) { return call("getReport", [token, code, studentId], { tries: 3, timeout: 30000 }); },

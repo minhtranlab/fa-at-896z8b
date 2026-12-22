@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Công cụ dạy học</title>
+<!-- #160: trang này KHÔNG chứa công cụ. js/cong-cu.js hỏi máy chủ bằng phiên của thầy cô, tải về rồi thay cả trang (giữ ?lop=&bai=&dang=&vd=&bang=). -->
+<link rel="stylesheet" href="css/theme-c.css?v=mxyglafs">
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--gv-bg); color: var(--gv-ink); font: 18px/1.5 var(--f-gv); }
+.o { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 32px 28px; text-align: center; background: var(--gv-card); border: 1px solid var(--gv-rule); border-radius: 22px; }
+.o h1 { margin: 0 0 6px; font: 800 24px/1.25 var(--f-gv-h); letter-spacing: -.02em; }
+.o p { margin: 0 0 18px; color: var(--gv-muted); }
+.o .vach { height: 8px; border-radius: 4px; background: var(--gv-rule-2); overflow: hidden; }
+.o .vach i { display: block; height: 100%; width: 4%; border-radius: 4px; background: var(--gv-accent); transition: width .3s; }
+.o a, .o button { display: inline-flex; align-items: center; min-height: 46px; margin: 4px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--gv-rule); background: var(--gv-card); color: var(--gv-accent); font: 700 17px var(--f-gv); text-decoration: none; cursor: pointer; }
+.o .chinh { background: var(--gv-accent); border-color: var(--gv-accent); color: var(--c-white); }
+</style>
+</head>
+<body>
+<div class="o" id="o" role="status" aria-live="polite"><h1>Đang mở Công cụ dạy học…</h1><p id="dong">&nbsp;</p><div class="vach"><i id="vach"></i></div></div>
+<script src="js/config.js?v=mxyglafs"></script>
+<script src="js/store-sheet.js?v=mxyglafs"></script>
+<script src="js/cong-cu.js?v=mxyglafs"></script>
+</body>
+</html>
