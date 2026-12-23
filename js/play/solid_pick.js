@@ -32,12 +32,12 @@
       K.style("solid_pick", CSS);
       var svg = K.svg, el = K.el, q = K.q;
       var list = (q.choices || []).map(function (c) { return { id: c.id, kind: kindOf(c.svg) }; });
-      if (list.length !== 4 || list.some(function (c) { return !c.kind; })) throw new Error("solid_pick: cần 4 hình có data-kind");
+      if (list.length < 3 || list.length > 4 || list.some(function (c) { return !c.kind; })) throw new Error("solid_pick: cần 3–4 hình có data-kind");   /* #174: Mức 1 có 3 hình (trước rơi về bản cũ) – hình thứ 3 nằm giữa hàng dưới */
       el("rect", { x: 0, y: 0, width: W, height: H, fill: "#FBFAFF", "data-bg": "1" }, svg);
       var ly = el("g", { "data-ov": "khoi" }, svg);
       var sel = null, touched = false, t0 = 0, spin = 0;
       var cells = list.map(function (c, i) {
-        var cx = 150 + (i % 2) * 300, cy = 216 + Math.floor(i / 2) * 260;
+        var cx = list.length === 3 && i === 2 ? 300 : 150 + (i % 2) * 300, cy = 216 + Math.floor(i / 2) * 260;
         var s = c.kind === "cau" ? null : c.kind === "lapphuong" ? solid(60, 60, 60, "#FCB515") : c.kind === "hopcn" ? solid(88, 46, 40, "#58B592")
           : c.kind === "vuong" ? solid(62, 62, 2, "#6FD3FF") : solid(85, 48, 2, "#FF7A59");
         var o = { id: c.id, kind: c.kind, cx: cx, cy: cy, s: s, g0: null };

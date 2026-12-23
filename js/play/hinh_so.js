@@ -20,7 +20,9 @@
     ".play-hinh-so .hs-ic svg{position:absolute;inset:0;width:100%;height:100%}" +
     ".play-hinh-so .hs-ic b{position:absolute;inset:0;display:grid;place-items:center;font:800 31px/1 var(--f-kid,inherit);color:var(--c-night,#0b1035);padding-top:3px}" +
     ".play-hinh-so .hs-ic.tamgiac b{padding-top:18px;font-size:27px}" +
-    ".play-hinh-so .hs-ask{display:grid;grid-template-columns:repeat(3,auto);gap:16px;margin-top:18px;padding-top:16px;border-top:3px dashed var(--c-line-2,#4a56b8);justify-content:center;width:max-content}" +
+    /* #174 (Minh 24/12 K42 "Đáp án viết ngang khó nhìn"): phần hỏi xếp DỌC – mỗi hình một dòng ○ = ☐, nằm bên phải thẻ phép tính (dấu = thẳng hàng) */
+    ".play-hinh-so .hs-wrap{flex-direction:row;align-items:center;justify-content:center;gap:0 26px;width:max-content}" +
+    ".play-hinh-so .hs-ask{display:grid;grid-template-columns:auto;gap:14px;margin:0;padding:6px 0 6px 24px;border-left:3px dashed var(--c-line-2,#4a56b8);justify-content:center;width:max-content}" +
     ".play-hinh-so .hs-ask>div{display:grid;grid-template-columns:38px 24px auto;align-items:center;justify-items:center;font:800 30px/1 var(--f-kid,inherit)}" +
     ".play-hinh-so .hs-ask .hs-ic{width:34px;height:34px}" +
     ".play-hinh-so .hs-ask .blank-box{min-width:56px;height:56px;font-size:32px;line-height:1;padding:.05em 0 0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}" +
@@ -85,16 +87,13 @@
       /* vừa khung (#63, M26 "to hơn, dùng hết chỗ"): hàng hỏi (ô trả lời) phóng TRƯỚC – to tới 1,7 lần, không quá ~45 % chiều cao, không dưới 0,75;
          thẻ phép tính bằng hình lấy HẾT phần còn lại (tới 2,4 lần). Không bao giờ tràn khung (không đè, không cuộn – D53). */
       var raf = 0;
-      function fit() {
+      function fit() {   /* #174: thẻ phép tính + cột hỏi đứng cạnh nhau → phóng/co CẢ KHỐI cho vừa khung (≤ 2 lần, không tràn, không đè) */
         raf = 0; if (!wrap.isConnected) return;
-        card.style.zoom = ""; ask.style.zoom = "";
+        card.style.zoom = ""; ask.style.zoom = ""; wrap.style.zoom = "";
         var hh = K.host.clientHeight, ww = K.host.clientWidth;
         if (hh < 40 || ww < 40) return;
-        var aw = ask.offsetWidth, ah = ask.offsetHeight + 18, cw = card.offsetWidth, chh = card.offsetHeight + 6;
-        var za = Math.max(0.75, Math.min(1.7, (ww - 8) / aw, hh * 0.45 / ah));
-        var zc = Math.max(0.5, Math.min(2.4, (ww - 8) / cw, (hh - 6 - ah * za) / chh));
-        if (Math.abs(za - 1) > 0.01) ask.style.zoom = za.toFixed(3);
-        if (Math.abs(zc - 1) > 0.01) card.style.zoom = zc.toFixed(3);
+        var z = Math.max(0.35, Math.min(1.5, (ww - 8) / wrap.offsetWidth, (hh - 6) / wrap.offsetHeight));   /* ≤ 1,5 lần: ô điền không quá to (rà lỗi lặp K02) */
+        if (Math.abs(z - 1) > 0.01) wrap.style.zoom = z.toFixed(3);
       }
       function later() { if (!raf) raf = requestAnimationFrame(fit); }
       if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.host); }

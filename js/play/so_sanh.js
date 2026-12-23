@@ -140,9 +140,21 @@
       var TY = Y(n - 1) + 40 + 74;
       el("rect", { x: 120, y: TY - 54, width: 400, height: 108, rx: 24, fill: "#eef0fb", "data-bg": 1 }, svg);
       var cc = SIGNS.map(function (sg, k) {
-        var g = el("g", { "class": "pl-croc", "data-sign": sg, transform: "translate(" + (190 + k * 130) + " " + TY + ")" }, svg);
+        var hx = 190 + k * 130, g = el("g", { "class": "pl-croc", "data-sign": sg, transform: "translate(" + hx + " " + TY + ")" }, svg);
         croc(K, g, sg);
-        K.drag(g, { tap: function () { place(sg); } });
+        /* #174 (Minh 24/12 K04 "Kéo thả đc ko bên cạnh bấm"): CHẠM thẻ → vào ô kế tiếp (như cũ) · KÉO thẻ thả vào hàng nào → vào ô hàng đó (thẻ cá sấu vẫn còn ở khay) */
+        var m = K.mover ? K.mover(g, hx, TY) : null;
+        K.drag(g, {
+          tap: function () { place(sg); },
+          start: function () { if (m) { m.drag = true; K.top(g); } },
+          move: function (p) { if (m) { m.x = p.x; m.y = p.y; } },
+          drop: function (p) {
+            if (!m) return; m.drag = false;
+            var hit = -1; for (var i = 0; i < n; i++) if (Math.abs(p.y - Y(i)) < 46 && p.x > 60) hit = i;
+            m.set(hx, TY, 1);
+            if (hit >= 0) { fill[hit] = sg; sel = null; draw(); K.changed(); }
+          }
+        });
         return g;
       });
       function nextRow() { if (sel != null && !fill[sel]) return sel; for (var i = 0; i < n; i++) if (!fill[i]) return i; return -1; }

@@ -203,3 +203,25 @@
 .play-doc .play-hd { flex: none; text-align: center; font-size: clamp(12px, 1.6vh, 15px); color: var(--muted, #7a6f86); opacity: .8; margin: -4px 0 2px; line-height: 1.3; }
 /* #156 luật 26: cảnh HTML (bố cục dọc) – nút ↻ ở góc trên trái khung trắng (play.js đặt left/top) */
 .play-doc .doc-html > .play-tools { position: absolute; top: 0; left: 0; z-index: 4; display: flex; flex-direction: column; gap: 6px; }
+
+/* ===== #174 (Minh 24/12 "Bàn phím để dưới cơ mà" · "Phím sai chỗ" · "Số điền trông hơi to") =====
+   Câu khuôn (q.pad === "duoi"): bàn phím số MỘT hàng ở DƯỚI cùng như bố cục dọc (luật 3), phím nhỏ lại, không đặt cạnh / đè lên hình. */
+.play-l1.pad-duoi .l1-body, .c20-play.pad-duoi .c20-body { flex-direction: column !important; align-items: stretch; gap: clamp(6px, 1.4vh, 14px); }
+.play-l1.pad-duoi .l1-body > .l1-main { flex: 1 1 auto; min-height: 0; }
+.play-l1.pad-duoi .l1-main > .play-hold { max-width: 100%; min-width: 0; }   /* cảnh giữ tỉ lệ không được rộng hơn khung khi bàn phím chỉ còn một hàng */
+.play-l1.pad-duoi .l1-side, .c20-play.pad-duoi .c20-body > .ans-pad, .c20-play.pad-duoi .play-colrow { flex: none; align-self: center; }
+.stage .pad-duoi .keypad, .pad-duoi .keypad { --key: clamp(38px, min(6.4vw, 7.6vh), 56px); grid-template-columns: repeat(10, var(--key)) var(--key); grid-template-rows: var(--key); gap: clamp(5px, .9vw, 10px); }
+.pad-duoi .keypad .key { font-size: calc(var(--key) * .5); }
+.pad-duoi .keypad .key-del { grid-column: 11; grid-row: 1; }
+.pad-duoi .keypad .key-del > span:not(.svgbox) { display: none; }
+/* bàn phím có phím phẩy (số thập phân): 1…9 0 , ⌫ – phẩy ngay sau 0 */
+.pad-duoi .dm-xpad .keypad, .stage .play-doc .doc-bottom .dm-xpad .keypad { grid-template-columns: repeat(12, var(--key)); }
+.pad-duoi .dm-xpad .keypad .dm-xkey, .stage .play-doc .doc-bottom .dm-xpad .keypad .dm-xkey { grid-column: 11; grid-row: 1; }
+.pad-duoi .dm-xpad .keypad .key-del, .stage .play-doc .doc-bottom .dm-xpad .keypad .key-del { grid-column: 12; grid-row: 1; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .stage .pad-duoi .keypad, .pad-duoi .keypad { --key: clamp(40px, 12vw, 52px); grid-template-columns: repeat(5, var(--key)) var(--key); grid-template-rows: repeat(2, var(--key)); }
+  .pad-duoi .keypad .key-del { grid-column: 6; grid-row: 1 / span 2; }
+  .pad-duoi .dm-xpad .keypad, .stage .play-doc .doc-bottom .dm-xpad .keypad { grid-template-columns: repeat(6, var(--key)); grid-template-rows: repeat(2, var(--key)); }
+  .pad-duoi .dm-xpad .keypad .dm-xkey, .stage .play-doc .doc-bottom .dm-xpad .keypad .dm-xkey { grid-column: 6; grid-row: 2; }   /* đt dọc: phẩy ngay sau số 0 (hàng dưới), ⌫ hàng trên */
+  .pad-duoi .dm-xpad .keypad .key-del, .stage .play-doc .doc-bottom .dm-xpad .keypad .key-del { grid-column: 6; grid-row: 1; }
+}

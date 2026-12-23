@@ -179,29 +179,40 @@
         var box = el("div.td-cd"), mo = !!S.mo[cd] || cds[cd].some(function (k) { return S.kn === k.id; });
         var h = el("button", { type: "button", "aria-expanded": String(mo) }, (mo ? "▾ " : "▸ ") + cd); h.addEventListener("click", function () { S.mo[cd] = !mo; veTrai(); });
         box.appendChild(h);
-        if (mo) cds[cd].forEach(function (k) { var b = el("button.td-kn", { type: "button", "aria-pressed": String(S.kn === k.id) }, el("span", k.ten), el("span.td-muted", dung[k.id] ? dung[k.id] + " câu" : "")); b.addEventListener("click", function () { S.kn = k.id; S.mau = null; veTrai(); layMau(); }); box.appendChild(b); });
+        if (mo) cds[cd].forEach(function (k) { var b = el("button.td-kn", { type: "button", "aria-pressed": String(S.kn === k.id) }, el("span", k.ten), el("span.td-muted", dung[k.id] ? dung[k.id] + " câu" : "")); b.addEventListener("click", function () { S.kn = k.id; S.mau = null; S.phep = ""; S.soCau = 1; veTrai(); layMau(); }); box.appendChild(b); });
         L.appendChild(box);
       });
       if (!ds.length) L.appendChild(el("p.td-muted", "Lớp này chưa có kỹ năng."));
       if (S.kn) {
         var rm = el("div.td-row"); [1, 2, 3, 4].forEach(function (m) { var b = el("button.td-chip", { type: "button", "aria-pressed": String(S.muc === m) }, "Mức " + m); b.addEventListener("click", function () { S.muc = m; S.mau = null; veTrai(); layMau(); }); rm.appendChild(b); });
+        /* #174 (Minh 24/12 K16): MENU CON của khuôn đặt tính – chọn phép (kỹ năng gộp cộng, trừ) + số câu thêm một lần */
+        var kMenu = (knOf(S.kn) || {}).menu, rp = null, rs = null;
+        if (kMenu && kMenu.phep) { rp = el("div.td-row", el("span.td-muted", "Phép:")); [["", "Cả hai"]].concat(kMenu.phep.map(function (x) { return [x.id, x.ten]; })).forEach(function (x) { var b = el("button.td-chip", { type: "button", "aria-pressed": String((S.phep || "") === x[0]) }, x[1]); b.addEventListener("click", function () { S.phep = x[0]; S.mau = null; veTrai(); layMau(); }); rp.appendChild(b); }); }
+        if (kMenu && kMenu.soCau) { rs = el("div.td-row", el("span.td-muted", "Số câu:")); kMenu.soCau.forEach(function (n) { var b = el("button.td-chip", { type: "button", "aria-pressed": String((S.soCau || 1) === n) }, String(n)); b.addEventListener("click", function () { S.soCau = n; veTrai(); }); rs.appendChild(b); }); }
         mauHost = el("div.td-stage"); daHost = el("div.td-da");
         var doi = el("button.td-btn.ph", { type: "button" }, "Đổi số"); doi.addEventListener("click", function () { layMau(); });
-        btnThem = el("button.td-btn", { type: "button" }, S.sua >= 0 ? "Thay câu " + (S.sua + 1) : "Thêm vào đề"); btnThem.addEventListener("click", themMau);
-        L.appendChild(el("h2", knOf(S.kn).ten)); L.appendChild(rm); L.appendChild(mauHost); L.appendChild(daHost); L.appendChild(el("div.td-row", doi, btnThem));
+        var nThem = kMenu && S.sua < 0 ? (S.soCau || 1) : 1;
+        btnThem = el("button.td-btn", { type: "button" }, S.sua >= 0 ? "Thay câu " + (S.sua + 1) : nThem > 1 ? "Thêm " + nThem + " câu vào đề" : "Thêm vào đề"); btnThem.addEventListener("click", themMau);
+        L.appendChild(el("h2", knOf(S.kn).ten)); L.appendChild(rm); if (rp) L.appendChild(rp); if (rs) L.appendChild(rs); L.appendChild(mauHost); L.appendChild(daHost); L.appendChild(el("div.td-row", doi, btnThem));
         if (S.mau) hienMau();
       }
       L.appendChild(tuSoan());
     }
     function layMau() {
       if (!S.kn) return; if (mauHost) { UI.clear(mauHost); mauHost.appendChild(el("div.td-muted", "Đang sinh câu…")); }
-      UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, trong: S.cau.filter(function (c) { return c.ref; }).map(function (c) { return c.ref; }) }).then(function (r) { S.mau = r; hienMau(); }, loi);
+      UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, phep: S.phep || "", trong: S.cau.filter(function (c) { return c.ref; }).map(function (c) { return c.ref; }) }).then(function (r) { S.mau = r; hienMau(); }, loi);
     }
     function hienMau() { if (!mauHost || !S.mau) return; veCau(S.mau.q, mauHost); daHost.textContent = "Đáp án: " + daTxt(S.mau); }
     function themMau() {
       if (!S.mau) return; var c = { ref: S.mau.ref, q: S.mau.q, dapAn: S.mau.dapAn };
       if (S.sua >= 0) { S.cau[S.sua] = c; S.sua = -1; } else { if (S.cau.length >= MAX_CAU) return UI.toast("Mỗi đề tối đa " + MAX_CAU + " câu", "warn"); S.cau.push(c); }
-      S.mau = null; luuNhap(); veTrai(); vePhai(); layMau();
+      var con = (knOf(S.kn) || {}).menu ? Math.min((S.soCau || 1) - 1, MAX_CAU - S.cau.length) : 0;   /* #174 menu con: thêm N câu cùng kỹ năng, mức, phép (mỗi câu số khác) */
+      S.mau = null; luuNhap(); veTrai(); vePhai();
+      (function them(k) {
+        if (k <= 0) { layMau(); return; }
+        UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, phep: S.phep || "", trong: S.cau.filter(function (x) { return x.ref; }).map(function (x) { return x.ref; }) })
+          .then(function (r) { S.cau.push({ ref: r.ref, q: r.q, dapAn: r.dapAn }); luuNhap(); vePhai(); them(k - 1); }, loi);
+      })(con);
     }
     function tuSoan() {
       var box = el("div.td-cd.td-tu"), loai = "so", pa = ["", ""], dung = 0;

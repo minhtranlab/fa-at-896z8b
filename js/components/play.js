@@ -278,6 +278,8 @@
       scene = el("div.play-row", hold, ah);
       side = null;
     }
+    /* #174 (Minh 24/12 "Bàn phím để dưới cơ mà"): câu khuôn (q.pad === "duoi") – bàn phím / bảng đặt tính luôn ở DƯỚI cảnh, một hàng */
+    if (q.pad === "duoi") view.classList.add("pad-duoi");
     view.appendChild(el("div.c20-body.play-body" + (q.type === "number" ? ".num" : q.type === "column" ? ".col" : ".row"), scene, side || null));
 
     var api = null, K = null, done = false, cur = inst, dead = false;
@@ -289,6 +291,7 @@
       B.svg.setAttribute("class", "c20-svg play-svg");
       K = makeKit(q, W, H, B, ctx.off);
       K.answerHost = view.querySelector(".play-ans");
+      K.changed = ctx.changed; if (K.saved === undefined) K.saved = saved;   /* #174: máy dùng chung các đường (chon_so…) gọi K.changed – đường lớp 3 trước đây thiếu → rơi về bản cũ */
       var redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
       redo.addEventListener("click", function () { K.select(null); if (api && api.reset) api.reset(); });
       tools.appendChild(redo);
@@ -450,14 +453,17 @@
         function run() {
           raf = 0; if (!node.isConnected || !K.host) return;
           node.style.zoom = "";
-          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = node.offsetHeight, cw = node.offsetWidth;
+          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = Math.max(node.offsetHeight, node.scrollHeight), cw = Math.max(node.offsetWidth, node.scrollWidth);   /* #174: đo cả phần lòi ra (K39 biểu đồ ở đt 390: thẻ bị co, hình bị cắt) */
           if (hh < 40 || ww < 40 || !ch || !cw) return;
-          var z = Math.max(min, Math.min(max, (hh - 6) / ch, (ww - 8) / cw));
+          var z0 = Math.min(max, (hh - 6) / ch, (ww - 8) / cw); var z = z0 >= min ? z0 : Math.max(0.35, z0);   /* #174: không đè lời đề – thiếu chỗ thì thu dưới `min` (sàn 0,35) */
           if (Math.abs(z - 1) > 0.01) node.style.zoom = z.toFixed(3);
           node._fitZ = z;
         }
         function later() { if (!raf) raf = requestAnimationFrame(run); }
         if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.host); ctx.off.push(function () { ro.disconnect(); }); }
+        /* #174 (Minh 24/12 K19 "trên iPad hình bị đè lên câu hỏi"): máy LỚN LÊN khi con chơi (cam vào túi, que lên xe…) mà khung không đổi cỡ →
+           trước đây không thu lại nên hình trồi lên đè lời đề. Nay theo dõi cả nội dung máy: đổi gì bên trong cũng tính lại cỡ. */
+        if (window.MutationObserver) { var mo = new MutationObserver(later); mo.observe(node, { childList: true, subtree: true, characterData: true }); ctx.off.push(function () { mo.disconnect(); }); }
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
         ctx.off.push(function () { if (raf) cancelAnimationFrame(raf); });
         run();
@@ -496,6 +502,7 @@
       body.classList.add(html ? "l1-html" : "l1-svg", own ? "l1-own" : pad ? "l1-num" : "l1-cards");
       if (def.num && K.numPad) body.classList.add("l1-sn");   // #71: bố cục cảnh | (dòng phép tính + bàn phím) – CSS ở file kind
       body.appendChild(el("div.l1-main", hold, ans));
+      if (q.pad === "duoi") view.classList.add("pad-duoi");   /* #174 (Minh 24/12): câu khuôn – bàn phím một hàng DƯỚI cùng, không đặt cạnh hình */
       if (pad) body.appendChild(el("div.l1-side", pad));
       if (!html || def.redo) {
         var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
@@ -508,6 +515,10 @@
       } else K.tool = function () { return el("button"); };
       if (!html) kit.fitInto(ctx, hold, B);
       api = def.build(K) || {};
+      if (q.pad === "duoi" && !pad && ans) {   /* #174: máy tự gắn bàn phím cạnh dòng phép tính (xe buýt, cửa hàng, quãng đường…) → chuyển xuống dưới cùng */
+        var kp1 = K.numPad && K.numPad.parentNode ? K.numPad : ans.querySelector(".ans-pad") || ans.querySelector(".keypad");
+        if (kp1) body.appendChild(el("div.l1-side", kp1));
+      }
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
       if (api.reset) api.reset(true);
       if (N) N.start();
@@ -609,14 +620,17 @@
         function run() {
           raf = 0; if (!node.isConnected || !K.host) return;
           node.style.zoom = "";
-          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = node.offsetHeight, cw = node.offsetWidth;
+          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = Math.max(node.offsetHeight, node.scrollHeight), cw = Math.max(node.offsetWidth, node.scrollWidth);   /* #174: đo cả phần lòi ra (K39 biểu đồ ở đt 390: thẻ bị co, hình bị cắt) */
           if (hh < 30 || ww < 40 || !ch || !cw) return;
-          var z = Math.max(min, Math.min(max, (hh - 4) / ch, (ww - 6) / cw));
+          var z0 = Math.min(max, (hh - 4) / ch, (ww - 6) / cw); var z = z0 >= min ? z0 : Math.max(0.35, z0);   /* #174: không đè lời đề – thiếu chỗ thì thu dưới `min` (sàn 0,35) */
           if (Math.abs(z - 1) > 0.01) node.style.zoom = z.toFixed(3);
           node._fitZ = z;
         }
         function later() { if (!raf) raf = requestAnimationFrame(run); }
         if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.host); ctx.off.push(function () { ro.disconnect(); }); }
+        /* #174 (Minh 24/12 K19 "trên iPad hình bị đè lên câu hỏi"): máy LỚN LÊN khi con chơi (cam vào túi, que lên xe…) mà khung không đổi cỡ →
+           trước đây không thu lại nên hình trồi lên đè lời đề. Nay theo dõi cả nội dung máy: đổi gì bên trong cũng tính lại cỡ. */
+        if (window.MutationObserver) { var mo = new MutationObserver(later); mo.observe(node, { childList: true, subtree: true, characterData: true }); ctx.off.push(function () { mo.disconnect(); }); }
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
         ctx.off.push(function () { if (raf) cancelAnimationFrame(raf); });
         run();
@@ -643,6 +657,7 @@
       } else {
         var card = kit.typeAns(ctx, K.ans); inst = card;
         var pw = K.ans.querySelector(".pp-poolwrap"); if (pw) K.bottom.appendChild(pw);   // khay thẻ xuống dưới cùng (luật 3)
+        var kp = K.ans.querySelector(".ans-pad"); if (kp) K.bottom.appendChild(kp);   // #174: bàn phím của số thập phân / phân số / giờ cũng xuống dưới cùng (một hàng, phím phẩy cạnh 0)
       }
       cur = inst;
       if (!noScene) body.appendChild(hold); else view.classList.add("doc-noscene");

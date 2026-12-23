@@ -1,62 +1,54 @@
-/* 🎨 #172 B · kind "l4_so_do" – SƠ ĐỒ ĐOẠN THẲNG, KÉO NHÃN VÀO SƠ ĐỒ (khuôn K44, "Claude đề xuất", bản thô).
-   JSON: type number / multi_number (ô đáp số do lõi vẽ dưới cảnh) + play {kind:"l4_so_do",
-     hang:[{ten, dai?|phan?, mau, net?:"dut"}],   dai = độ dài (số liệu), phan = số phần bằng nhau (tổng – tỉ); don = px / đơn vị (hình tĩnh)
-     nhan:["86 l","14 l","?","?"],                 thẻ nhãn trong khay dưới cùng
-     cho:[{kieu:"tong"|"hieu"|"hang"|"cuoi", hang?, nhan}]}   chỗ đặt nhãn (ô nét đứt) trên sơ đồ
-   Con kéo (hoặc chạm thẻ → chạm ô) thẻ nhãn vào ô nét đứt; thả gần ô (≤ 60) thì hít vào, xa thì về khay. Đặt sai chỗ vẫn để (không chấm) –
-   sơ đồ chỉ để con tự vẽ bài toán; đáp số gõ ở ô. ↻: mọi thẻ về khay. */
+/* 🎨 #172 B · kind "l4_so_do" – SƠ ĐỒ ĐOẠN THẲNG (khuôn K44, "Claude đề xuất").
+   #174 (Minh 24/12 K44 "Vẽ kiểu ccfa hình ảnh ra xem? Vẽ luôn sơ đồ."): VẼ SẴN sơ đồ theo kiểu Công cụ FA (chế độ "Sơ đồ"):
+   thanh dày tô màu (xanh lá; phần hơn/kém – hiệu – tô vàng), tên ở bên trái, "?" / số nằm TRONG thanh, ngoặc nhọn bên phải ghi tổng,
+   chia phần bằng nhau (tổng – tỉ) bằng vạch dọc trong thanh, trung bình cộng là thanh nét đứt. Không còn kéo nhãn – con nhìn sơ đồ rồi gõ đáp số.
+   JSON (giữ như #172): type number / multi_number (ô đáp số do lõi vẽ dưới cảnh) + play {kind:"l4_so_do",
+     hang:[{ten, dai?|phan?, mau?, net?:"dut"}],  cho:[{kieu:"tong"|"hieu"|"hang"|"cuoi", hang?, nhan}]  (nhan: chữ ghi lên sơ đồ) · nhan[] cũ bỏ qua. */
 (function () {
   "use strict";
-  var CSS = ".play-l4-so-do .sd-ink{fill:var(--p-ink)} .play-l4-so-do .sd-line{stroke:var(--p-ink)}" +
-    ".play-l4-so-do .sd-cho{fill:#fff;stroke:var(--p-hint);stroke-width:2.5;stroke-dasharray:7 5}" +
-    ".play-l4-so-do .sd-the rect{fill:#FFF4D6;stroke:var(--p-ruler-d);stroke-width:3} .play-l4-so-do .sd-the text{fill:var(--p-ink);font-weight:800}" +
-    ".play-l4-so-do .sd-the.pl-sel rect{stroke:var(--p-ink);stroke-width:4} .play-l4-so-do .sd-khay{fill:var(--p-floor,#eef0fb)}";
+  var XANH = "#58B592", XANH_D = "#2F7D5E", VANG = "#FCB515", INK = "#361D46";
+  var MAU = ["#58B592", "#6FB7E8", "#F4A261", "#B99AE0"];
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   Play.register("l4_so_do", {
-    size: function (q) { var n = (q.play.hang || []).length; return { W: 600, H: 120 + n * 72 + 90 }; },
+    size: function (q) { var P = q.play || {}, n = (P.hang || []).length, coHieu = (P.cho || []).some(function (c) { return c.kieu === "hieu"; }); return { W: 640, H: 14 + (coHieu ? 38 : 0) + n * 58 }; },
     build: function (K) {
-      K.style("l4_so_do", CSS);
-      var P = K.play, H = P.hang || [], svg = K.svg, X0 = 130, Wmax = 340, H0 = 120 + H.length * 72 + 90;
-      var len = H.map(function (h) { return h.phan != null ? h.phan : h.dai; }), max = Math.max.apply(null, len), sc = Wmax / max;
-      K.el("rect", { x: 0, y: 0, width: 600, height: H0, fill: "--p-paper", "data-bg": "1" }, svg);
-      var g = K.el("g", {}, svg), m = "", Y = function (i) { return 80 + i * 72; };
+      K.style("l4_so_do_174", ".play-l4-so-do .play-tools{display:none}");   /* sơ đồ vẽ sẵn – không có gì để làm lại */
+      var P = K.play, H = P.hang || [], C = P.cho || [], svg = K.svg, X0 = 132, WMAX = 330;
+      var coHieu = C.some(function (c) { return c.kieu === "hieu"; }), coTong = C.some(function (c) { return c.kieu === "tong"; });
+      var HH = 14 + (coHieu ? 38 : 0) + H.length * 58, BH = 36;
+      var len = H.map(function (h) { return h.phan != null ? h.phan : h.dai; }), max = Math.max.apply(null, len), sc = WMAX / max;
+      var Y = function (i) { return 10 + (coHieu ? 38 : 0) + i * 58; };   // mép trên thanh i
+      var m = '<rect x="0" y="0" width="640" height="' + HH + '" fill="#FFFFFF" data-bg="1"/>';
+      var nhanO = {}; C.forEach(function (c) { if (c.kieu === "hang" || c.kieu === "cuoi") nhanO[c.kieu + c.hang] = c.nhan; });
+      var hieu = null;
+      if (coHieu && H.length >= 2) { var dai = len[0] >= len[1] ? 0 : 1, ngan = 1 - dai; hieu = { hang: dai, a: X0 + len[ngan] * sc, b: X0 + len[dai] * sc, nhan: C.filter(function (c) { return c.kieu === "hieu"; })[0].nhan }; }
       H.forEach(function (h, i) {
-        var w = len[i] * sc, y = Y(i), n = h.phan || 1;
-        m += '<text class="sd-ink" font-size="18" font-weight="800" x="14" y="' + (y + 6) + '">' + h.ten + "</text>";
-        m += '<line x1="' + X0 + '" y1="' + y + '" x2="' + (X0 + w).toFixed(1) + '" y2="' + y + '" stroke="' + (h.mau || "#3B82C4") + '" stroke-width="7" stroke-linecap="round"' + (h.net === "dut" ? ' stroke-dasharray="10 7"' : "") + "/>";
-        for (var j = 0; j <= n; j++) m += '<line class="sd-line" x1="' + (X0 + w * j / n).toFixed(1) + '" y1="' + (y - 11) + '" x2="' + (X0 + w * j / n).toFixed(1) + '" y2="' + (y + 11) + '" stroke-width="3"/>';
-      });
-      var cho = (P.cho || []).map(function (c, i) {
-        var x, y, w0 = 74;
-        if (c.kieu === "tong") { var r = X0 + Math.max.apply(null, len.slice(0, 2)) * sc; m += '<path class="sd-line" fill="none" stroke-width="3" d="M' + (r + 14) + " " + Y(0) + "V" + Y(Math.min(1, H.length - 1)) + '"/>'; x = r + 26 + w0 / 2; y = (Y(0) + Y(Math.min(1, H.length - 1))) / 2; }
-        else if (c.kieu === "hieu") { var a = X0 + len[1] * sc, b = X0 + len[0] * sc; m += '<path class="sd-line" fill="none" stroke-width="3" d="M' + a + " " + (Y(0) - 14) + "V" + (Y(0) - 24) + "H" + b + "V" + (Y(0) - 14) + '"/>'; x = (a + b) / 2; y = Y(0) - 44; }
-        else if (c.kieu === "cuoi") { x = X0 + len[c.hang] * sc + 14 + w0 / 2; y = Y(c.hang); }
-        else { x = X0 + len[c.hang] * sc / 2; y = Y(c.hang) + (c.hang === 0 && !(P.cho || []).some(function (z) { return z.kieu === "hieu"; }) ? -30 : 30); }
-        x = Math.min(600 - w0 / 2 - 4, x);
-        return { id: "c" + i, x: x, y: y, the: null };
-      });
-      g.innerHTML = m;
-      cho.forEach(function (c) { K.el("rect", { "class": "sd-cho", x: c.x - 37, y: c.y - 17, width: 74, height: 34, rx: 9 }, g); });
-      var khayY = H0 - 50; K.el("rect", { "class": "sd-khay", x: 10, y: khayY - 32, width: 580, height: 64, rx: 14 }, svg);
-      var the = (P.nhan || []).map(function (t, i, a) {
-        var home = { x: 300 + (i - (a.length - 1) / 2) * 92, y: khayY }, n = K.el("g", { "class": "sd-the" }, svg);
-        n.innerHTML = '<rect x="-38" y="-18" width="76" height="36" rx="9"/><text font-size="18" text-anchor="middle" y="7">' + t + "</text>";
-        var o = { n: n, home: home, at: { x: home.x, y: home.y }, cho: null }, g0;
-        function put() { n.setAttribute("transform", "translate(" + o.at.x.toFixed(1) + " " + o.at.y.toFixed(1) + ")"); }
-        function tha(p) {
-          var best = null, d0 = 60; cho.forEach(function (c) { var d = Math.hypot(c.x - p.x, c.y - p.y); if (d < d0 && (!c.the || c.the === o)) { d0 = d; best = c; } });
-          if (o.cho) o.cho.the = null; o.cho = best;
-          if (best) { best.the = o; o.at = { x: best.x, y: best.y }; } else o.at = { x: home.x, y: home.y };
-          put();
+        var w = len[i] * sc, y = Y(i), n = h.phan || 0, dut = h.net === "dut", mau = h.mau && !coHieu ? (MAU[i % MAU.length]) : XANH;
+        m += '<text x="' + (X0 - 14) + '" y="' + (y + BH / 2 + 6) + '" text-anchor="end" font-size="22" font-weight="800" fill="' + INK + '">' + esc(String(h.ten).replace(/:\s*$/, "")) + "</text>";
+        var wThan = hieu && hieu.hang === i ? hieu.a - X0 : w;
+        if (dut) m += '<rect x="' + X0 + '" y="' + y + '" width="' + w.toFixed(1) + '" height="' + BH + '" rx="3" fill="#F3EEF6" stroke="' + INK + '" stroke-width="2.5" stroke-dasharray="8 5"/>';
+        else {
+          m += '<rect x="' + X0 + '" y="' + y + '" width="' + wThan.toFixed(1) + '" height="' + BH + '" fill="' + mau + '" stroke="' + XANH_D + '" stroke-width="2"/>';
+          if (hieu && hieu.hang === i) m += '<rect x="' + hieu.a.toFixed(1) + '" y="' + y + '" width="' + (hieu.b - hieu.a).toFixed(1) + '" height="' + BH + '" fill="' + VANG + '" stroke="#C98A00" stroke-width="2"/>';
         }
-        K.drag(n, { start: function (p0) { K.select(null); K.top(n); g0 = { x: o.at.x, y: o.at.y, px: p0.x, py: p0.y }; }, move: function (p) { o.at = { x: g0.x + p.x - g0.px, y: g0.y + p.y - g0.py }; put(); },
-          drop: function () { tha(o.at); }, tap: function () { if (K.sel === o) K.select(null); else K.select(o, n); } });
-        o.put = put; o.tha = tha; put(); return o;
+        for (var j = 1; j < n; j++) m += '<path d="M' + (X0 + w * j / n).toFixed(1) + " " + y + "V" + (y + BH) + '" stroke="' + XANH_D + '" stroke-width="2.4"/>';
+        var t = nhanO["hang" + i];
+        if (t != null) m += '<text x="' + (X0 + wThan / 2).toFixed(1) + '" y="' + (y + BH / 2 + 7) + '" text-anchor="middle" font-size="24" font-weight="900" fill="' + INK + '">' + esc(t) + "</text>";
+        var tc = nhanO["cuoi" + i];
+        if (tc != null) m += '<text x="' + (X0 + w + 12).toFixed(1) + '" y="' + (y + BH / 2 + 8) + '" font-size="24" font-weight="900" fill="' + INK + '">' + esc(tc) + "</text>";
       });
-      K.onPlace(function (id, p) { if (id && id.tha) id.tha(p); });
-      return {
-        reset: function () { the.forEach(function (o) { o.cho = null; o.at = { x: o.home.x, y: o.home.y }; o.put(); }); cho.forEach(function (c) { c.the = null; }); },
-        trangThai: function () { return cho.map(function (c) { return c.the ? P.nhan[the.indexOf(c.the)] : null; }); }
-      };
+      if (hieu) {
+        var yh = Y(hieu.hang) - 6, xm = (hieu.a + hieu.b) / 2;
+        m += '<path d="M' + hieu.a.toFixed(1) + " " + yh + "V" + (yh - 8) + "H" + hieu.b.toFixed(1) + "V" + yh + '" fill="none" stroke="' + INK + '" stroke-width="2.4"/>';
+        m += '<text x="' + xm.toFixed(1) + '" y="' + (yh - 14) + '" text-anchor="middle" font-size="20" font-weight="800" fill="' + INK + '">' + esc(hieu.nhan) + "</text>";
+      }
+      if (coTong && H.length >= 2) {   // ngoặc nhọn bên phải hai thanh đầu
+        var r = X0 + Math.max(len[0], len[1]) * sc + 12, y0 = Y(0), y1 = Y(1) + BH, ym = (y0 + y1) / 2, k = 12;
+        m += '<path d="M' + r + " " + y0 + "Q" + (r + k) + " " + y0 + " " + (r + k) + " " + (y0 + k) + "V" + (ym - k) + "Q" + (r + k) + " " + ym + " " + (r + 2 * k) + " " + ym + "Q" + (r + k) + " " + ym + " " + (r + k) + " " + (ym + k) + "V" + (y1 - k) + "Q" + (r + k) + " " + y1 + " " + r + " " + y1 + '" fill="none" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>';
+        m += '<text x="' + (r + 2 * k + 8) + '" y="' + (ym + 8) + '" font-size="26" font-weight="900" fill="' + INK + '">' + esc(C.filter(function (c) { return c.kieu === "tong"; })[0].nhan) + "</text>";
+      }
+      var g = K.el("g", { "font-family": "Nunito, Arial, sans-serif" }, svg); g.innerHTML = m;
+      return { trangThai: function () { return C.map(function (c) { return c.nhan; }); } };
     }
   });
 })();

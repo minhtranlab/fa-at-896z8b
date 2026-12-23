@@ -211,9 +211,23 @@
       (q.items || []).forEach(function (it) {
         var k = el("button.l1-pk" + (isOp(it.id) ? ".op" : ""), { type: "button", "data-id": it.id, "aria-label": it.text }, it.text);
         k.addEventListener("click", function () {
+          if (k._keo) { k._keo = false; return; }
           var s = SL.filter(function (x) { return !fill[x]; })[0]; if (!s) return;
           fill[s] = it.id; paint(); K.changed();
           K.pop(boxes[s].r);
+        });
+        /* #174 rà lỗi lặp K04 "Kéo thả được không bên cạnh bấm": KÉO thẻ số / dấu thả vào ô nào → vào ô đó (bấm vẫn như cũ: vào ô kế tiếp) */
+        k.style.touchAction = "none";
+        k.addEventListener("pointerdown", function (e) {
+          if (e.button > 0) return; var x0 = e.clientX, y0 = e.clientY, gh = null, id = e.pointerId;
+          function mv(ev) { if (ev.pointerId !== id) return; if (!gh && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+            if (!gh) { gh = k.cloneNode(true); gh.style.cssText = "position:fixed;left:0;top:0;z-index:70;pointer-events:none;opacity:.92;margin:0"; document.body.appendChild(gh); }
+            var r = k.getBoundingClientRect(); gh.style.width = r.width + "px"; gh.style.height = r.height + "px"; gh.style.transform = "translate(" + (ev.clientX - r.width / 2) + "px," + (ev.clientY - r.height / 2) + "px)"; }
+          function up(ev) { if (ev.pointerId !== id) return; window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+            if (!gh) return; gh.remove(); k._keo = true; setTimeout(function () { k._keo = false; }, 0);
+            var t = document.elementFromPoint(ev.clientX, ev.clientY), bx = t && t.closest && t.closest(".pt-bx"), s = bx && bx.getAttribute("data-s");
+            if (s && boxes[s]) { fill[s] = it.id; paint(); K.changed(); K.pop(boxes[s].r); } }
+          window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
         });
         keys.appendChild(k);
       });

@@ -30,13 +30,13 @@
         var d = new DOMParser().parseFromString(q.figure.svg, "image/svg+xml");
         ops = Array.prototype.map.call(d.querySelectorAll("text.op"), function (t) { return t.textContent.trim(); });
       }
-      if (!ops || ops.length !== 2) throw new Error("máy cần 2 phép (text.op)");
+      if (!ops || (ops.length !== 2 && ops.length !== 1)) throw new Error("máy cần 1 hoặc 2 phép (text.op)");   /* #174: 1 phép → một máy ở giữa (câu L5 Mức 1, 3 trước đây rơi về bản thường) */
       var card0 = String(P.card == null ? "?" : P.card), out = P.out != null ? String(P.out) : null;
       /* bản 7 (#45B, mẫu mau-tro-choi.html): góc trên TRÁI trống cho ↻; băng chuyền CHỈ nằm giữa 2 ô (không chạm mũi tên / ô);
          2 biển tên cách nhau, chữ tự thu cho vừa biển; data-bg = nền, data-ov = khối không được đè nhau (máy kiểm)
          #140 (M60, Minh 19/12): MÁY ĐẶT PHÍA TRÊN BĂNG CHUYỀN – băng chuyền chạy liền một dải bên dưới, không máy nào che/cắt;
          thẻ nằm trên mặt băng, đi QUA DƯỚI miệng máy (miệng máy chiếu tia xuống thẻ khi thẻ đi qua) rồi ra ô "số ra". */
-      var IN = 70, OUT = 530, MX = [215, 385], BY = 192, HX = IN, HY = 298, BT = BY + 29, m = "";
+      var IN = 70, OUT = 530, MX = ops.length === 1 ? [300] : [215, 385], BY = 192, HX = IN, HY = 298, BT = BY + 29, m = "";
       m += '<rect data-bg="1" x="0" y="0" width="600" height="340" style="fill:var(--p-paper)"/>';
       m += '<g class="mc-belt"><rect x="118" y="' + BT + '" width="364" height="16" rx="8" style="fill:var(--p-ink)"/>';
       for (var i = 0; i < 9; i++) m += '<circle class="k-line3" cx="' + (134 + i * 41.5).toFixed(1) + '" cy="' + (BT + 8) + '" r="4"/>';
@@ -47,7 +47,7 @@
         var given = a[2] === "o-ra" && out != null ? T(a[0], BY + 10, out, 30, "mc-ink mc-out") : "";
         m += '<g data-ov="' + a[2] + '"><rect class="mc-slot" x="' + (a[0] - 40) + '" y="' + (BY - 35) + '" width="80" height="70" rx="14"/>' + T(a[0], BY - 46, a[1], 17, "mc-dim") + given + "</g>";
       });
-      [["coral", "corald"], ["green", "greend"]].forEach(function (c, k) {
+      [["coral", "corald"], ["green", "greend"]].slice(0, ops.length).forEach(function (c, k) {
         var x = MX[k], op = ops[k];
         m += '<line class="s-' + c[1] + '" x1="' + x + '" y1="62" x2="' + x + '" y2="70" stroke-width="6" stroke-linecap="round"/>' +
           '<g data-ov="bien' + k + '"><rect class="k-' + c[0] + ' s-white" stroke-width="4" x="' + (x - 80) + '" y="4" width="160" height="58" rx="14"/>' +

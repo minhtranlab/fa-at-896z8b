@@ -50,6 +50,7 @@
     ".dm-sb{width:100%;display:flex;flex-direction:column;gap:.6em}",
     ".dm-baskets{display:grid;grid-template-columns:repeat(var(--nb,2),minmax(0,1fr));gap:.5em .7em}",
     ".dm-basket{display:flex;flex-direction:column;align-items:stretch;gap:.25em;background:var(--surface);border:2px solid var(--line);border-radius:var(--r-lg);padding:.3em .4em}",
+    "@media (max-width:600px){.dm-baskets{gap:.4em .35em}.dm-basket{padding:.25em .2em;min-width:0}.dm-blabel{font-size:.78em;overflow-wrap:anywhere}}",   /* #174: đt 390 – 4 giỏ (K43) không tràn */
     ".dm-blabel{display:flex;align-items:center;justify-content:center;gap:.3em;font-weight:800;font-size:.85em;text-align:center;line-height:1.15}",
     ".dm-blabel svg{width:1.8em;height:1.8em}",
     /* #169: nhãn 1 dòng và 2 dòng cạnh nhau → khung thả vẫn thẳng hàng, cao bằng nhau (iPad cũ không có subgrid: giữ kiểu cũ) */
