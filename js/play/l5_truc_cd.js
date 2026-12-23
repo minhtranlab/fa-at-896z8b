@@ -1,0 +1,46 @@
+/* 🎨 #172 B · kind "l5_truc_cd" – CHUYỂN ĐỘNG TRÊN TRỤC QUÃNG ĐƯỜNG (khuôn K52, "Claude đề xuất", bản thô).
+   JSON: type number / time (ô đáp số do lõi vẽ) + play {kind:"l5_truc_cd", dai, buoc, gioMax, xe:[{tu, v, mau}], nhan:[[km, "chữ"]]}
+     v > 0 chạy sang phải, v < 0 chạy sang trái (ngược chiều). Bước giờ: 1 giờ; nếu mọi xe đến nơi không tròn giờ thì 10 phút.
+   Cảnh: trục có vạch km (số theo buoc), xe ở vị trí đầu. Nút "▶" cho xe chạy thêm một bước (có mũi tên nhảy), "◀" lùi một bước; đồng hồ ghi
+   "Đã đi: … giờ … phút". Xe dừng ở đầu trục; hai xe chạm nhau thì cùng dừng. Không lưu, không chấm. ↻: về lúc xuất phát. */
+(function () {
+  "use strict";
+  var CSS = ".play-l5-truc-cd .cd-ink{fill:var(--p-ink)} .play-l5-truc-cd .cd-line{stroke:var(--p-ink)}" +
+    ".play-l5-truc-cd .cd-nut rect{fill:#fff;stroke:var(--p-ink);stroke-width:3} .play-l5-truc-cd .cd-nut text{fill:var(--p-ink);font-weight:900}" +
+    ".play-l5-truc-cd .cd-nut{cursor:pointer} .play-l5-truc-cd .cd-dh{fill:var(--p-ink);font-weight:800}";
+  Play.register("l5_truc_cd", {
+    W: 600, H: 300,
+    build: function (K) {
+      K.style("l5_truc_cd", CSS);
+      var P = K.play, L = +P.dai, x0 = 50, x1 = 550, k = (x1 - x0) / L, svg = K.svg, xe = P.xe || [];
+      var tDen = xe.length === 2 ? Math.abs(xe[1].tu - xe[0].tu) / (Math.abs(xe[0].v) + Math.abs(xe[1].v)) * 60 : xe.length ? (xe[0].v > 0 ? L - xe[0].tu : xe[0].tu) / Math.abs(xe[0].v) * 60 : 60;
+      var tronGio = Math.abs(tDen / 60 - Math.round(tDen / 60)) < 1e-9;
+      var BUOC = tronGio ? 60 : 10, MAX = Math.round((+P.gioMax || 5) * 60);
+      K.el("rect", { x: 0, y: 0, width: 600, height: 300, fill: "--p-paper", "data-bg": "1" }, svg);
+      var g = K.el("g", {}, svg), m = '<line class="cd-line" x1="' + x0 + '" y1="170" x2="' + x1 + '" y2="170" stroke-width="5"/>';
+      for (var v = 0; v <= L + 1e-9; v += +P.buoc) m += '<line class="cd-line" x1="' + (x0 + v * k).toFixed(1) + '" y1="160" x2="' + (x0 + v * k).toFixed(1) + '" y2="180" stroke-width="3"/><text class="cd-ink" font-size="15" font-weight="800" text-anchor="middle" x="' + (x0 + v * k).toFixed(1) + '" y="202">' + v + "</text>";
+      (P.nhan || []).forEach(function (n) { m += '<text class="cd-ink" font-size="16" font-weight="800" text-anchor="middle" x="' + (x0 + n[0] * k).toFixed(1) + '" y="228">' + n[1] + "</text>"; });
+      g.innerHTML = m;
+      var vet = K.el("g", {}, svg);
+      var xs = xe.map(function (x) { var n = K.el("g", {}, svg); n.innerHTML = '<rect x="-26" y="-20" width="52" height="22" rx="6" fill="' + (x.mau || "#FCB515") + '" stroke="#361D46" stroke-width="3"/><circle cx="-14" cy="5" r="7" fill="#361D46"/><circle cx="14" cy="5" r="7" fill="#361D46"/>'; return n; });
+      var dh = K.el("text", { "class": "cd-dh", x: 300, y: 64, "font-size": 22, "text-anchor": "middle" }, svg);
+      function nut(x, chu, fn) { var b = K.el("g", { "class": "cd-nut", transform: "translate(" + x + " 262)" }, svg); b.innerHTML = '<rect x="-34" y="-22" width="68" height="44" rx="12"/><text font-size="22" text-anchor="middle" y="8">' + chu + "</text>"; K.drag(b, { tap: fn }); return b; }
+      var t = 0;
+      function viTri(t) {   // phút → km của từng xe (dừng ở đầu trục; hai xe ngược chiều gặp nhau thì dừng)
+        var p = xe.map(function (x) { return Math.max(0, Math.min(L, x.tu + x.v * t / 60)); });
+        if (xe.length === 2 && xe[0].v * xe[1].v < 0) { var gap = Math.abs(xe[1].tu - xe[0].tu) / (Math.abs(xe[0].v) + Math.abs(xe[1].v)) * 60; if (t >= gap) p = xe.map(function (x) { return x.tu + x.v * gap / 60; }); }
+        return p;
+      }
+      function ve() {
+        var p = viTri(t), vt = "";
+        xs.forEach(function (n, i) { n.setAttribute("transform", "translate(" + (x0 + p[i] * k).toFixed(1) + " " + (150 - i * 30) + ")"); });
+        for (var s = BUOC; s <= t; s += BUOC) { var a = viTri(s - BUOC), b = viTri(s); xe.forEach(function (x, i) { var xa = x0 + a[i] * k, xb = x0 + b[i] * k; if (Math.abs(xb - xa) > 1) vt += '<path d="M' + xa.toFixed(1) + " " + (128 - i * 30) + "Q" + ((xa + xb) / 2).toFixed(1) + " " + (100 - i * 30) + " " + xb.toFixed(1) + " " + (128 - i * 30) + '" fill="none" stroke="' + (x.mau || "#FCB515") + '" stroke-width="3" stroke-dasharray="6 5"/>'; }); }
+        vet.innerHTML = vt;
+        dh.textContent = "Đã đi: " + Math.floor(t / 60) + " giờ" + (t % 60 ? " " + (t % 60) + " phút" : "");
+      }
+      nut(230, "◀", function () { if (t > 0) { t -= BUOC; ve(); } });
+      nut(370, "▶", function () { if (t < MAX) { t += BUOC; ve(); } });
+      return { reset: function () { t = 0; ve(); }, gio: function () { return t; } };
+    }
+  });
+})();
