@@ -109,21 +109,22 @@
   }
   function wTen(t) { return Math.max(70, Math.round(String(t).length * 11 + 28)); }
   /* dựng Hình ảnh → {m, cao} (oy: mép trên) */
-  function hinhAnh(P, oy) {
+  function hinhAnh(P, oy, WW) {   /* #176: WW = bề rộng cảnh (640; điện thoại dọc 400 → đồ vật to hơn, xếp nhiều dòng) */
+    WW = WW || 640;
     var H = P.hang || [], loai = loaiHinh(P), k = P.hinh.vat || "que", m = "", y;
     var tenOf = function (h) { return String(h.ten).replace(/:\s*$/, ""); };
     if (loai === "th") {   /* tổng – hiệu: dòng chữ "Tất cả: T" + chú thích "▢ = 1 l"; dưới là TẤT CẢ đồ vật theo chục, phần hơn trong khung vàng (như Công cụ FA) */
       var lon = Math.max(H[0].dai, H[1].dai), be = Math.min(H[0].dai, H[1].dai), T = lon + be, D = lon - be, c = 17, dv = TEN_DV[k], du = dv ? " " + dv[1] : "";
       y = oy + 4;
       m += '<text x="20" y="' + (y + 18) + '" font-size="18" font-weight="800" fill="' + INK + '">Tất cả: ' + T + du + "</text>";
-      if (dv) m += vat(k, 560, y + 11, 24) + '<text x="578" y="' + (y + 18) + '" font-size="17" font-weight="800" fill="' + INK + '">= 1 ' + dv[1] + "</text>";
+      if (dv) m += vat(k, WW - 80, y + 11, 24) + '<text x="' + (WW - 62) + '" y="' + (y + 18) + '" font-size="17" font-weight="800" fill="' + INK + '">= 1 ' + dv[1] + "</text>";
       var nhanH = "Phần hơn: " + D + du, kh = khoi(k, T - D, c), kd = khoi(k, D, c);
       var lhW = 0, lhH = 0; kd.forEach(function (e) { lhW += e.w + 8; lhH = Math.max(lhH, e.h); }); lhW = Math.max(lhW + 8, nhanH.length * 8.6 + 16);
       kh.push({ w: lhW, h: lhH + 42, ve: function (x, yy) {   // phần hơn: khung vàng nhạt, nhãn trên (huy hiệu "10" không đè nhãn)
         var s = '<rect x="' + x + '" y="' + (yy + 22) + '" width="' + r1(lhW) + '" height="' + (lhH + 20) + '" rx="9" fill="#FCE9B8" stroke="' + VANG + '" stroke-width="3"/>';
         s += '<text x="' + (x + 6) + '" y="' + (yy + 16) + '" font-size="15" font-weight="800" fill="' + INK + '">' + esc(nhanH) + "</text>";
         var xx = x + 8; kd.forEach(function (e) { s += e.ve(xx, yy + 36); xx += e.w + 8; }); return s; } });
-      var L = xep(kh, 20, 622, 10); y += 40;
+      var L = xep(kh, 20, WW - 18, 10); y += 40;
       L.dong.forEach(function (d, i) { var hd = L.cao[i]; d.forEach(function (e) { m += e.k.ve(e.x, y + (hd - e.k.h)); }); y += hd + 10; });
       return { m: m, cao: y - oy + 2 };
     }
@@ -132,8 +133,8 @@
     var x0 = 10 + wt2 + 12, wtb = wTen("Trung bình"); y = oy + 6;
     H.forEach(function (h, i) {
       var tb = h.net === "dut", ten = tenOf(h) === "TB" ? "Trung bình" : tenOf(h);
-      if (tb) { y += 4; m += '<line x1="16" y1="' + (y - 6) + '" x2="624" y2="' + (y - 6) + '" stroke="#B7AEC2" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>'; m += the(10, y + 4, ten, wtb) + hoi(Math.max(x0, 10 + wtb + 12), y + 3); y += 48; return; }
-      var L = xep(khoi(k, h.dai, c2), x0, 592, 8), y1 = y, hang = 0; L.cao.forEach(function (a) { hang += a + 8; }); hang = Math.max(hang, 42);
+      if (tb) { y += 4; m += '<line x1="16" y1="' + (y - 6) + '" x2="' + (WW - 16) + '" y2="' + (y - 6) + '" stroke="#B7AEC2" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>'; m += the(10, y + 4, ten, wtb) + hoi(Math.max(x0, 10 + wtb + 12), y + 3); y += 48; return; }
+      var L = xep(khoi(k, h.dai, c2), x0, WW - 48, 8), y1 = y, hang = 0; L.cao.forEach(function (a) { hang += a + 8; }); hang = Math.max(hang, 42);
       m += the(10, y + (hang - 34) / 2 - 2, ten, wt2);
       var yy = y, xl = x0; L.dong.forEach(function (d, j) { d.forEach(function (e) { m += e.k.ve(e.x, yy + 6); xl = e.x + e.k.w; }); yy += L.cao[j] + 8; });
       m += '<text x="' + (xl + 12) + '" y="' + (yy - L.cao[L.cao.length - 1] / 2 - 2) + '" font-size="22" font-weight="900" fill="' + INK + '">' + h.dai + "</text>";
@@ -144,8 +145,9 @@
   function kichThuoc(q) {
     var P = q.play || {}, hs = caoSoDo(P), loai = loaiHinh(P);
     if (!loai) return { W: 640, H: hs, top: 0, hs: hs, hh: 0, loai: null };
-    var hh = hinhAnh(P, 0).cao;
-    return { W: 640, H: TOP + Math.max(hs, hh), top: TOP, hs: hs, hh: hh, loai: loai };
+    var hep = typeof innerWidth === "number" && innerWidth < 700 && innerHeight > innerWidth, WW = hep ? 400 : 640, kS = WW / 640;   /* #176 (CON-MO #175 "K44 Hình ảnh nhỏ ở 390"): đt dọc cảnh rộng 400 – sơ đồ thu theo (như cũ) */
+    var hh = hinhAnh(P, 0, WW).cao;
+    return { W: WW, H: TOP + Math.max(hs * kS, hh), top: TOP, hs: hs * kS, hh: hh, loai: loai, kS: kS };
   }
   function nut(x, w, t, on) {
     return '<g class="sd-nut" data-che="' + (t === "Hình ảnh" ? "hinh" : "so_do") + '" role="button" aria-pressed="' + on + '" style="cursor:pointer"><rect x="' + x + '" y="6" width="' + w + '" height="34" rx="17" fill="' + (on ? INK : "transparent") + '"/><text x="' + (x + w / 2) + '" y="29" text-anchor="middle" font-size="17" font-weight="800" fill="' + (on ? "#FFFFFF" : INK) + '">' + t + "</text></g>";
@@ -158,11 +160,11 @@
       var P = K.play, z = kichThuoc(K.q), che = z.loai && P.che_do === "hinh" ? "hinh" : "so_do";
       var g = K.el("g", { "font-family": "Nunito, Arial, sans-serif" }, K.svg);
       function ve() {
-        var m = '<rect x="0" y="0" width="640" height="' + z.H + '" fill="#FFFFFF" data-bg="1"/>';
+        var m = '<rect x="0" y="0" width="' + z.W + '" height="' + z.H + '" fill="#FFFFFF" data-bg="1"/>';
         if (z.loai) {
           m += '<rect x="8" y="4" width="216" height="38" rx="19" fill="#F1ECF5"/>' + nut(10, 110, "Hình ảnh", che === "hinh") + nut(122, 100, "Sơ đồ", che === "so_do");
-          if (che === "hinh") m += hinhAnh(P, z.top + Math.max(0, (z.H - z.top - z.hh) / 2)).m;
-          else m += veSoDo(P, z.top + Math.max(0, (z.H - z.top - z.hs) / 2));
+          if (che === "hinh") m += hinhAnh(P, z.top + Math.max(0, (z.H - z.top - z.hh) / 2), z.W).m;
+          else m += z.kS && z.kS !== 1 ? '<g transform="translate(0 ' + (z.top + Math.max(0, (z.H - z.top - z.hs) / 2)) + ') scale(' + z.kS + ')">' + veSoDo(P, 0) + '</g>' : veSoDo(P, z.top + Math.max(0, (z.H - z.top - z.hs) / 2));
         } else m += veSoDo(P, 0);
         g.innerHTML = m;
         Array.prototype.forEach.call(g.querySelectorAll(".sd-nut"), function (b) {

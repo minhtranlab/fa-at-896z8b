@@ -1,6 +1,6 @@
 /* 🎨 #58B · kind "solid_pick" – lớp 1 CHỌN KHỐI (lập phương / hộp chữ nhật) (DAC-TA-L1 ✅ 13/12; mẫu mau-L1-game.html "khoi").
    play: {kind:"solid_pick"}   loại câu tap (đáp án = id hình, giữ nguyên JSON 📝)
-   · 4 hình to xếp 2×2, đọc từ choices[].svg g.solid[data-kind]: lapphuong · hopcn · vuong (tấm mỏng) · chunhat (tấm mỏng) · cau (khối cầu).
+   · 4 hình to xếp 2×2, đọc từ choices[].svg g.solid[data-kind]: lapphuong · hopcn · vuong (tấm mỏng) · chunhat (tấm mỏng) · cau (khối cầu) · #176: tru (khối trụ), tron (hình tròn phẳng).
    · KÉO trong ô = xoay hình đó (hình phẳng là tấm mỏng → xoay thấy mỏng); CHẠM = chọn (viền vàng). Lúc mở câu các khối LẮC NHẸ 3 giây.
    · Cảnh là chỗ trả lời (def.answer – lõi #58A). Không chữ nào. Góc trên trái trống cho ↻. Sau Xong: khối đã chọn quay 1 vòng. */
 (function () {
@@ -38,7 +38,7 @@
       var sel = null, touched = false, t0 = 0, spin = 0;
       var cells = list.map(function (c, i) {
         var cx = list.length === 3 && i === 2 ? 300 : 150 + (i % 2) * 300, cy = 216 + Math.floor(i / 2) * 260;
-        var s = c.kind === "cau" ? null : c.kind === "lapphuong" ? solid(60, 60, 60, "#FCB515") : c.kind === "hopcn" ? solid(88, 46, 40, "#58B592")
+        var s = c.kind === "cau" || c.kind === "tru" || c.kind === "tron" ? null : c.kind === "lapphuong" ? solid(60, 60, 60, "#FCB515") : c.kind === "hopcn" ? solid(88, 46, 40, "#58B592")
           : c.kind === "vuong" ? solid(62, 62, 2, "#6FD3FF") : solid(85, 48, 2, "#FF7A59");
         var o = { id: c.id, kind: c.kind, cx: cx, cy: cy, s: s, g0: null };
         var hit = el("rect", { "class": "sp-hit pl-hit", x: cx - 140, y: cy - 125, width: 280, height: 250, rx: 22, fill: "transparent" }, svg);
@@ -70,7 +70,13 @@
           var on = sel === o.id;
           el("rect", { x: o.cx - 138, y: o.cy - 123, width: 276, height: 246, rx: 22, fill: "#fff", stroke: on ? "#FCB515" : "#DCD8F0", "stroke-width": on ? 8 : 4, "data-bg": "1" }, ly);
           if (o.s) drawSolid(o);
-          else {
+          else if (o.kind === "tru") {   /* #176: khối trụ (SK-TTH-10) – vẽ tĩnh như khối cầu */
+            el("path", { d: "M" + (o.cx - 58) + " " + (o.cy - 62) + "v124a58 18 0 0 0 116 0v-124", fill: "#7FD1AE", stroke: "#361D46", "stroke-width": 3, "stroke-linejoin": "round" }, ly);
+            el("ellipse", { cx: o.cx, cy: o.cy - 62, rx: 58, ry: 18, fill: "#B8E3CF", stroke: "#361D46", "stroke-width": 3 }, ly);
+            el("rect", { x: o.cx - 40, y: o.cy - 36, width: 12, height: 100, rx: 6, fill: "#fff", opacity: 0.45 }, ly);
+          } else if (o.kind === "tron") {   /* #176: hình tròn phẳng (tấm mỏng) – để phân biệt với khối cầu */
+            el("ellipse", { cx: o.cx, cy: o.cy + 6, rx: 78, ry: 74, fill: "#FFB38A", stroke: "#361D46", "stroke-width": 3 }, ly);
+          } else {
             el("circle", { cx: o.cx, cy: o.cy, r: 70, fill: "#c58bf0", stroke: "#361D46", "stroke-width": 3 }, ly);
             el("ellipse", { cx: o.cx - 24, cy: o.cy - 26, rx: 20, ry: 13, fill: "#fff", opacity: 0.5 }, ly);
           }

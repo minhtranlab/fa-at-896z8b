@@ -528,7 +528,9 @@
   Play.register("l2_dau", {
     html: true, answer: true, scene: function (q) { return !!(q.play && q.play.nhom); },
     build: function (K) {
-      var q = K.q, P = K.play, box = el("div.l2-card.l2-dongs" + ((P.dong || []).length > 1 ? "" : ".giua") + (P.the_cls ? "." + P.the_cls : "")), khay = el("div.l2-khay"), slots = [], saved = K.saved || {}, v0 = {};
+      /* #176: hàng so sánh dài (K04 L3 "5 000 + 997 … 5 997", K53 số đo) → chữ nhỏ hơn ở đt dọc (trước tràn ngang tới 55 px ở 390) */
+      var dai = 0; (K.play.dong || []).forEach(function (d) { var n = d.reduce(function (a, t) { return a + (typeof t === "string" ? t.length : t && t.t ? String(t.t).length : 3); }, 0); if (n > dai) dai = n; });
+      var q = K.q, P = K.play, box = el("div.l2-card.l2-dongs" + ((P.dong || []).length > 1 ? "" : ".giua") + (P.the_cls ? "." + P.the_cls : "") + (P.thu && (P.dong || []).length >= 4 ? ".hai" : "") + (!P.the_cls && (P.nho || dai >= 15) ? (dai >= 19 ? ".nho2" : ".nho") : "")), khay = el("div.l2-khay"), slots = [], saved = K.saved || {}, v0 = {};
       var MA = {};   // dấu → mã thẻ theo ô: ô s1 + dấu ">" → id "s1g" (đáp án không phụ thuộc thứ tự đặt – máy chủ 4.14 chấm như drag_place thường)
       (q.items || []).forEach(function (it) { MA[it.id] = it.text; });
       (P.dong || []).forEach(function (d, k) {
@@ -735,7 +737,8 @@
      Kho là lưới cố định đủ chỗ cho mọi vật; túi là lưới cố định ceil(tong / moi) + 2 túi (không lộ đáp án); vật nằm BÊN TRONG túi. */
   function chiaMoi(K) {
     var P = K.play, M = P.moi, NT = Math.ceil(P.tong / M) + (P.du_tui != null ? P.du_tui : 2), card = el("div.l2-card.l2-chia.moi.codinh" + (P.tong > 30 && innerWidth > innerHeight ? ".ngang" : "")), pool = el("div.l2-chia-kho"), tuis = el("div.l2-chia-tuis"), bag = lap(NT, function () { return 0; }), nPool = P.tong, last = null;
-    var KC = Math.min(P.tong, P.kho_cot || 10), TC = Math.min(NT, P.tui_cot || 5);
+    var hep = innerWidth < 700 && innerHeight > innerWidth;   /* #176: đt dọc – kho 7 cột, túi 3 cột (trước 10 / 5 cột → rộng 720 px, thu còn 0,48) */
+    var KC = Math.min(P.tong, P.kho_cot || (hep ? 7 : 10)), TC = Math.min(NT, P.tui_cot || (hep ? 3 : 5));
     pool.style.gridTemplateColumns = "repeat(" + KC + ",1.8em)"; pool.style.gridTemplateRows = "repeat(" + Math.ceil(P.tong / KC) + ",1.8em)";
     tuis.style.gridTemplateColumns = "repeat(" + TC + ",auto)";
     function vat() { return ico(P.vat || "cam", "l2-chia-ico"); }
@@ -2013,7 +2016,7 @@
     ".l3-dong-nuoc{position:absolute;left:0;right:0;bottom:0;background:#8CC8F0;border-radius:0 0 1em 1em;transition:height .5s}.l3-dong-muc{position:absolute;left:-.6em;right:-.6em;height:0;border-top:4px solid #E5484D}",
     ".l3-dong-bh.tran{box-shadow:0 0 0 4px rgba(229,72,77,.3)}",
     ".l3-dong-bh2{width:9.8em;height:10em}.l3-dong-bh2 svg{width:100%;height:100%;display:block}.l3-dong-bh2 .l3-nuoc,.l3-dong-bh2 .l3-nuoc-m{transition:y .5s,height .5s}",
-    ".l3-tien-vi,.l3-tien-khay{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center;width:34em;max-width:90vw}.l3-tien-nh{font-size:1em;font-weight:800;color:#361D46;align-self:flex-start}",
+    ".l3-tien-vi,.l3-tien-khay{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center;width:34em;max-width:none}.l3-tien-nh{font-size:1em;font-weight:800;color:#361D46;align-self:flex-start}",
     ".l3-tien-o{width:6.4em;height:3.6em;border:3px dashed #C9BEDA;border-radius:.5em;display:flex;align-items:center;justify-content:center}",
     ".l3-tien-to{width:6.4em;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}.l3-tien-to.di{opacity:.18}.l3-tien-to.tren{width:100%}.l3-tien-svg{width:100%;display:block}",
     ".l3-nhiet{gap:1.6em}.l3-nh-hop{display:flex;flex-direction:column;align-items:flex-start;gap:.1em}.l3-nh-hang{display:flex;align-items:center;padding:1.4em 1em 1.6em 0}",
@@ -2216,5 +2219,12 @@
     ".l2-xd-the.chon{background:#FCB515}.l2-xd-the.lift{opacity:.35}"
   ].join(""));
 
+  /* #176 (CON-MO #173 "tràn dọc trong app"): bố cục lại máy cao cho vừa màn – không qua px() (px không hiểu @media), chọn bộ chọn đủ mạnh.
+     K37 ví tiền: bỏ max-width:90vw (trong khung đã thu → chỉ 2 cột, máy cao gấp đôi, thu tới 0,47 ở đt 390); đt dọc: ví / chỗ đưa tiền 3 cột (21em).
+     K38 bản B (7 nhiệt kế): đt dọc → một cột. K19 kho cam: đt dọc → kho xuống dòng (~7 quả / hàng). K40 hộp bi + 4 ý: màn ngang → 4 ý xếp 2 cột. */
+  Play.style("l2s176", "@media (orientation:portrait) and (max-width:700px){div.play-doc .l2-card.l3-tien .l3-tien-vi,div.play-doc .l2-card.l3-tien .l3-tien-khay{width:21em}div.play-doc .l2-card.l3-nhiet.gon{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:auto;row-gap:0}div.play-doc .l2-card.l3-nhiet.gon .l3-nh-hang{padding-top:.25em;padding-bottom:.9em}"
+    + "div.play-doc .l2-card.l2-chia:not(.moi){min-width:25em}div.play-doc .l2-chia:not(.moi) .l2-chia-kho{max-width:15.5em}div.play-doc .l2-chia:not(.moi) .l2-chia-phan{max-width:24.5em}}"
+    + "@media (orientation:portrait) and (max-width:700px){div.play-doc .l2-card.l2-dongs.nho{font-size:.86em}div.play-doc .l2-card.l2-dongs.nho2{font-size:.74em}}"
+    + "@media (orientation:landscape) and (min-width:900px){div.play-doc .l2-dongs.nd.hai{display:grid;grid-template-columns:1fr 1fr;max-width:58em;column-gap:1.4em}div.play-doc .l2-dongs.nd.hai .l2-pt{margin:.05em 0}}");
   Play.style("l2", CSS);
 })();
