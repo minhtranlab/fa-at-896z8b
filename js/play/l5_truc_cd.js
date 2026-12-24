@@ -4,7 +4,7 @@
    Cảnh: trục có vạch km (số theo buoc), xe ở vị trí đầu. Nút "▶" cho xe chạy thêm một bước (có mũi tên nhảy), "◀" lùi một bước; đồng hồ ghi
    "Đã đi: … giờ … phút". Xe dừng ở đầu trục; hai xe chạm nhau thì cùng dừng. Không lưu, không chấm. ↻: về lúc xuất phát.
    #178 (RA-DOC-LAP-177 dòng 3, Brain chốt 178-1): trong lúc làm bài KHÔNG có nút ◀ ▶ và KHÔNG hiện "Đã đi" (bấm cho xe chạy là đọc ra đáp số) –
-   chỉ trục tĩnh + xe ở chỗ xuất phát. Nút và đồng hồ hiện SAU KHI nộp / kiểm tra: api.played() (sau Xong) hoặc màn xem lại bài đã nộp (body.s-review),
+   chỉ trục tĩnh + xe ở chỗ xuất phát. Nút và đồng hồ hiện SAU KHI nộp / kiểm tra: api.played() (sau Xong), màn xem lại bài đã nộp (body.s-review), nút "Kiểm tra" của trang duyệt (.dk-check),
    hoặc play.chay === true (để dành cho chế độ luyện tập). */
 (function () {
   "use strict";
@@ -47,6 +47,7 @@
       an(true);
       if (P.chay === true) bat();
       K.later(function () { if (document.body.classList.contains("s-review")) bat(); }, 0);
+      K.on(document, "click", function (e) { if (e.target && e.target.closest && e.target.closest(".dk-check")) K.later(bat, 0); }, true);   // trang duyệt: bấm "Kiểm tra" = kiểm tra xong
       return { reset: function () { t = 0; ve(); }, gio: function () { return t; }, played: function () { bat(); }, mo: function () { return mo; }, bat: bat };
     }
   });
