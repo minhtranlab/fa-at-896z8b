@@ -261,7 +261,7 @@
     var atHome = /^#?\/?$/.test(location.hash);   // #62 (M26): nút "Trang chủ" cạnh tên – về màn các lớp (bấm logo cũng vậy)
     /* #78: điện thoại – tên app ẩn (giữ logo, title/aria vẫn có tên), "Trang chủ" còn icon (≤ 410 px), mọi chữ 1 dòng (css/teacher.css "#78") */
     return el("header.top", el("a.logo", { href: "#/", title: APP_NAME, "aria-label": APP_NAME }, UI.svg(LOGO), el("span.appname", APP_NAME), el("span.tag" + (r[1] ? "." + r[1] : ""), r[0])),
-      el("div.sp"), mucLop(atHome, "a.hlink.sec", "Lớp của tôi"), mucCongCu("a.hlink.sec.cc", "Công cụ dạy học"), mucDe("a.hlink.sec", "Đề của tôi"), mucGiaoAn("span.hlink.sec"),
+      el("div.sp"), mucLop(atHome, "a.hlink.sec", "Lớp của tôi"), mucCongCu("a.hlink.sec.cc", "Công cụ dạy học"), mucDe("a.hlink.sec", "Đề của tôi"), mucGiaoAn("a.hlink.sec"),
       el("span.who", G.user.name), el("button.lnk.out", { type: "button", on: { click: logout } }, "Đăng xuất"));
   }
   /* #160 (CHOT #158 – mẫu A): "Lớp của tôi · Công cụ dạy học · Giáo án (sắp có)" trên thanh trên; điện thoại (≤ 760 px) 3 mục thành hàng tab ngay dưới.
@@ -269,7 +269,7 @@
   function header() {
     var atHome = /^#?\/?$/.test(location.hash), f = document.createDocumentFragment(), khit = /^#?\/?(chua|tongket)\//.test(location.hash);
     var h = thanhTren(); f.appendChild(h);
-    if (!khit) { h.classList.add("withtabs"); f.appendChild(el("nav.tabs2", { "aria-label": "Mục chính" }, mucLop(atHome, "a", "Lớp của tôi"), mucCongCu("a.cc", "Công cụ"), mucDe("a", "Đề"), mucGiaoAn("span"))); }
+    if (!khit) { h.classList.add("withtabs"); f.appendChild(el("nav.tabs2", { "aria-label": "Mục chính" }, mucLop(atHome, "a", "Lớp của tôi"), mucCongCu("a.cc", "Công cụ"), mucDe("a", "Đề"), mucGiaoAn("a"))); }
     return f;
   }
   function mucLop(on, tag, chu) { return el(tag + (on ? ".on" : ""), { href: "#/", title: "Lớp của tôi", "aria-current": on ? "page" : null, on: { click: function (e) { e.preventDefault(); go("#/"); } } }, ic("luoi"), el("span.hl-t", chu)); }
@@ -290,13 +290,32 @@
       var h2 = el("div"); host.appendChild(h2); TuTaoDe.deCuaToi(h2, ctx);
     });
   }
-  function mucGiaoAn(tag) { return el(tag + ".soon", { "aria-disabled": "true", title: "Giáo án – sắp có" }, ic("sach"), el("span.hl-t", "Giáo án"), el("span.soonpill", "sắp có")); }
+  /* #182: "Giáo án" → #/giao-an (js/giao-an.js): cô chọn lớp mình dạy → giáo án GA11 của chặng lớp đó, mở PDF ngay trong TestHub. PDF chỉ đến từ máy chủ
+     sau đăng nhập (Code.gs 4.18 getGiaoAn kiểm chặng) – không có giáo án nào trong web. Máy chủ < 4.18 → mục mờ + "chưa bật" (đọc contract warmUp như Công cụ). */
+  var GA = window.GiaoAn && typeof Store.warmUp === "function" ? null : false;
+  function veGA(a) {
+    var tat = GA === false, p = a.querySelector(".soonpill"); a.classList.toggle("soon", tat);
+    if (tat) { a.removeAttribute("href"); a.setAttribute("role", "button"); a.tabIndex = 0; a.title = "Giáo án – chưa bật"; if (!p) a.appendChild(el("span.soonpill", "chưa bật")); }
+    else { a.href = "#/giao-an"; a.removeAttribute("role"); a.title = "Giáo án"; if (p) p.remove(); }
+    return a;
+  }
+  function mucGiaoAn(tag) {
+    var on = /^#?\/?giao-an/.test(location.hash);
+    return veGA(el(tag + ".ga-muc" + (on ? ".on" : ""), { "aria-current": on ? "page" : null, on: { click: function (e) { e.preventDefault(); if (GA === false) { UI.toast("Giáo án chưa bật (máy chủ cần bản 4.18)", "warn"); return; } go("#/giao-an"); } } },
+      ic("sach"), el("span.hl-t", "Giáo án")));
+  }
+  function showGiaoAn() {
+    var host = el("main.wrap.ga-host"); page("giaoan", [header(), host]);
+    if (!window.GiaoAn) { host.appendChild(el("p", "Thiếu js/giao-an.js")); return; }
+    GiaoAn.man(host, { token: G.token, user: G.user });
+  }
   /* Máy chủ có Công cụ dạy học (Code.gs ≥ 4.16) chưa? Đọc `contract` của lượt warmUp mà store đã tự gọi khi trang mở (không gọi thêm).
      Chưa có → mục mờ + "chưa bật", bấm chỉ hiện lời nhắn. Hỏi không được (mạng) → để như bật, trang cong-cu.html tự báo. */
   var CC = typeof Store.congCu === "function" && typeof Store.warmUp === "function" ? null : false;
-  if (CC === null) { try { Store.warmUp().then(function (r) {
+  if (CC === null || GA === null) { try { Store.warmUp().then(function (r) {
     var c = /^(\d+)\.(\d+)$/.exec(String((r && r.contract) || "")); if (!c) return;
-    CC = +c[1] > 4 || (+c[1] === 4 && +c[2] >= 16); Array.prototype.forEach.call(document.querySelectorAll(".top .cc, .tabs2 .cc"), veCC);
+    if (GA === null) { GA = +c[1] > 4 || (+c[1] === 4 && +c[2] >= 18); Array.prototype.forEach.call(document.querySelectorAll(".top .ga-muc, .tabs2 .ga-muc"), veGA); }   // #182
+    if (CC === null) { CC = +c[1] > 4 || (+c[1] === 4 && +c[2] >= 16); Array.prototype.forEach.call(document.querySelectorAll(".top .cc, .tabs2 .cc"), veCC); }
   }, function () {}); } catch (e) {} }
   function veCC(a) {
     var tat = CC === false, p = a.querySelector(".soonpill"); a.classList.toggle("soon", tat);
@@ -1715,6 +1734,7 @@
     if (p[0] === "de-cua-toi") return showTuTao("de");   // #171
     if (p[0] === "tao-de") return showTuTao("tao", p[1], qs.get("goi-y"));
     if (p[0] === "de-gv") return showTuTao("gv");
+    if (p[0] === "giao-an") return showGiaoAn();   // #182
     return showHome();
   }
   var SKEY = V4 ? "apptest.login.v4" : "apptest.gv", checking = null;

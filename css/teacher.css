@@ -648,11 +648,12 @@ i.q.dang { background: var(--c-white); border: 0; box-shadow: inset 0 0 0 3.6px 
 @media (max-width: 760px) {
   .top.withtabs .hlink.sec { display: none; }
   .top:not(.withtabs) .hlink.sec ~ .hlink.sec { display: none; }
-  .tabs2 { display: grid; grid-template-columns: 1.15fr 1fr .9fr; gap: 4px; padding: 6px 8px; background: var(--gv-card); border-bottom: 1px solid var(--gv-rule); }
-  .tabs2 > * { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: var(--r-pill); font-weight: 700; font-size: 14px; color: var(--gv-accent); text-decoration: none; white-space: nowrap; }
+  .tabs2 { display: grid; grid-template-columns: 1.3fr 1fr .7fr 1fr; gap: 4px; padding: 4px 8px; background: var(--gv-card); border-bottom: 1px solid var(--gv-rule); }   /* #182: 4 mục một hàng (Giáo án bật), chạm ≥ 44 px */
+  .tabs2 > * { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 4px; border-radius: var(--r-pill); font-weight: 700; font-size: 14px; color: var(--gv-accent); text-decoration: none; white-space: nowrap; }
   .tabs2 .on { background: var(--gv-soft); } .tabs2 .soon { color: var(--gv-muted); cursor: default; }
   .tabs2 .ico svg { width: 17px; height: 17px; display: block; }
   .tabs2 .soonpill { display: none; }
+  @media (max-width: 359px) { .tabs2 > * { font-size: 12.5px; gap: 3px; padding: 0 2px; } .tabs2 .ico svg { width: 14px; height: 14px; } }   /* #182: máy 320 px không tràn */
 }
 
 /* ---------- #166 · Mở lại bài + bút lúc host ---------- */

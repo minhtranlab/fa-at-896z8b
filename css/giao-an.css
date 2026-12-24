@@ -1,0 +1,55 @@
+/* #182 – màn Giáo án (js/giao-an.js) + trình xem PDF trong trang. Dùng biến của theme-c.css, nút .gb / .gchip của teacher.css. */
+.ga h1 { margin: 6px 0 2px; font: 800 28px/1.2 var(--f-gv-h); letter-spacing: -.02em; }
+.ga-sub { color: var(--gv-muted); font-size: 15px; }
+.ga-nhan { margin: 18px 0 -6px; font: 700 12px var(--f-gv); letter-spacing: .08em; text-transform: uppercase; color: var(--gv-muted); }
+.ga .gchip { min-height: 44px; font-size: 15px; }
+.ga-chang .gchip { min-width: 54px; justify-content: center; }
+.ga-than { margin-top: 10px; }
+.ga-dau { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 14px 0 8px; }
+.ga-dau h2, .ga-nhom h2 { margin: 0; font: 800 22px var(--f-gv-h); letter-spacing: -.02em; }
+.ga-dau span { color: var(--gv-muted); }
+.ga-nhom { margin-top: 26px; }
+.ga-ds { list-style: none; margin: 8px 0 0; padding: 0; background: var(--gv-card); border-top: 1.5px solid var(--gv-ink); }
+.ga-dong { display: flex; align-items: center; gap: 12px 18px; padding: 12px 14px; border-bottom: 1px solid var(--gv-rule); flex-wrap: wrap; }
+.ga-ten { flex: 1 1 320px; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+.ga-ten b { font-size: 16.5px; line-height: 1.35; }
+.ga-tuan { flex: none; min-width: 70px; font: 800 15px var(--f-gv-h); color: var(--gv-accent); }
+.ga-nut { display: flex; gap: 8px; flex-wrap: wrap; }
+.ga-nut .gb { min-height: 44px; padding: 6px 16px; font-size: 15.5px; flex-direction: column; gap: 0; line-height: 1.15; }
+.ga-nut .gb small { font-weight: 600; font-size: 12px; opacity: .8; }
+.ga-trong { margin: 18px 0; padding: 22px 24px; background: var(--gv-card); border: 1px solid var(--gv-rule); border-left: 5px solid var(--gv-accent); }
+.ga-trong b { font-size: 17px; } .ga-trong p { margin: 6px 0 12px; color: var(--gv-muted); }
+.ga-canh { border-left-color: var(--gv-warn, #e0a100); }
+.ga-nhac { color: var(--gv-muted); margin: 16px 0; }
+.ga-gan { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.ga-sel { min-height: 44px; font: 600 16px var(--f-gv); padding: 6px 10px; border: 1.6px solid var(--gv-rule); border-radius: 10px; background: var(--gv-card); color: var(--gv-ink); }
+.ga-doi { font-size: 15px; }
+
+/* trình xem */
+body.ga-mo { overflow: hidden; }
+.gaxem { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--gv-rule-2, #dfe2ea); }
+.gaxem-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); background: var(--gv-card); border-bottom: 1px solid var(--gv-rule); }
+.gaxem-bar .gb.sm { min-height: 44px; min-width: 44px; font-size: 15px; padding: 4px 14px; }
+.gaxem-td { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.gaxem-td b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gaxem-td span { font-size: 13.5px; color: var(--gv-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gaxem-nut { display: flex; gap: 6px; flex: none; }
+.gaxem-than { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px; outline: none; }
+.gaxem-tr { margin: 0 auto 12px; aspect-ratio: 1 / var(--tl, 1.414); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); max-width: none; }
+.gaxem-tr:not(.xong) { background: #fff linear-gradient(90deg, #fff, #f2f3f7, #fff); }
+.gaxem-tr { position: relative; }
+.gaxem-tr canvas { display: block; }
+.gaxem-link { position: absolute; display: block; border-radius: 3px; }
+.gaxem-link:hover, .gaxem-link:focus-visible { background: rgba(88, 181, 146, .18); outline: 2px solid rgba(88, 181, 146, .6); }
+.gaxem-cho { margin: 12vh auto 0; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; color: var(--gv-ink); }
+.gaxem-cho span { color: var(--gv-muted); }
+.gaxem-if { width: 100%; height: 100%; border: 0; background: #fff; }
+@media (max-width: 760px) {
+  .ga h1 { font-size: 24px; }
+  .ga-ten { flex-basis: 100%; flex-direction: column; gap: 2px; }
+  .ga-nut { width: 100%; } .ga-nut .gb { flex: 1; }
+  .gaxem-bar { flex-wrap: wrap; gap: 6px 8px; }
+  .gaxem-td { order: 3; flex-basis: 100%; }
+  .gaxem-nut { margin-left: auto; }
+  .gaxem-than { padding: 8px 4px; }
+}
