@@ -2,7 +2,10 @@
    JSON: type number / time (ô đáp số do lõi vẽ) + play {kind:"l5_truc_cd", dai, buoc, gioMax, xe:[{tu, v, mau}], nhan:[[km, "chữ"]]}
      v > 0 chạy sang phải, v < 0 chạy sang trái (ngược chiều). Bước giờ: 1 giờ; nếu mọi xe đến nơi không tròn giờ thì 10 phút.
    Cảnh: trục có vạch km (số theo buoc), xe ở vị trí đầu. Nút "▶" cho xe chạy thêm một bước (có mũi tên nhảy), "◀" lùi một bước; đồng hồ ghi
-   "Đã đi: … giờ … phút". Xe dừng ở đầu trục; hai xe chạm nhau thì cùng dừng. Không lưu, không chấm. ↻: về lúc xuất phát. */
+   "Đã đi: … giờ … phút". Xe dừng ở đầu trục; hai xe chạm nhau thì cùng dừng. Không lưu, không chấm. ↻: về lúc xuất phát.
+   #178 (RA-DOC-LAP-177 dòng 3, Brain chốt 178-1): trong lúc làm bài KHÔNG có nút ◀ ▶ và KHÔNG hiện "Đã đi" (bấm cho xe chạy là đọc ra đáp số) –
+   chỉ trục tĩnh + xe ở chỗ xuất phát. Nút và đồng hồ hiện SAU KHI nộp / kiểm tra: api.played() (sau Xong) hoặc màn xem lại bài đã nộp (body.s-review),
+   hoặc play.chay === true (để dành cho chế độ luyện tập). */
 (function () {
   "use strict";
   var CSS = ".play-l5-truc-cd .cd-ink{fill:var(--p-ink)} .play-l5-truc-cd .cd-line{stroke:var(--p-ink)}" +
@@ -38,9 +41,13 @@
         vet.innerHTML = vt;
         dh.textContent = "Đã đi: " + Math.floor(t / 60) + " giờ" + (t % 60 ? " " + (t % 60) + " phút" : "");
       }
-      nut(230, "◀", function () { if (t > 0) { t -= BUOC; ve(); } });
-      nut(370, "▶", function () { if (t < MAX) { t += BUOC; ve(); } });
-      return { reset: function () { t = 0; ve(); }, gio: function () { return t; } };
+      var mo = false, n1 = nut(230, "◀", function () { if (mo && t > 0) { t -= BUOC; ve(); } }), n2 = nut(370, "▶", function () { if (mo && t < MAX) { t += BUOC; ve(); } });
+      function an(x) { [n1, n2, dh].forEach(function (n) { if (x) { n.setAttribute("display", "none"); n.setAttribute("aria-hidden", "true"); } else { n.removeAttribute("display"); n.removeAttribute("aria-hidden"); } }); }
+      function bat() { if (mo) return; mo = true; an(false); ve(); }   // sau khi nộp / kiểm tra mới cho xe chạy
+      an(true);
+      if (P.chay === true) bat();
+      K.later(function () { if (document.body.classList.contains("s-review")) bat(); }, 0);
+      return { reset: function () { t = 0; ve(); }, gio: function () { return t; }, played: function () { bat(); }, mo: function () { return mo; }, bat: bat };
     }
   });
 })();
