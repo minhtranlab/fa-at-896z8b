@@ -215,7 +215,42 @@
   var getTest = function (id) { return guard(cached("test:" + id, 3600e3, function () { return apiRaw("getTest", id); })); };
   var myClasses = function (tid) { return guard(cached("cls:" + (tid || ""), 15e3, function () { return apiRaw("listMyClasses", tid ? { teacherId: tid } : {}); })); };
   var roster = function () { return guard(cached("roster", 60e3, function () { return apiRaw("listClasses"); })); };
-  var testsFor = function (cid) { return guard(cached("tests:" + cid, 300e3, function () { return apiRaw("listTests", { classId: cid }).then(function (l) { return (l || []).filter(function (t) { return !t.draft || true; }).sort(function (a, b) { return (/SAMPLE/i.test(a.id) ? 1 : 0) - (/SAMPLE/i.test(b.id) ? 1 : 0); }); }); })); };   // đề thử SAMPLE xuống cuối
+  /* #177 (#162, M78): máy chủ trả MỌI đề cô được thấy (không gửi classId – máy chủ chỉ lọc "grade trống hoặc trùng" nên đề chưa ghi lớp hiện ở mọi lớp);
+     màn Chọn đề / Giao bài tự lọc theo khối của lớp (locDe) và có nút "Xem tất cả đề". Code.gs giữ nguyên 4.17. */
+  var testsAll = function () { return guard(cached("tests:*", 300e3, function () { return apiRaw("listTests", {}).then(function (l) { return (l || []).filter(function (t) { return !t.draft || true; }).sort(function (a, b) { return (/SAMPLE/i.test(a.id) ? 1 : 0) - (/SAMPLE/i.test(b.id) ? 1 : 0); }); }); })); };   // đề thử SAMPLE xuống cuối
+  var testsFor = function () { return testsAll(); };
+  /* Khối: "1".."5" hoặc "TTH". Lớp: cột grade của lớp trên Sheet ("3", "Lớp 3", "0" / "TTH" = Tiền tiểu học); trống → null. */
+  function khoiLop(g) {
+    var s = String(g == null ? "" : g).trim().replace(/^lớp\s*/i, "");
+    if (!s) return null;
+    if (/^0$|tth|tiền/i.test(s)) return "TTH";
+    var m = /^(\d{1,2})$/.exec(s); return m ? String(Number(m[1])) : s.toUpperCase();
+  }
+  /* Đề: cột grade của đề (nếu có) → mã đề "L1-…", "L3-…" → đề giáo viên tạo "GV-…" (máy chủ ghi grade = lớp đã chọn khi tạo; trống = Tiền tiểu học)
+     → mã có "TTH" → không rõ (null: chỉ hiện khi bấm "Xem tất cả đề"). */
+  function khoiDe(t) {
+    var g = khoiLop(t && t.grade); if (g) return g;
+    var id = String(t && t.id || ""), m = /^L(\d{1,2})-/i.exec(id);
+    if (m) return String(Number(m[1]));
+    if (/^GV-/i.test(id)) return "TTH";
+    if (/(^|-)TTH(-|$)/i.test(id)) return "TTH";
+    return null;
+  }
+  function tenKhoi(k) { return k === "TTH" ? "Tiền tiểu học" : "lớp " + k; }
+  /* → {ds: đề hiện, k: khối lớp (null = lớp chưa ghi khối), an: số đề bị ẩn} */
+  function locDe(c, tests, xemHet) {
+    var k = khoiLop(c && c.grade);
+    if (!k) return { ds: tests, k: null, an: 0 };
+    var hop = tests.filter(function (t) { return khoiDe(t) === k; });
+    return { ds: xemHet ? tests : hop, k: k, an: tests.length - hop.length, hop: hop.length };
+  }
+  /* dòng trên danh sách đề: nhắc "Lớp chưa ghi khối" hoặc nút nhỏ "Xem tất cả đề" / "Chỉ đề lớp N" */
+  function locBar(L, xemHet, doi) {
+    if (!L.k) return el("p.locde.mut", "Lớp chưa ghi khối – đang hiện tất cả đề.");
+    if (!L.an) return null;
+    return el("p.locde", el("span.mut", xemHet ? "Đang hiện tất cả đề." : "Đề " + tenKhoi(L.k) + " (" + L.hop + ")."), " ",
+      el("button.lnk", { type: "button", "data-loc": xemHet ? "hop" : "het", on: { click: function () { doi(!xemHet); } } }, xemHet ? "Chỉ đề " + tenKhoi(L.k) : "Xem tất cả đề (" + (L.hop + L.an) + ")"));
+  }
   /* #62 (D69): "Bài đã thi", Hồ sơ, "Bài gần nhất" không hiện phòng đã đóng mà không bạn nào vào (phòng thử của bộ kiểm) – lọc ở màn, Code.gs giữ nguyên. */
   function hasWork(x) { return !(x && x.status === "ended" && x.nJoined === 0 && !x.nSubmitted); }
   var roomsOf = function (cid) { return guard(cached("rooms:" + cid, 15e3, function () { return apiRaw("listRooms", cid).then(function (l) { return (l || []).filter(hasWork); }); })); };
@@ -474,7 +509,7 @@
       };
       if (SKILLS) { paintKids(null); classSkills(c, rooms).then(paintKids, function () { paintKids({ W: [], by: {} }); }); }
       else paintTiles();
-      testsFor(cid).then(function (ts) { if (ts[0]) getTest(ts[0].id).catch(function () {}); }, function () {});   // tải trước cho chọn đề / chữa bài
+      testsFor(cid).then(function (ts) { var t0 = locDe(c, ts).ds[0]; if (t0) getTest(t0.id).catch(function () {}); }, function () {});   // tải trước cho chọn đề / chữa bài (#177: đề đầu của khối lớp)
     }, onFail(left));
   }
 
@@ -530,11 +565,11 @@
     try {
       var all = JSON.parse(LS.getItem(CKEY) || "{}"), k = (G.user && (G.user.id || G.user.username) || "") + "|" + cid;
       if (v === undefined) { var x = all[k]; return x && x.c && Array.isArray(x.tests) && Date.now() - x.at < 30 * 86400e3 ? x : null; }
-      all[k] = { at: Date.now(), c: { id: v.c.id, name: v.c.name }, tests: v.tests };
+      all[k] = { at: Date.now(), c: { id: v.c.id, name: v.c.name, grade: v.c.grade == null ? "" : v.c.grade }, tests: v.tests };   // #177: nhớ cả khối lớp (lọc đề)
       LS.setItem(CKEY, JSON.stringify(all));
     } catch (e) { return null; }
   }
-  function chooseSig(c, tests) { return JSON.stringify([c && c.name, (tests || []).map(function (t) { return [t.id, t.title, t.nQuestions, t.minutes, t.pdfUrl || ""]; })]); }
+  function chooseSig(c, tests) { return JSON.stringify([c && c.name, c && c.grade == null ? "" : String(c && c.grade), (tests || []).map(function (t) { return [t.id, t.title, t.nQuestions, t.minutes, t.pdfUrl || ""]; })]); }
   function showChoose(cid) {
     var box = el("div", el("p.loading", "Đang tải…"), el("div.skel", { "aria-hidden": "true" }, el("i"), el("i"), el("i")));
     page("t-choose", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/lop/" + cid], ["Làm test trên lớp", ""]]),
@@ -548,11 +583,13 @@
       if (drawn !== null && (drawn === chooseSig(r[0], r[1]) || touched)) return;   // đã vẽ từ bản nhớ, giống nhau (hoặc cô đang chọn) → giữ
       draw(r[0], r[1]);
     }, function (e) { if (drawn === null) onFail(box)(e); });
-    function draw(c, tests) {
-      var cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
+    var xemHet = false;
+    function draw(c, all) {
       if (!document.body.classList.contains("t-choose") || !box.isConnected) return;   // #61: đã rời trang Chọn đề → không vẽ
+      var L = locDe(c, all, xemHet), tests = L.ds, bar = locBar(L, xemHet, function (v) { xemHet = v; touched = true; draw(c, all); });   // #177 (#162)
+      var cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
       var a = app.querySelectorAll(".crumb a"); if (a[1]) a[1].textContent = c.name; app.querySelector("h1").textContent = "Chọn đề cho " + c.name;
-      if (!tests.length) { UI.clear(box); box.appendChild(el("p.mut", "Chưa có đề cho lớp này.")); return; }
+      if (!tests.length) { UI.clear(box); box.appendChild(el("p.mut", L.k && all.length ? "Chưa có đề " + tenKhoi(L.k) + "." : "Chưa có đề cho lớp này.")); if (bar) box.appendChild(bar); return; }
       var listBox = el("div"), frame = el("iframe", { title: "Bản giấy của đề" }), name = el("b"), sug = el("span.mut"), nopdf = el("p.nopdf.hidden", "Đề này chưa có bản giấy.");
       var open = el("a.gb.sm", { target: "_blank", rel: "noopener" }, ic("ext"), "Mở tab mới"), dl = el("a.gb.sm", { download: "" }, ic("pdf"), "Tải PDF"), key = el("button.gb.sm", { type: "button", on: { click: function () { openKey(cur, key); } } }, ic("pdf"), "Đáp án (PDF)");
       var st = stepper(minutes, 5, 90, function (v) { minutes = v; });
@@ -580,6 +617,7 @@
         getTest(id).catch(function () {});
       }
       UI.clear(box);
+      if (bar) box.appendChild(bar);
       box.appendChild(el("div.pick", listBox, el("div.pdfwrap", el("div.pdfbar", el("b", "Bản giấy"), el("div.sp"), open, dl, key), frame, nopdf)));
       box.appendChild(el("div.choosebar", el("span", name, el("span.mut", " · " + (tests[0].nQuestions || 20) + " câu")), el("div.sp"),
         el("span.lbl", "Thời gian làm bài"), st, sug, el("a.gb", { href: "#/lop/" + cid }, "Huỷ"),
@@ -1246,11 +1284,13 @@
     page("t-home-asg", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/lop/" + cid], ["Giao bài về nhà", ""]]), el("h1", "Giao bài về nhà"), box)]);
     if (typeof Store.createAssignment !== "function") { UI.clear(box); box.appendChild(el("p.err", "Chỗ lưu chưa có phần Giao bài về nhà (chờ hợp đồng 3.1).")); return; }
     Promise.all([classInfo(cid), kidsOf(cid), testsFor(cid)]).then(function (r) {
-      var c = r[0], kids = r[1], tests = r[2], cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
+      var c = r[0], kids = r[1], all = r[2], xemHet = false, L = locDe(c, all, false), tests = L.ds, cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;   // #177 (#162): chỉ đề hợp khối lớp
+      var barBox = el("div");
+      function veBar() { UI.clear(barBox); var b = locBar(L, xemHet, function (v) { xemHet = v; L = locDe(c, all, v); tests = L.ds; if (!tests.some(function (t) { return t.id === cur; })) cur = tests[0] && tests[0].id; veBar(); if (cur) pick(cur); else { UI.clear(listBox); listBox.appendChild(el("p.mut", "Chưa có đề " + tenKhoi(L.k) + ".")); } }); if (b) barBox.appendChild(b); }
       app.querySelectorAll(".crumb a")[1].textContent = c.name;
       var pre = (qs.get("ban") || "").split(",").filter(Boolean), chosen = {}; pre.forEach(function (id) { chosen[id] = 1; });
       var listBox = el("div"), kidBox = el("div.kidpick");
-      function pick(id) { cur = id; UI.clear(listBox); listBox.appendChild(testList(tests, cur, pick)); var t = tests.filter(function (x) { return x.id === id; })[0]; st._set(t.minutes || 40); }
+      function pick(id) { cur = id; UI.clear(listBox); listBox.appendChild(testList(tests, cur, pick)); var t = tests.filter(function (x) { return x.id === id; })[0]; if (t) st._set(t.minutes || 40); }
       // D44f: chọn nhiều bạn một lần – ô chọn + "Mọi bạn vắng" (bài trên lớp gần nhất) / "Cả lớp" / "Bỏ chọn"
       var absent = [], why = {}, quick = el("div.quick");
       function paintKids() {
@@ -1282,6 +1322,7 @@
       var er = el("p.err"), result = el("div");
       var make = el("button.gb.primary.big", { type: "button", on: { click: function () {
         var ids = Object.keys(chosen); er.textContent = "";
+        if (!cur) { er.textContent = "Chọn một đề."; return; }   // #177: lọc theo khối có thể không còn đề nào
         if (!ids.length) { er.textContent = "Chọn ít nhất một bạn."; return; }
         var due = new Date(dateI.value + "T" + (timeI.value || "20:00")).getTime();
         make.disabled = true;
@@ -1295,9 +1336,9 @@
       } } }, "Giao bài");
       UI.clear(box);
       box.appendChild(el("div.form2",
-        el("div", el("div.blk", el("div.blkh", el("h2", "Đề"), el("button.gb.sm", { type: "button", on: { click: function () { tryTest(cur); } } }, ic("play"), "Làm thử")), listBox), el("div.blk", el("h2", "Thời gian làm bài"), st)),
+        el("div", el("div.blk", el("div.blkh", el("h2", "Đề"), el("button.gb.sm", { type: "button", on: { click: function () { tryTest(cur); } } }, ic("play"), "Làm thử")), barBox, listBox), el("div.blk", el("h2", "Thời gian làm bài"), st)),
         el("div", el("div.blk", el("h2", "Bạn làm bài"), quick, kidBox), el("div.blk", el("h2", "Hạn bắt đầu làm"), el("div.rowf", dateI, timeI)), el("div.rowf", make, er), result)));
-      pick(cur); paintKids();
+      veBar(); if (cur) pick(cur); else listBox.appendChild(el("p.mut", L.k && all.length ? "Chưa có đề " + tenKhoi(L.k) + "." : "Chưa có đề cho lớp này.")); paintKids();
     }, onFail(box));
   }
   function showHomeResult(code) {

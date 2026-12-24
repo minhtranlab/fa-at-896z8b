@@ -671,3 +671,7 @@ body.peek-to { overflow: hidden; }
 body.peek-to .peek { position: fixed; inset: 0; z-index: 60; margin: 0; border: 0; display: flex; flex-direction: column; }
 body.peek-to .peek .peekq { flex: 1 1 auto; height: auto; min-height: 0; }
 @media (max-width: 560px) { .peekpen { padding: 6px; } .peekpen .pen { gap: 0; } .peekpen .pen hr { display: none; } }
+
+/* #177 (#162): dòng lọc đề theo khối lớp – nhỏ, trên danh sách đề */
+.locde { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; }
+.locde .lnk { font-size: 13.5px; }
