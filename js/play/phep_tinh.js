@@ -62,11 +62,11 @@
   var OFF = 40;
   function moveScene(K, root, cfg) {
     var it = [], gap = cfg.gap || 30, rowH = cfg.rowH == null ? 26 : cfg.rowH;
-    function L(a, cols, k) { return { x: a.x - (cols - 1) * gap / 2 + (k % cols) * gap, y: a.y - Math.floor(k / cols) * rowH }; }
+    function L(a, cols, k, gp, rh) { gp = gp || gap; rh = rh == null ? rowH : rh; return { x: a.x - (cols - 1) * gp / 2 + (k % cols) * gp, y: a.y - Math.floor(k / cols) * rh }; }   /* #181: gp / rh riêng từng nhóm (cảnh đt dọc) */
     function lay(now) {
       var t = 0, hc = cfg.groups.map(function () { return 0; });
       it.forEach(function (o) {
-        var G = cfg.groups[o.gi], p = o.side ? L(cfg.to, cfg.toCols || 5, t++) : L(G.at, G.cols || 5, hc[o.gi]++);
+        var G = cfg.groups[o.gi], p = o.side ? L(cfg.to, cfg.toCols || 5, t++, cfg.toGap, cfg.toRowH) : L(G.at, G.cols || 5, hc[o.gi]++, G.gap, G.rowH);
         if (now) o.m.set(p.x, p.y); else o.m.to(p.x, p.y, { arc: 40 });
       });
     }
@@ -75,7 +75,7 @@
       for (var i = 0; i < G.n; i++) (function () {
         var g = K.el("g", { "class": "pl-thing" }, root);
         K.el("circle", { r: G.hit || 22, fill: "transparent", "class": "pl-hit" }, g);
-        var art = ART[G.art](K, g), o = { g: g, art: art, gi: gi, side: 0, m: K.mover(g, G.at.x, G.at.y) };
+        var art = ART[G.art](K, G.sc ? K.el("g", { transform: "scale(" + G.sc + ")" }, g) : g), o = { g: g, art: art, gi: gi, side: 0, m: K.mover(g, G.at.x, G.at.y) };
         K.drag(g, {
           tap: function () { o.side = 1 - o.side; lay(); },
           start: function () { o.m.drag = true; K.top(g); },
@@ -86,6 +86,12 @@
       })();
     });
     lay(true);
+    /* #181 (đt dọc): vùng đĩa / bát to là đích chạm lớn – chạm đĩa bên trái = một vật sang bên kia, chạm bên kia = một vật về */
+    (cfg.zones || []).forEach(function (z) {
+      var r = K.el("rect", { x: z.x, y: z.y, width: z.w, height: z.h, rx: 18, fill: "transparent", "class": "pt-zone" }, root);
+      if (it[0]) root.insertBefore(r, it[0].g);
+      r.addEventListener("click", function () { var c = it.filter(function (o) { return o.side === z.side; }); if (!c.length) return; c[c.length - 1].side = 1 - z.side; lay(); });
+    });
     return {
       reset: function () { it.forEach(function (o) { o.side = 0; }); lay(); },
       moved: function () { return it.filter(function (o) { return o.side; }).length; },
@@ -132,21 +138,65 @@
       return moveScene(K, root, { groups: [{ n: n, art: "bird", at: { x: 220, y: 200 }, cols: Math.min(9, n) }], to: { x: 480, y: 40 }, toCols: 3, gap: 44, rowH: -40 });
     }
   };
+  /* #181 (Minh chốt 25/12, 180-9 ⭐): CẢNH RIÊNG CHO ĐIỆN THOẠI DỌC – khung 360 × 240 (+ dải ô 96) thay 600 × 360 (+136):
+     cảnh cũ thu còn ~0,58 nên vật chỉ ~25 px. Cảnh dọc: vật to hơn (đích chạm ≥ 44 px khi ít vật), nội dung giữ nguyên (cùng số vật, cùng người, cùng chỗ đến).
+     Nhiều vật (≥ 12) thì khoảng cách tự co cho vừa; đĩa / bát là đích chạm lớn (chạm đĩa = một vật sang bên kia). */
+  var DT_W = 360, DT_PIC = 240, DT_BAND = 96;
+  function dtGap(n, cols, w, h, max) { cols = Math.max(1, Math.min(cols, n)); var rows = Math.ceil(n / cols); return Math.min(max || 54, w / cols, h / rows); }
+  function dtCols(n, w, h, max) { var best = 1, bg = 0; for (var c = 1; c <= n; c++) { var g = dtGap(n, c, w, h, max); if (g > bg + 0.01) { bg = g; best = c; } } return best; }
+  var SCENES_DT = {
+    chim: function (K, root, P) {
+      var el = K.el, n = P.n || 8, cols = Math.ceil(n / 2), g = dtGap(n, cols, 290, 120, 56);
+      el("rect", { x: 0, y: -40, width: DT_W, height: DT_PIC + DT_BAND, fill: "#e6f6ff", "data-bg": 1 }, root);
+      el("path", { d: "M14 200 L18 70", stroke: "#8b6a4a", "stroke-width": 14, fill: "none", "stroke-linecap": "round", "data-bg": 1 }, root);   // thân cây (đáy trái, dưới nút ↻)
+      el("path", { d: "M16 164 Q170 152 330 166", stroke: "#8b6a4a", "stroke-width": 11, fill: "none", "stroke-linecap": "round", "data-bg": 1 }, root);
+      if (n > cols) el("path", { d: "M17 104 Q160 92 316 106", stroke: "#8b6a4a", "stroke-width": 9, fill: "none", "stroke-linecap": "round", "data-bg": 1 }, root);
+      el("path", { d: "M322 162 q16 -20 34 -10", stroke: "#58B592", "stroke-width": 7, fill: "none", "data-bg": 1 }, root);
+      var tc = Math.min(n, 5), tg = Math.min(50, 240 / tc);
+      return moveScene(K, root, { groups: [{ n: n, art: "bird", at: { x: 176, y: 145 }, cols: cols, gap: g, rowH: 60, hit: Math.min(27, g / 2), sc: 1.35 }],
+        to: { x: 220, y: -12 }, toCols: tc, toGap: tg, toRowH: -44 });
+    },
+    keo: function (K, root, P) {
+      var el = K.el, a = P.a != null ? P.a : P.n || 3, b = P.b != null ? P.b : 2, n = a + b;
+      el("rect", { x: 0, y: 140, width: DT_W, height: 60, fill: "#f1eefc", "data-bg": 1 }, root);
+      person(K, root, 32, 40, 0.5, "chau"); person(K, root, 328, 40, 0.5, "na");
+      var ga = dtGap(a, 2, 116, 112, 54), gb = dtGap(b, 2, 116, 112, 54), ca = a > 4 ? Math.min(3, a) : Math.min(2, a), cb = b > 4 ? Math.min(3, b) : Math.min(2, b);
+      ga = dtGap(a, ca, 116, 112, 54); gb = dtGap(b, cb, 116, 112, 54);
+      var tc = dtCols(n, 300, 96, 54), tg = dtGap(n, tc, 300, 96, 54);
+      el("ellipse", { cx: 180, cy: 182, rx: 172, ry: 16, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4, "data-bg": 1 }, root); el("ellipse", { cx: 180, cy: 179, rx: 140, ry: 8, fill: "#f4f2fc", "data-bg": 1 }, root);
+      return moveScene(K, root, { groups: [{ n: a, art: "candy", at: { x: 118, y: 56 }, cols: ca, gap: ga, rowH: ga, hit: Math.min(27, ga / 2), sc: 1.05 },
+        { n: b, art: "candy", at: { x: 242, y: 56 }, cols: cb, gap: gb, rowH: gb, hit: Math.min(27, gb / 2), sc: 1.05 }],
+        to: { x: 180, y: 166 }, toCols: tc, toGap: tg, toRowH: tg * 0.96 });
+    },
+    ba_cam: function (K, root, P) {
+      var el = K.el, n = P.n || 9, c = dtCols(n, 172, 176, 54), g = dtGap(n, c, 172, 176, 54);
+      el("rect", { x: 0, y: 140, width: DT_W, height: 60, fill: "#dff2e8", "data-bg": 1 }, root);
+      person(K, root, 150, -28, 0.3, "ba"); person(K, root, 214, -22, 0.27, "chau");
+      [94, 266].forEach(function (cx) { el("ellipse", { cx: cx, cy: 186, rx: 88, ry: 12, fill: "#fff", stroke: "#DCD8F0", "stroke-width": 4, "data-bg": 1 }, root); });
+      var y0 = 172, rows = Math.ceil(n / c);
+      return moveScene(K, root, { groups: [{ n: n, art: "orange", at: { x: 94, y: y0 }, cols: c, gap: g, rowH: g, hit: Math.min(27, g / 2), sc: Math.min(1.45, g / 30) }],
+        to: { x: 266, y: y0 }, toCols: c, toGap: g, toRowH: g,
+        zones: [{ x: 4, y: y0 - rows * g + g / 2 - 6, w: 176, h: rows * g + 20, side: 0 }, { x: 180, y: y0 - rows * g + g / 2 - 6, w: 176, h: rows * g + 20, side: 1 }] });
+    }
+  };
+  function dtScene(q) { var P = q.play || {}; return P.kind === "phep_tinh" && !!(P.scene && SCENES_DT[P.scene]) && innerWidth <= 600 && innerHeight > innerWidth; }
   function figVB(q) { var m = /viewBox="([\d.\s-]+)"/.exec((q.figure && q.figure.svg) || ""); var v = m ? m[1].trim().split(/\s+/).map(Number) : null; return v && v.length === 4 && v[2] > 0 && v[3] > 0 ? v : null; }
   var FIGX = 92, FIGW = 492;   // hình tĩnh: chừa góc trên trái cho ↻
   /* #63 (M26): hàng ô ☐ ☐ ☐ = ☐ nằm TRONG tranh – dải BAND đơn vị dưới đáy cảnh (story: không có dải, đáp án là thẻ chọn) */
   var BAND = 136;
   function picH(q) {
     var P = q.play || {};
+    if (dtScene(q)) return DT_PIC;
     if (P.scene && SCENES[P.scene]) return 360;
     var vb = figVB(q);
     return vb ? Math.round(FIGW * vb[3] / vb[2] + 36) : 200;
   }
-  function sizeOf(q) { return { W: 600, H: picH(q) + (q.play && q.play.kind === "phep_tinh" ? BAND : 0) }; }
+  function sizeOf(q) { var dt = dtScene(q); return { W: dt ? DT_W : 600, H: picH(q) + (q.play && q.play.kind === "phep_tinh" ? (dt ? DT_BAND : BAND) : 0) }; }
   /* vẽ cảnh (động hoặc tĩnh) → {reset, moved, things, hop} */
   function drawScene(K) {
-    var P = K.play, svg = K.svg, el = K.el, q = K.q, H = sizeOf(q).H;   // nền phủ cả dải ô (#63)
-    el("rect", { x: 0, y: 0, width: 600, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
+    var P = K.play, svg = K.svg, el = K.el, q = K.q, H = sizeOf(q).H, dt = dtScene(q);   // nền phủ cả dải ô (#63)
+    el("rect", { x: 0, y: 0, width: dt ? DT_W : 600, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
+    if (dt) { var rootD = el("g", { transform: "translate(0 " + OFF + ")" }, svg); return SCENES_DT[P.scene](K, rootD, P); }
     if (P.scene && SCENES[P.scene]) {
       var root = el("g", { transform: "translate(0 " + OFF + ")" }, svg);
       return SCENES[P.scene](K, root, P);
@@ -195,14 +245,15 @@
       var sc = drawScene(K), fill = {};
       /* #63 (M26): hàng ô ☐ ☐ ☐ = ☐ vẽ TRONG tranh (dải dưới đáy cảnh, SVG – co giãn cùng tranh, không bao giờ bị khuất);
          chạm ô → xoá. 12 thẻ (HTML) ở ngoài tranh: bên phải (màn ngang) / dưới tranh (đt dọc). */
-      var Y0 = picH(q), BW = 100, GAP = 14, EQW = 44, nb = SL.length;
-      var rowW = nb * BW + (nb - 2) * GAP + EQW + 2 * GAP, x = (600 - rowW) / 2, by = Y0 + (BAND - BW) / 2 - 4, boxes = {};
-      K.el("rect", { x: 14, y: Y0 + 2, width: 572, height: BAND - 12, rx: 22, fill: "#EEF0FB", "data-bg": 1, "class": "pt-band" }, K.svg);
+      var DT = dtScene(q), SWd = DT ? DT_W : 600, BD = DT ? DT_BAND : BAND;   /* #181: đt dọc – dải ô hẹp (ô 64) */
+      var Y0 = picH(q), BW = DT ? 64 : 100, GAP = DT ? 12 : 14, EQW = DT ? 34 : 44, nb = SL.length;
+      var rowW = nb * BW + (nb - 2) * GAP + EQW + 2 * GAP, x = (SWd - rowW) / 2, by = Y0 + (BD - BW) / 2 - 4, boxes = {};
+      K.el("rect", { x: DT ? 6 : 14, y: Y0 + 2, width: SWd - (DT ? 12 : 28), height: BD - 12, rx: 22, fill: "#EEF0FB", "data-bg": 1, "class": "pt-band" }, K.svg);
       SL.forEach(function (s, i) {
-        if (i === nb - 1) { K.text(K.svg, x + EQW / 2, by + BW / 2 + 18, "=", { "font-size": 58, "class": "pl-txt pt-eqs" }); x += EQW + GAP; }
+        if (i === nb - 1) { K.text(K.svg, x + EQW / 2, by + BW / 2 + (DT ? 13 : 18), "=", { "font-size": DT ? 40 : 58, "class": "pl-txt pt-eqs" }); x += EQW + GAP; }
         var g = K.el("g", { "class": "pt-bx l1-pbx", "data-s": s, role: "button", "aria-label": "Ô " + (i + 1), transform: "translate(" + x + " " + by + ")" }, K.svg);
-        K.el("rect", { x: 0, y: 0, width: BW, height: BW, rx: 18, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4 }, g);
-        var t = K.text(g, BW / 2, BW / 2 + 24, "", { "font-size": 68 });
+        K.el("rect", { x: 0, y: 0, width: BW, height: BW, rx: DT ? 14 : 18, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4 }, g);
+        var t = K.text(g, BW / 2, BW / 2 + (DT ? 16 : 24), "", { "font-size": DT ? 44 : 68 });
         g.addEventListener("click", function () { if (fill[s]) { delete fill[s]; paint(); K.changed(); } });
         boxes[s] = { g: g, r: g.firstChild, t: t };
         x += BW + GAP;

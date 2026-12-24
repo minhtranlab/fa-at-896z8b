@@ -553,7 +553,7 @@
       });
       var thuD = null;
       if (P.thu) {   /* #174 K40: hộp bi vẽ từ play.thu [{mau, n}] + nút Lấy thử (thay hình tĩnh play.nhom) */
-        var hc = el("div.l2-card.l2-hb.l2-thu-card"), hr = el("div.l2-hb-hop.l2-thu-hop"), ds = [];
+        var hc = el("div.l2-card.l2-hb.l2-thu-card" + (innerWidth <= 600 && innerHeight > innerWidth ? ".dt181" : "")), hr = el("div.l2-hb-hop.l2-thu-hop"), ds = [];   /* #181: đt dọc – hộp bi cảnh dọc riêng (play.css .dt181) */
         P.thu.forEach(function (g) { lap(g.n, function () { ds.push(g.mau); }); });
         for (var di = ds.length - 1; di > 0; di--) { var dj = (di * 7 + 3) % (di + 1), dt = ds[di]; ds[di] = ds[dj]; ds[dj] = dt; }   // trộn cố định (không ngẫu nhiên mỗi lần mở)
         ds.forEach(function (m) { var bb = UI.svg(biSvg(m), "l2-hb-bi"); bb.setAttribute("data-mau", m); hr.appendChild(bb); });
@@ -749,12 +749,18 @@
     var hep = innerWidth < 700 && innerHeight > innerWidth;   /* #176: đt dọc – kho 7 cột, túi 3 cột (trước 10 / 5 cột → rộng 720 px, thu còn 0,48) */
     var KC = Math.min(P.tong, P.kho_cot || (hep ? 7 : 10)), TC = Math.min(NT, P.tui_cot || (hep ? 3 : 5)), OK = 1.8;
     if (hep && !P.tui_cot && NT > 6) { KC = Math.min(P.tong, P.kho_cot || 9); var T7 = M <= 4 ? 7 : 6; TC = Math.ceil(NT / Math.ceil(NT / T7)); OK = 1.6; card.classList.add("nho177"); if (T7 === 7) card.classList.add("t7"); }   /* #177: đt dọc, nhiều túi (≥ 7) → túi nhỏ ≤ 6 / hàng, kho 9 cột (bộ sinh K19 thu 0,34–0,44 → ≥ 0,55) */
-    pool.style.gridTemplateColumns = "repeat(" + KC + "," + OK + "em)"; pool.style.gridTemplateRows = "repeat(" + Math.ceil(P.tong / KC) + "," + OK + "em)";
+    /* #181 (Minh chốt 25/12, 180-9 ⭐): CẢNH DỌC RIÊNG cho đt (≤ 600 px, dọc) – kho 7 cột ô 1,95em (~46 px), túi một hàng ≤ 7 túi (~46 × 64 px), vật trong túi nhỏ (chỉ để nhìn).
+       Trước: kho 9 cột + túi 7 cột → khối rộng 620 px, thu 0,56 → vật 19–27 px. Số vật, số túi, cách chơi giữ nguyên. */
+    var DT181 = innerWidth <= 600 && innerHeight > innerWidth && !P.tui_cot;
+    var GOC = 0;   /* #181: ô trống đầu kho chừa chỗ nút ↻ (góc trên trái) khi không thêm hàng; thêm hàng thì đệm trên (lớp .dem) */
+    if (DT181) { card.classList.remove("nho177", "t7"); card.classList.add("dt181"); KC = Math.min(P.tong, 7); OK = 1.95; TC = Math.ceil(NT / Math.ceil(NT / 7)); if (P.tong > KC && P.tong % KC) GOC = 1; else card.classList.add("dem"); }
+    pool.style.gridTemplateColumns = "repeat(" + KC + "," + OK + "em)"; pool.style.gridTemplateRows = "repeat(" + Math.ceil((P.tong + GOC) / KC) + "," + OK + "em)";
     tuis.style.gridTemplateColumns = "repeat(" + TC + ",auto)";
     function vat() { return ico(P.vat || "cam", "l2-chia-ico"); }
     function mo() { for (var i = 0; i < NT; i++) if (bag[i] < M) return i; return -1; }
     function paint() {
       pool.innerHTML = ""; tuis.innerHTML = ""; var dich = null, m = mo();
+      if (GOC) pool.appendChild(el("span.l2-chia-v.rong.goc", { "aria-hidden": "true" }));
       lap(P.tong, function (k) {
         if (k >= nPool) { pool.appendChild(el("span.l2-chia-v.rong")); return; }
         var b = el("button.l2-chia-v", { type: "button", "aria-label": "cho vào túi" }, vat());
@@ -1319,10 +1325,14 @@
          (1, 2, 3…) trên hai vật → ngón tay không bị vật "chạy" mất. Vật ≥ 44 px. Máy rộng giữ cách cũ (cặp thẳng cột, phần thừa lộ ra). */
       var HEP = innerWidth < 600;
       if (HEP) card.classList.add("hep1");
+      /* #181 (Minh chốt 25/12, 180-9 ⭐): đt DỌC – tên bạn đứng bên trái khung, mỗi khung tối đa 6 vật / dòng (vật ~44 px, khít khung) →
+         câu 12 quả: 4 dòng vừa khung cảnh ~180 px (trước 8 / dòng + tên ở trên → thu còn 33 px). */
+      var DT181 = HEP && innerHeight > innerWidth;
+      if (DT181) card.classList.add("dt181");
       function paintHep() {
-        grid.innerHTML = ""; grid.style.gridTemplateColumns = "auto";
+        grid.innerHTML = ""; grid.style.gridTemplateColumns = DT181 ? "auto auto" : "auto";
         [0, 1].forEach(function (r) {
-          var le = el("div.l2-fa-gle.h" + r + ".mot"); le.style.gridTemplateColumns = "repeat(" + Math.min(8, Math.max(H[0].n, H[1].n)) + ",2.3em)";
+          var le = el("div.l2-fa-gle.h" + r + ".mot"); le.style.gridTemplateColumns = DT181 ? "repeat(" + Math.min(6, Math.max(H[0].n, H[1].n)) + ",1.88em)" : "repeat(" + Math.min(8, Math.max(H[0].n, H[1].n)) + ",2.3em)";
           grid.appendChild(el("div.l2-fa-gten", H[r].ten));
           lap(H[r].n, function (i) { var b = cell(r, i), k = capOf(r, i); if (k >= 0) b.appendChild(el("span.l2-fa-gso", String(k + 1))); le.appendChild(b); });
           grid.appendChild(le);

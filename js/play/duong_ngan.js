@@ -46,16 +46,35 @@
     "@media (orientation: portrait), (max-height: 520px) {",
     "  .play-duong-ngan .dn-top { gap: 6px; }",
     "  .play-duong-ngan .dn-rows { flex-direction: row; gap: 18px; }",
-    "  .play-duong-ngan .dn-ask { font-size: 17px; gap: 8px; max-width: 360px; } .play-duong-ngan .dn-ask .dn-say { width: 40px; height: 40px; }",
+    "  .play-duong-ngan .dn-ask { font-size: 17px; gap: 8px; max-width: 360px; } .play-duong-ngan .dn-ask .dn-say { width: 44px; height: 44px; }",
     "  .play-duong-ngan .dn-bus { width: 72px; height: 46px; } .play-duong-ngan .dn-bus svg { width: 56px; height: 36px; }",
     "  .play-duong-ngan .dn-row { font-size: 26px; } .play-duong-ngan .dn-row svg { width: 52px; height: 36px; }",
-    "  .stage .play-duong-ngan .keypad { --key: clamp(40px, 11vw, 50px); gap: 6px; }",
+    "  .stage .play-duong-ngan .keypad { --key: clamp(44px, 11.6vw, 50px); gap: 6px; }",   /* #181: phím ≥ 44 px (trước 40–43) */
     "}",
     /* đề câu 6 dài (3 câu): đt dọc chữ đề nhỏ lại cho bản đồ + bàn phím vừa màn (không cuộn) */
     "@media (orientation: portrait) and (max-width: 600px) { .stage .play-duong-ngan .q-text { font-size: .7em; line-height: 1.24; max-width: 25em; } .stage .qview.play-duong-ngan { gap: .35em; } }",
-    "@media (max-height: 720px) and (orientation: portrait) { .play-duong-ngan .dn-panel { gap: 6px; } .stage .play-duong-ngan .keypad { --key: 40px; } }"
+    "@media (max-height: 720px) and (orientation: portrait) { .play-duong-ngan .dn-panel { gap: 6px; } .stage .play-duong-ngan .keypad { --key: 44px; } }"
   ].join("\n");
 
+  /* #181 (Minh chốt 25/12, 180-9 ⭐): BẢN ĐỒ DỌC RIÊNG cho điện thoại dọc (≤ 600 px). Cảnh cũ 600 × 420 thu còn ~0,57 ở đt → ô số 34 × 29 px,
+     số trên thước 7 px. Bản dọc: khung vừa sát bản đồ (bỏ lề thừa, đơn vị cm co ≤ 24 cho vừa ~480 rộng), ô số ≥ 44 px, số thước / A / B ≥ 16 px,
+     thước cất ngay dưới bản đồ. Bản đồ vẫn ĐÚNG TỈ LỆ, cùng số đo, cùng cách chơi. */
+  function dtDoc() { return innerWidth <= 600 && innerHeight > innerWidth; }
+  function geo(P, dt) {
+    var routes = P.routes || { vang: [8, 9], xanh: [12, 4] }, keys = Object.keys(routes).slice(0, 2);
+    var r0 = (routes[keys[0]] || [8, 9]).map(Number), r1 = (routes[keys[1]] || [12, 4]).map(Number);
+    var lo = Math.max(Math.abs(r0[0] - r0[1]), Math.abs(r1[0] - r1[1])), hi = Math.min(r0[0] + r0[1], r1[0] + r1[1]);
+    var ab0 = +(P.ab || P.AB), ab = ab0 > lo && ab0 < hi ? ab0 : (lo + 1 <= 14 && 14 <= hi - 1 ? 14 : (lo + hi) / 2);
+    var U = Math.min(+P.unit || 24, 24), LEN = Math.max(5, +P.ruler || 13);
+    if (!dt) return { dt: false, routes: routes, keys: keys, r0: r0, r1: r1, ab: ab, U: U, LEN: LEN, A: { x: 110, y: 240 }, W: W, H: H, OUT: OUT, home: { x: 44, y: 404, a: 0 }, busX: 50, box: 1, lab: 12, flag: 22 };
+    function hh(ra, rb) { var x = (ra * ra - rb * rb + ab * ab) / (2 * ab); return Math.sqrt(Math.max(0, ra * ra - x * x)); }
+    var OUTd = 46, BX = 34, left = 64;   // ô số 68 × 54 (thu ~0,72 → ≥ 44 px); bên trái chừa xe ở bến A
+    U = Math.min(U, (476 - left - 66) / ab, (476 - 30) / (LEN + 1.4));
+    var up = hh(r0[0], r0[1]) * U, dn = hh(r1[0], r1[1]) * U, Wd = Math.round(left + ab * U + 66);
+    var Ay = Math.max(up + OUTd + BX + 8, 64), bottom = Ay + Math.max(dn + OUTd + BX, 52);
+    return { dt: true, routes: routes, keys: keys, r0: r0, r1: r1, ab: ab, U: U, LEN: LEN, A: { x: left, y: Math.round(Ay) }, W: Math.max(Wd, Math.round(LEN * U + 40)), H: Math.round(bottom + 54), OUT: OUTd,
+      home: { x: 18, y: Math.round(bottom + 50), a: 0 }, busX: 26, box: 1.36, lab: Math.max(22, Math.min(24, U)), flag: 26 };
+  }
   function busSvg(K, p, x, y, c, s) {
     var el = K.el, g = el("g", { transform: "translate(" + x + " " + y + ") scale(" + (s || 1) + ")" }, p);
     el("rect", { x: -26, y: -15, width: 52, height: 28, rx: 8, fill: c, stroke: INK, "stroke-width": 2.5 }, g);
@@ -73,21 +92,21 @@
 
   Play.register("duong_ngan", {
     W: W, H: H, answer: true,
+    size: function (q) { var g = geo(q.play || {}, dtDoc()); return { W: g.W, H: g.H }; },   // #181: đt dọc – khung sát bản đồ
     build: function (K) {
       K.style("duong_ngan", CSS);
       var P = K.play, svg = K.svg, el = K.el, q = K.q, h = K.h;
-      var routes = P.routes || { vang: [8, 9], xanh: [12, 4] }, keys = Object.keys(routes).slice(0, 2);
+      var G = geo(P, dtDoc()), W = G.W, H = G.H, OUT = G.OUT;   // #181: W, H, OUT riêng câu (che biến chung)
+      var routes = G.routes, keys = G.keys;
       if (keys.length !== 2 || keys.some(function (k) { return !Array.isArray(routes[k]) || routes[k].length !== 2; })) throw new Error("duong_ngan: routes cần 2 tuyến × 2 đoạn");
-      var r0 = routes[keys[0]].map(Number), r1 = routes[keys[1]].map(Number);
-      var lo = Math.max(Math.abs(r0[0] - r0[1]), Math.abs(r1[0] - r1[1])), hi = Math.min(r0[0] + r0[1], r1[0] + r1[1]);
-      var ab0 = +(P.ab || P.AB), ab = ab0 > lo && ab0 < hi ? ab0 : (lo + 1 <= 14 && 14 <= hi - 1 ? 14 : (lo + hi) / 2);
-      var U = Math.min(+P.unit || 24, 24), LEN = Math.max(5, +P.ruler || 13);
+      var r0 = G.r0, r1 = G.r1, ab = G.ab;
+      var U = G.U, LEN = G.LEN;
       /* ô: ô chọn xe = ô có `options` (hoặc id "xe"); 2 ô tổng = ô có id trùng khoá tuyến, không thì các ô còn lại theo thứ tự tuyến (b1 = vàng, b2 = xanh) */
       var BL = q.blanks || [], pb = BL.filter(function (b) { return Array.isArray(b.options); })[0] || BL.filter(function (b) { return b.id === "xe"; })[0];
       var pickId = pb ? pb.id : "xe", rest = BL.filter(function (b) { return b !== pb; }).map(function (b) { return b.id; });
       var sumId = {}; keys.forEach(function (k, i) { sumId[k] = rest.indexOf(k) >= 0 ? k : (rest.length === keys.length && keys.every(function (x) { return rest.indexOf(x) < 0; }) ? rest[i] : k); });
       /* hình đúng tỉ lệ: A, B trên một hàng; đỉnh tuyến 1 phía trên, tuyến 2 phía dưới */
-      var A = { x: 110, y: 240 }, B = { x: 110 + ab * U, y: 240 };
+      var A = { x: G.A.x, y: G.A.y }, B = { x: G.A.x + ab * U, y: G.A.y };
       function third(ra, rb, up) { var x = (ra * ra - rb * rb + ab * ab) / (2 * ab), hh = Math.sqrt(Math.max(0, ra * ra - x * x)); return { x: A.x + x * U, y: A.y + (up ? -hh : hh) * U }; }
       var apex = [third(r0[0], r0[1], true), third(r1[0], r1[1], false)];
       var ctrX = (A.x + B.x + apex[0].x + apex[1].x) / 4, ctrY = (A.y + B.y + apex[0].y + apex[1].y) / 4;
@@ -95,7 +114,7 @@
       keys.forEach(function (k, i) { segs.push({ id: k + "1", r: k, a: A, b: apex[i], len: routes[k][0] }); segs.push({ id: k + "2", r: k, a: apex[i], b: B, len: routes[k][1] }); });
 
       el("rect", { x: 0, y: 0, width: W, height: H, fill: "#EAF6E6", "data-bg": 1 }, svg);
-      [[300, 205], [345, 170], [520, 380], [470, 110], [560, 300]].forEach(function (c) { el("circle", { cx: c[0], cy: c[1], r: 9, fill: "#bfe3b1", "data-bg": 1 }, svg); });
+      (G.dt ? [] : [[300, 205], [345, 170], [520, 380], [470, 110], [560, 300]]).forEach(function (c) { el("circle", { cx: c[0], cy: c[1], r: 9, fill: "#bfe3b1", "data-bg": 1 }, svg); });
       var glowL = el("g", {}, svg), roadL = el("g", {}, svg);
       segs.forEach(function (s) {
         s.glow = el("line", { x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y, stroke: "#FFE27A", "stroke-width": 30, "stroke-linecap": "round", opacity: 0 }, glowL);
@@ -111,19 +130,20 @@
         s.out = { x: nx, y: ny };   // #76: pháp tuyến hướng RA NGOÀI hình (phía ô số) – thân thước nằm phía ngược lại
         s.pOut = { x: mx + nx * OUT, y: my + ny * OUT }; s.pIn = { x: mx - nx * OUT, y: my - ny * OUT };   // #76: thước buộc nằm phía ngoài → ô dời vào trong
         var g = el("g", { transform: "translate(" + s.pOut.x.toFixed(1) + " " + s.pOut.y.toFixed(1) + ")", "data-ov": "o-" + s.id, "class": "dn-box" }, svg);
-        var r = el("rect", { x: -22, y: -17, width: 44, height: 34, rx: 8, fill: "#fff", stroke: "#4a56b8", "stroke-width": 3, "stroke-dasharray": "6 5" }, g);
-        var t = K.text(g, 0, 9, "", { "font-size": 24, fill: "#0b1035" });
-        el("rect", { x: -30, y: -25, width: 60, height: 50, fill: "transparent", "class": "pl-hit" }, g);
+        var bz = G.box;   // #181: đt dọc ô to hơn (×1,36), vùng chạm 68 × 62
+        var r = el("rect", { x: -22 * bz, y: -17 * bz, width: 44 * bz, height: 34 * bz, rx: 8, fill: "#fff", stroke: "#4a56b8", "stroke-width": 3, "stroke-dasharray": "6 5" }, g);
+        var t = K.text(g, 0, 9 * bz, "", { "font-size": 24 * bz, fill: "#0b1035" });
+        el("rect", { x: -30 * bz, y: -25 * (G.dt ? 1.24 : 1), width: 60 * bz, height: 50 * (G.dt ? 1.24 : 1), fill: "transparent", "class": "pl-hit" }, g);
         var c = { id: s.id, map: true, g: g, r: r, t: t, value: "", m: K.mover(g, s.pOut.x, s.pOut.y, { arc: 0 }) };
         K.drag(g, { tap: function () { if (K.sel === "thuoc") { K.select(null); putOn(orient(s)); } else activate(c); } });   // đang cầm thước → chạm ô ? = đặt thước lên đoạn đó (#76: cùng luật hướng)
         s.cell = c; cells.push(c);
       });
       /* xe ở bến A + cờ A, B */
-      var buses = keys.map(function (k, i) { var g = el("g", { "data-ov": "xe-" + k }, svg), y0 = A.y + (i ? 42 : -42); busSvg(K, g, 0, 0, COLS[k] || "#ccc", 0.85); return { k: k, g: g, m: K.mover(g, 50, y0, { arc: 0 }), x0: 50, y0: y0 }; });
-      [[A, "A"], [B, "B"]].forEach(function (f) { var g = el("g", { "data-ov": "co-" + f[1] }, svg); el("circle", { cx: f[0].x, cy: f[0].y, r: 16, fill: "#fff", stroke: INK, "stroke-width": 3 }, g); K.text(g, f[0].x, f[0].y + 8, f[1], { "font-size": 22, fill: INK }); });
+      var buses = keys.map(function (k, i) { var g = el("g", { "data-ov": "xe-" + k }, svg), y0 = A.y + (i ? 42 : -42); busSvg(K, g, 0, 0, COLS[k] || "#ccc", G.dt ? 0.6 : 0.85); return { k: k, g: g, m: K.mover(g, G.busX, y0, { arc: 0 }), x0: G.busX, y0: y0 }; });
+      [[A, "A"], [B, "B"]].forEach(function (f) { var g = el("g", { "data-ov": "co-" + f[1] }, svg); el("circle", { cx: f[0].x, cy: f[0].y, r: G.dt ? 19 : 16, fill: "#fff", stroke: INK, "stroke-width": 3 }, g); K.text(g, f[0].x, f[0].y + (G.dt ? 9 : 8), f[1], { "font-size": G.flag, fill: INK }); });
 
       /* thước */
-      var HOME = { x: 44, y: 404, a: 0 };
+      var HOME = G.home;
       var rg = el("g", { "class": "dn-ruler", "data-ov": "thuoc" }, svg), rIn = el("g", {}, rg), rLab = [], rFlip = false;
       /* #77: 2 mặt thước – "up": thân trên vạch đo (y −34…0) · "down": thân dưới vạch đo (y 0…34). Vạch đo (y = 0) luôn nằm sát đường; chữ số luôn xuôi. */
       var faces = {};
@@ -132,7 +152,9 @@
         el("rect", { x: -12, y: sd === "up" ? -34 : 0, width: LEN * U + 24, height: 34, rx: 6, fill: "#FFE7A3", stroke: "#C9A21A", "stroke-width": 2.5, opacity: 0.95 }, fg);
         for (var i = 0; i <= LEN; i++) {
           el("line", { x1: i * U, y1: 0, x2: i * U, y2: sg * (i % 5 === 0 ? 13 : 8), stroke: INK, "stroke-width": 2 }, fg);
-          lab.push(K.text(fg, i * U, sd === "up" ? -17 : 28, String(i), { "font-size": 12, fill: INK }));
+          var lt = K.text(fg, i * U, sd === "up" ? (G.dt ? -13 : -17) : (G.dt ? 31 : 28), String(i), { "font-size": G.dt ? G.lab : 12, fill: INK });   // #181: đt dọc số thước to (≥ 16 px)
+          if (G.dt && i >= 10) { lt.setAttribute("textLength", (U * 0.92).toFixed(1)); lt.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+          lab.push(lt);
         }
         faces[sd] = { g: fg, lab: lab, cy: sd === "up" ? -21.5 : 23.5 };
       });

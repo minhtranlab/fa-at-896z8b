@@ -25,6 +25,7 @@
       K.style("chon_so", CSS);
       var svg = K.svg, el = K.el, q = K.q, CH = q.choices || [];
       if (CH.length < 2 || CH.length > 7) throw new Error("chon_so: số thẻ lạ");
+      var TOI_THIEU = /tất cả/i.test(String(q.prompt || "")) ? 2 : 1;
       el("rect", { x: 0, y: 0, width: W, height: H, fill: "#FBFAFF", "data-bg": "1" }, svg);
       /* 2 cột + dây (bắt đầu từ x 70: góc trên trái trống cho ↻) */
       el("rect", { x: 62, y: ROPE - 16, width: 10, height: 34, rx: 4, fill: "#a0663a", "data-bg": "1" }, svg);
@@ -75,7 +76,7 @@
           } else K.changed();
         },
         getValue: function () { return Object.keys(sel).sort(); },
-        isComplete: function () { return Object.keys(sel).length > 0; },
+        isComplete: function () { return Object.keys(sel).length >= TOI_THIEU; },   /* #181 (180-7 ⭐): lời "Chạm vào tất cả …" → Xong sáng khi chọn ≥ 2 */
         played: function () { if (K.reduced) return; var t0 = performance.now(); tiles.forEach(function (o) { o.sw = sel[o.id] ? t0 : 0; }); },
         state: function () { return { sel: Object.keys(sel).sort(), tiles: tiles.map(function (o) { return { id: o.id, x: Math.round(o.p.x), y: Math.round(o.p.y) }; }) }; }
       };
