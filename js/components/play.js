@@ -351,7 +351,10 @@
      api.played(): sau Xong (~1,2 s, giống nhau đúng/sai) – hoạt hình riêng của cảnh. Sao bay + chùm sao do Canh.reward lo.
      Gợi ý không chữ: K.cue(nodes) loé vàng 3 lần · K.wiggle(node) lắc ~3 s · K.blink(node) nhấp nháy · K.pop(node) nảy · K.mover(node,x,y) bay vòng cung.
      ===================================================================================================== */
-  function isL1(q) { return !!q && (/^L1/i.test(String(q.id || "")) || !!q.audio); }
+  /* #180 (RA-HOC-SINH-179 #32): câu lớp 1 nhận ra cả theo KIND – các kind chỉ có bản lớp 1 (vẽ bằng K.h / cảnh HTML của đường L1).
+     Trước chỉ xét id "L1…" / có audio → đề lớp 2 dùng lại câu TTH bị quietTest xoá audio thì cảnh hỏng ("K.h is not a function"), lùi về câu thường. */
+  var L1_KIND = /^(fa_[a-z_]+|chuoi|cua_hang|do_qua|duong_ngan|hinh_so|phep_tinh|story|quai_vat|tinh_doc|xe_buyt)$/;
+  function isL1(q) { return !!q && (/^L1/i.test(String(q.id || "")) || !!q.audio || !!(q.play && L1_KIND.test(String(q.play.kind || "")))); }
 
   /* gõ số lớp 1 (DAC-TA-L1 "Gõ số"): số ≤ 10 → gõ 1 chữ số là tự nhảy sang ô sau; gõ "1" thì chờ: "0" → 10, số khác → sang ô sau.
      Chạm lại một ô đã có số → gõ là THAY số đó (không nối thành 2 chữ số). Xoá ở ô trống → lùi về ô trước. */
@@ -478,6 +481,7 @@
         N.api.digits.teens = !!def.teens;   // #71: tổng tới 18 (cửa hàng), 12 (xe buýt), 14 (cherry) – "1" chờ chữ số thứ hai
       } else if (html && (q.type === "multi_number" || q.type === "number")) {
         N = numKit(ctx); K.num = N.api; pad = N.pad; inst = N.inst;
+        if (q.play && q.play.teens === true) N.api.digits.teens = true;   /* #180: câu có play.teens (K14 tinh_doc) – "1" chờ chữ số thứ hai → 11–19 gõ được (trước chỉ trang duyệt vá) */
       } else if (q.type === "number") {
         var A = kit.numberAns(ctx); l1Keys(A.d); inst = A.inst; ans = el("div.c20-ansline", A.blank); pad = A.pad;
       } else {
@@ -583,6 +587,48 @@
       start: function () { var f = 0; d.cells.some(function (c, i) { if (!c.value) { f = i; return true; } return false; }); d.setActive(f); }
     };
   }
+  /* #180 (RA-HOC-SINH-179 #1 KẸT): khối trả lời rộng hơn màn (K22 l2_o_ten "(□+□)×□−□ = 29" ở đt dọc 390) → mất ô đầu và "= 29".
+     Trước chỉ trang duyệt vá (.dk-vua). Nay app tự làm cho MỌI kind bố cục dọc: khối nào trong K.ans / K.bottom rộng hơn chỗ → thêm .doc-vua
+     (dòng biểu thức được xuống dòng, chữ nhỏ lại một chút – play.css); vẫn tràn → thu cả khối bằng zoom (≥ 0,6). Vừa sẵn thì không đụng. */
+  /* #180 (RA-HOC-SINH-179 #27): không ngắt dòng giữa số và đơn vị ("21" cuối dòng, "°C" sang dòng sau) – chỉ đổi dấu cách lúc hiện, lời đề giữ nguyên */
+  function nbspDonVi(t) { return String(t).replace(/(\d) (°C|°|cm|mm|dm|km|kg|ml|m|g|l|giờ|phút|giây|đồng)(?=$|[\s.,;:!?)»”])/g, "$1\u00a0$2"); }
+  function vuaNgang(ctx, K) {
+    var raf = 0;
+    function beRong(b) {   // bề rộng thật của khối – tính cả phần lòi ra HAI bên (dòng căn giữa tràn sang trái không vào scrollWidth)
+      var r = b.getBoundingClientRect(), lo = r.left, hi = r.right;
+      Array.prototype.forEach.call(b.querySelectorAll(".l2-pt > *, .l2-pt, svg, img"), function (c) { var q = c.getBoundingClientRect(); if (q.width) { lo = Math.min(lo, q.left); hi = Math.max(hi, q.right); } });
+      return Math.max(hi - lo, b.scrollWidth * (r.width / (b.offsetWidth || r.width || 1)));
+    }
+    function run() {
+      raf = 0;
+      [K.ans, K.bottom].forEach(function (hop) {
+        if (!hop || !hop.isConnected) return;
+        Array.prototype.forEach.call(hop.children, function (b) {
+          if (!b.getBoundingClientRect) return;
+          b.classList.remove("doc-vua"); b.style.zoom = "";
+          var w = hop.getBoundingClientRect().width - 2; if (w < 40) return;   // đo cùng đơn vị màn hình với beRong (trang duyệt có thu cả khung bằng zoom)
+          var bw = beRong(b); if (bw <= w + 1) return;
+          var zz = function () { for (var k = 0; k < 3; k++) { var z = parseFloat(b.style.zoom) || 1, bw2 = beRong(b); if (bw2 <= w + 1) return; b.style.zoom = String(Math.max(0.6, Math.floor(z * (w - 4) / bw2 * 1000) / 1000)); } };
+          if (w / bw >= 0.8) { zz(); return; }   // thiếu ít → chỉ thu nhỏ, giữ dòng liền
+          b.classList.add("doc-vua");   // thiếu nhiều → cho xuống dòng
+          zz();
+        });
+      });
+      /* tràn DỌC (K22 câu 3 ở đt dọc: bảng + 2 dòng ô + 8 thẻ → khung phải cuộn 47 px): thu khối trả lời to nhất cho vừa (≥ 0,6) */
+      var vw = K.view, st = vw && vw.parentNode && vw.parentNode.parentNode;
+      if (!vw || !st || !st.clientHeight) return;
+      var du = st.scrollHeight - st.clientHeight; if (du <= 4) return;
+      var to = null, th = 0; Array.prototype.forEach.call(K.ans.children, function (b) { var h = b.getBoundingClientRect().height; if (h > th) { th = h; to = b; } });
+      if (!to || th < 40) return;
+      var z0 = parseFloat(to.style.zoom) || 1, z1 = Math.max(0.6, Math.floor(z0 * (th - du - 2) / th * 1000) / 1000);
+      if (z1 < z0) to.style.zoom = String(z1);
+    }
+    function later() { if (!raf) raf = requestAnimationFrame(run); }
+    if (window.ResizeObserver) { var ro = new ResizeObserver(later); ro.observe(K.ans); ctx.off.push(function () { ro.disconnect(); }); }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+    ctx.off.push(function () { if (raf) cancelAnimationFrame(raf); });
+    later();
+  }
   function mountDoc(q, host, saved, opts, kit) {
     opts = opts || {};
     var kind = (q.play && q.play.kind) || "doc_chung", el = UI.el;
@@ -591,7 +637,7 @@
     function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
     var n = parseInt(String(q.id).slice(-2), 10) || 0, len = String(q.prompt || "").length;
     var view = el("div.qview.c20.c20-play.play-doc.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-") + (len <= 48 ? ".doc-short" : len <= 110 ? ".doc-mid" : ".doc-long"));
-    view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
+    view.appendChild(el("div.q-prompt", el("p.q-text", nbspDonVi(q.prompt || ""))));
     var body = el("div.doc-body"); view.appendChild(body);
     var api = null, K = null, done = false, dead = false, tools0 = null;
     var inst = { getValue: function () { return saved; }, isComplete: function () { return false; } }, cur = inst;
@@ -695,6 +741,7 @@
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
       if (api.reset) api.reset(true);
       if (dig) dig.start();
+      vuaNgang(ctx, K);
       if (!K.bottom.firstChild) K.bottom.classList.add("doc-empty");
       if (!K.ans.firstChild) K.ans.classList.add("doc-empty");
       view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { return f.call(api); } catch (e) {} };
@@ -721,5 +768,19 @@
     return w;
   }
 
+  /* #180 (RA-HOC-SINH-179 #14, #15, #23): hình tĩnh kèm câu (lịch K36, bảng K22, sơ đồ… – thẻ .l2-fig) nhỏ ở đt → CHẠM HÌNH là mở to
+     gần kín màn (hình vẽ lại bằng SVG nên nét, chữ to theo), chạm lần nữa / nút ✕ là đóng. Chỉ hình tĩnh, không đụng cảnh chơi. */
+  var hinhXuong = null;
+  document.addEventListener("pointerdown", function (e) { var f = e.target && e.target.closest && e.target.closest(".stage .l2-card.l2-fig"); hinhXuong = f ? { f: f, x: e.clientX, y: e.clientY } : null; }, true);
+  document.addEventListener("pointerup", function (e) {
+    var d = hinhXuong; hinhXuong = null;
+    if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 12 || document.querySelector(".hinh-to")) return;
+    var svg = d.f.querySelector("svg"); if (!svg) return;
+    var el = UI.el, o = el("div.hinh-to", { role: "dialog", "aria-modal": "true", "aria-label": "Hình phóng to" }), luc = Date.now();
+    var c = svg.cloneNode(true); c.removeAttribute("width"); c.removeAttribute("height"); c.removeAttribute("style"); c.setAttribute("class", "hinh-to-svg");
+    o.appendChild(el("div.hinh-to-the", c)); o.appendChild(el("button.hinh-to-dong", { type: "button", "aria-label": "Đóng" }, "✕"));
+    o.addEventListener("click", function () { if (Date.now() - luc > 350) o.remove(); });   // bỏ cú "click" đi liền sau lần chạm vừa mở
+    document.body.appendChild(o);
+  }, true);
   window.Play = { register: register, load: load, preload: preload, mount: mount, mountDoc: mountDoc, isL1: isL1, has: function (kind) { return !!KINDS[kind]; }, failed: FAILED, kinds: KINDS, style: style };
 })();

@@ -771,3 +771,18 @@ body.s-sub .center-screen > .tclock.corner { right: calc(max(14px, env(safe-area
 }
 /* #157 (#98 mục 2): hỏi lại trước khi nộp bài còn câu chưa làm */
 .row-btns .ask-msg { flex: 0 0 100%; text-align: center; margin: 0 0 4px; font-weight: 800; }
+/* #180 (RA-HOC-SINH-179 #31): lớp phủ trong suốt trên nút Xong đang mờ – chạm → ô còn trống rung nhẹ */
+.foot-right { position: relative; }
+.xong-mo { position: absolute; z-index: 2; cursor: not-allowed; }
+.xong-mo[hidden] { display: none; }
+.rung180 { animation: rung180 .6s ease; }
+@keyframes rung180 { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .rung180 { animation: none; outline: 3px solid #FCB515; } }
+/* #180 (RA-HOC-SINH-179 #2): khung làm bài – vuốt ngang không thành Lùi trang (cùng pushState/popstate ở student-app.js) */
+html { overscroll-behavior-x: none; }
+body.in-test, body.in-test .stage { overscroll-behavior-x: none; }
+body.in-test .stage { touch-action: pan-y pinch-zoom; }
+/* hộp hỏi "Con muốn rời bài?" */
+.roi-ask { position: fixed; inset: 0; z-index: 80; background: rgba(10, 6, 30, .62); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.roi-card { max-width: 440px; text-align: center; }
+.roi-card .row-btns .btn { min-height: 52px; }

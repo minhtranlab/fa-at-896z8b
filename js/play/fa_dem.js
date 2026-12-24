@@ -9,7 +9,8 @@
   /* màn rộng: cảnh trải hết bề ngang, bàn phím xuống dưới → vật to, dễ chạm; điện thoại dọc: cảnh hẹp hơn */
   function doc() { return !!(window.matchMedia && matchMedia("(orientation: portrait) and (max-width: 700px)").matches); }
   Play.register("fa_dem", {
-    size: function (q) { return (q.play && q.play.khung) === "co" ? (doc() ? { W: 640, H: 360 } : { W: 900, H: 320 }) : { W: 600, H: 330 }; },
+    /* #180 (RA-HOC-SINH-179 #18): điện thoại dọc, khung "dia": các đĩa XẾP CHỒNG (mỗi đĩa một hàng), vật to và thưa hơn → vùng chạm mỗi vật ≥ 40 px (trước 27 px) */
+    size: function (q) { var P = q.play || {}; return P.khung === "co" ? (doc() ? { W: 640, H: 360 } : { W: 900, H: 320 }) : doc() ? { W: 360, H: 40 + (P.nhom || [1]).length * 190 } : { W: 600, H: 330 }; },
     build: function (K) {
       var P = K.play, svg = K.svg, el = K.el, W = K.W, H = K.H, V = [], nh = P.nhom || [];
       if (!nh.length || !window.FAVat) throw new Error("fa_dem: thiếu nhom");
@@ -29,6 +30,22 @@
         [[0.08, -34], [0.3, -22], [0.52, -32], [0.74, -20], [0.93, -36]].map(function (p) { return [W * p[0], H + p[1]]; }).forEach(function (p) { el("path", { d: "M" + p[0] + " " + p[1] + " q-3 -12 -9 -15 M" + p[0] + " " + p[1] + " v-18 M" + p[0] + " " + p[1] + " q3 -12 9 -15", stroke: "#7CC07A", "stroke-width": 3.5, fill: "none", "stroke-linecap": "round", "data-bg": 1 }, svg); });
         var n = nh[0].n, rows = P.hang || 1, per = Math.ceil(n / rows), gap = Math.min(94, (W - 76) / Math.max(1, per - 1)), s = Math.min(1.5, gap / 60);
         for (var i = 0; i < n; i++) { var r = Math.floor(i / per), c = i % per; them(nh[0].vat, W / 2 + (c - (per - 1) / 2) * gap, rows > 1 ? 150 + r * 104 : 212, s, gap / 2); }
+      } else if (doc()) {   // #180: đĩa chồng dọc – mỗi đĩa một dải, mũi tên vàng nằm bên trái chỉ sang đĩa được hỏi
+        el("rect", { x: 0, y: 0, width: W, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
+        var D2 = { 1: [[0, 0]], 2: [[-44, 0], [44, 0]], 3: [[-62, 4], [0, -10], [62, 4]], 4: [[-44, -26], [44, -26], [-44, 30], [44, 30]], 5: [[-66, -26], [0, -26], [66, -26], [-33, 30], [33, 30]] };
+        nh.forEach(function (o, j) {
+          var cy = 30 + j * 190 + 100, cx = W / 2 + 22;
+          el("rect", { x: 0, y: cy + 40, width: W, height: 70, fill: "#F3DDBB", "data-bg": 1 }, svg);
+          el("ellipse", { cx: cx, cy: cy + 10, rx: 132, ry: 80, fill: "#C9B79A" }, svg);
+          el("ellipse", { cx: cx, cy: cy, rx: 132, ry: 80, fill: "#fff", stroke: "#B9B2D6", "stroke-width": 4, "class": "fd-dia" }, svg);
+          el("ellipse", { cx: cx, cy: cy, rx: 104, ry: 58, fill: "#F6F4FC", stroke: "#DCD8F0", "stroke-width": 3 }, svg);
+          if (o.muiTen) {
+            var a = el("g", { transform: "translate(34 " + cy + ") rotate(-90) scale(.62)", "class": "fd-ten" }, svg);
+            el("path", { d: "M-20 -68 H20 V14 H50 L0 66 L-50 14 H-20Z", fill: "#FCB515", stroke: "#B97A00", "stroke-width": 5, "stroke-linejoin": "round" }, a);
+          }
+          (D2[o.n] || []).forEach(function (p) { them(o.vat, cx + p[0], cy + 6 + p[1], 0.95, 30); });
+          if (o.n > 5) throw new Error("fa_dem: đĩa tối đa 5 vật");
+        });
       } else {
         el("rect", { x: 0, y: 0, width: W, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
         el("rect", { x: 0, y: 186, width: W, height: H - 186, fill: "#F3DDBB", "data-bg": 1 }, svg);

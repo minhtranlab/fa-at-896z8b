@@ -301,6 +301,8 @@
         try { own = new Audio(askAudio); own.onerror = sp; var pr = own.play(); if (pr && pr.catch) pr.catch(function (e) { if (!(e && e.name === "AbortError")) sp(); }); } catch (e) { sp(); }
       });
       var ask = h("div.dn-ask", say, h("span.dn-ask-t", askText));
+      /* #180 (RA-HOC-SINH-179 #14): dòng hỏi trùng y lời đề (lời đề đã có loa) → ẩn dòng hỏi, khỏi đọc lặp 2 lần */
+      if (String(K.q && K.q.prompt || "").replace(/\s+/g, " ").trim() === String(askText).replace(/\s+/g, " ").trim()) ask.style.display = "none";
       panel.appendChild(h("div.dn-panel", h("div.dn-top", rows, ask, pickBox), pad));
       var unbind = UI.bindKeys(key);
       function paintPick() { keys.forEach(function (k) { bbtn[k].classList.toggle("on", pick === k); bbtn[k].setAttribute("aria-pressed", pick === k ? "true" : "false"); }); }

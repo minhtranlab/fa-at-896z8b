@@ -40,7 +40,7 @@
       for (var n = 0; n <= max; n++) {
         var big = marks.indexOf(n) >= 0;
         el("line", { x1: X(n), y1: Y - (big ? 14 : 9), x2: X(n), y2: Y + (big ? 14 : 9), stroke: INK, "stroke-width": big ? 4 : 2.5 }, axis);
-        if (big) K.text(svg, X(n), Y - 24, String(n), { "font-size": 26, fill: INK, "data-ov": "so-" + n });
+        if (big) K.text(svg, X(n), Y - 24, String(n), { "font-size": L === PORT ? 31 : 26, fill: INK, "data-ov": "so-" + n });   // #180: đt dọc số trên trục to hơn (≥ 16 px)
       }
       /* khay */
       el("rect", { x: L.tray[0], y: L.tray[1], width: L.tray[2], height: L.tray[3], rx: 24, fill: "#F4EAD8", stroke: "#D9C3A0", "stroke-width": 3, "data-bg": 1 }, svg);
@@ -49,6 +49,10 @@
       /* #76: vạch sắp treo (đầu dây đang ở gần) sáng lên lúc kéo */
       var aim = el("circle", { cx: 0, cy: Y, r: 15, fill: "#FCB515", opacity: 0, "pointer-events": "none" }, svg);
       svg.insertBefore(aim, axis);
+      /* #180 (RA-HOC-SINH-179 #6): đt dọc vạch cách nhau ~14 px – lúc kéo hiện SỐ TO của vạch sắp treo (bong bóng trên trục), lệch vài px là thấy ngay */
+      var aimB = el("g", { opacity: 0, "pointer-events": "none" }, svg);
+      el("path", { d: "M-34 -78 H34 Q44 -78 44 -68 V-30 Q44 -20 34 -20 H10 L0 -8 L-10 -20 H-34 Q-44 -20 -44 -30 V-68 Q-44 -78 -34 -78Z", fill: "#361D46" }, aimB);
+      var aimT = K.text(aimB, 0, -35, "", { "font-size": 40, fill: "#FFD45C" });
       var tags = nums.map(function (num, i) {
         var r = Math.floor(i / perRow), inRow = Math.min(perRow, nums.length - r * perRow), c = i - r * perRow;
         var home = { x: W / 2 + (c - (inRow - 1) / 2) * gap, y: L.rowY[Math.min(r, L.rowY.length - 1)] };
@@ -60,7 +64,7 @@
         el("path", { d: "M-23 0 L-12 -10 H12 L23 0 V48 Q23 56 15 56 H-15 Q-23 56 -23 48Z", fill: "#FFD9C4", stroke: "#B5714E", "stroke-width": 3, "stroke-linejoin": "round" }, body);
         el("circle", { cx: 0, cy: -1, r: 4, fill: "#fff", stroke: "#B5714E", "stroke-width": 2 }, body);
         K.text(body, 0, 38, String(num), { "font-size": 28, fill: INK });
-        el("rect", { x: -32, y: -16, width: 64, height: 80, fill: "transparent", "class": "pl-hit" }, g);
+        el("rect", { x: -39, y: -16, width: 78, height: 80, fill: "transparent", "class": "pl-hit" }, g);   // #180: vùng chạm rộng hơn (đt dọc ≥ 44 px)
         /* #76: cầm được cả sợi dây (dải hẹp) – CHỈ khi thẻ ở khay; thẻ đã treo thì tắt, để không che vạch bên cạnh khi chạm–chạm */
         var strHit = el("rect", { x: -12, y: -10 - STR, width: 24, height: STR - 6, fill: "transparent", "class": "pl-hit" }, g);
         var t = { id: ids[i], num: num, g: g, str: str, knot: knot, strHit: strHit, body: body, home: home, at: null, m: K.mover(g, home.x, home.y), off: null };
@@ -81,7 +85,11 @@
       });
       function near(x) { return Math.max(0, Math.min(max, Math.round((x - X0) / U))); }
       function tipY(t) { return t.m.y - 1 - STR; }   // #76: đầu dây (nút tròn) – toạ độ cảnh
-      function aimAt(n) { if (n == null) aim.setAttribute("opacity", 0); else { aim.setAttribute("cx", X(n)); aim.setAttribute("opacity", 0.55); } }
+      function aimAt(n) {
+        if (n == null) { aim.setAttribute("opacity", 0); aimB.setAttribute("opacity", 0); return; }
+        aim.setAttribute("cx", X(n)); aim.setAttribute("opacity", 0.55);
+        aimT.textContent = String(n); aimB.setAttribute("transform", "translate(" + Math.max(46, Math.min(W - 46, X(n))) + " " + (Y - 34) + ")"); aimB.setAttribute("opacity", 1); K.top(aimB);
+      }
       function spot(n) { return { x: X(n), y: Y + (n % 2 ? 24 : 92) + 10 }; }
       function place(t, at, now) {
         if (at != null) tags.forEach(function (o) { if (o !== t && o.at === at) { o.at = null; o.m.to(o.home.x, o.home.y); } });
@@ -102,7 +110,10 @@
           var hang = t.at != null && !t.m.drag, y2 = -1 - STR;
           if (hang) y2 = Math.min(-1 - STR, Y - t.m.y);
           t.str.setAttribute("y2", y2.toFixed(1)); t.knot.setAttribute("cy", y2.toFixed(1));
-          t.strHit.style.display = t.at != null ? "none" : "";
+          /* #180 (RA-HOC-SINH-179 #7): thẻ đã treo cầm được cả ở DÂY – dải hẹp, dừng cách trục 26 đơn vị để không che vạch bên cạnh */
+          if (hang && y2 < -1 - STR - 4) { var top = y2 + 26; t.strHit.setAttribute("y", top.toFixed(1)); t.strHit.setAttribute("height", Math.max(0, -10 - top).toFixed(1)); t.strHit.setAttribute("x", -9); t.strHit.setAttribute("width", 18); t.strHit.style.display = ""; }
+          else if (t.at != null) t.strHit.style.display = "none";
+          else { t.strHit.setAttribute("y", -10 - STR); t.strHit.setAttribute("height", STR - 6); t.strHit.setAttribute("x", -12); t.strHit.setAttribute("width", 24); t.strHit.style.display = ""; }
         });
       });
       return {

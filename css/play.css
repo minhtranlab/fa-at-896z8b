@@ -225,3 +225,104 @@
   .pad-duoi .dm-xpad .keypad .dm-xkey, .stage .play-doc .doc-bottom .dm-xpad .keypad .dm-xkey { grid-column: 6; grid-row: 2; }   /* đt dọc: phẩy ngay sau số 0 (hàng dưới), ⌫ hàng trên */
   .pad-duoi .dm-xpad .keypad .key-del, .stage .play-doc .doc-bottom .dm-xpad .keypad .key-del { grid-column: 6; grid-row: 1; }
 }
+
+/* #180 (RA-HOC-SINH-179 #1): khối trả lời rộng hơn màn (play.js vuaNgang gắn .doc-vua) – dòng biểu thức xuống dòng, chữ nhỏ lại chút. Thay vá .dk-vua của trang duyệt. */
+.stage div.play-doc .doc-ans > .doc-vua, .stage div.play-doc .doc-bottom > .doc-vua { max-width: 100%; box-sizing: border-box; padding-left: .4em; padding-right: .4em; }
+.stage div.play-doc .doc-ans > .doc-vua.l2-card { font-size: 1.05em; }
+.stage div.play-doc .doc-vua .l2-pt { flex-wrap: wrap; justify-content: center; row-gap: .3em; max-width: 100%; }
+.stage div.play-doc .doc-vua .l2-pt > span { white-space: pre-wrap; text-align: center; }
+/* #180 (RA-HOC-SINH-179 #5): đặt tính cột ở đt dọc – ô chữ số ≥ 44 px, ô nhớ cũng ≥ 44 px chạm được (viền tròn đứt như cũ) */
+@media (max-width: 600px) {
+  .stage div.play-doc .col-grid { --cw: 46px; gap: 4px 4px; }
+  .stage div.play-doc .col-grid .dcell.res { height: 50px; }
+  .stage div.play-doc .col-grid .dcell.carry { width: 44px; height: 44px; font-size: 19px; }
+}
+/* #180 (RA-HOC-SINH-179 #9): K08 xe que ở đt dọc – thẻ hẹp lại (kho trên, thùng xe dưới, mỗi loại một hàng ngang) nên K.fit phóng to hơn:
+   bó / que / hộp trên xe ≥ 36 px, nhãn ≥ 15 px. Thay ghi đè tạm "l2_xe" của trang duyệt (trang.css #169). */
+@media (max-width: 600px) {
+  .stage div.play-doc .l2-card.l2-xe { padding: .4em .5em; gap: .35em; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-hd { font-size: 1em; font-weight: 800; }
+  .stage div.play-doc .l2-card.l2-xe .l2-nhan { font-size: .95em; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-kho { gap: .45em; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-nut { min-width: 4.4em; padding: .3em .45em; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-bed { flex-direction: column; align-items: stretch; min-width: 0; width: 15.4em; padding: .3em .4em; gap: .2em; position: relative; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-tai { width: 2.6em; height: 2.6em; position: absolute; right: .3em; top: -1.9em; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-xe { flex-direction: column; align-items: stretch; gap: .2em; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-col { width: auto; min-height: 2.3em; flex-wrap: wrap; justify-content: flex-start; align-content: center; gap: 0; border-bottom: 2px dotted #E2D8EA; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-col:last-child { border-bottom: 0; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-hang { min-width: 2.4em; min-height: 2.4em; display: inline-flex; align-items: center; justify-content: center; }
+  .stage div.play-doc .l2-card.l2-xe .l2-xe-hang .l2-ico { width: 1.6em; height: 2em; }
+}
+/* #180 (RA-HOC-SINH-179 #24): dòng cách bấm dưới hình – sáng hơn trên nền tối, chữ ≥ 16 px (trước ~11 px xám mờ) */
+.stage div.play-doc .play-hd { font-size: 16px; color: #E6E0F4; opacity: 1; font-weight: 700; line-height: 1.3; }
+/* #180 (RA-HOC-SINH-179 #19, #20): ĐIỆN THOẠI NGANG (cao ≤ 500 px) – bố cục dọc chia HAI CỘT: trái = đề + hình, phải = chỗ trả lời + bàn phím / khay
+   (trước: mọi thứ chồng một cột → 75/162 câu phải cuộn, bàn phím đè ô trả lời K20, K21, K24). Câu nào vẫn dài hơn khung thì student-app.js thu cả câu cho vừa. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .qview.play-doc { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "de hd" "hinh ans" "hinh duoi"; column-gap: 14px; row-gap: 6px; }
+  .stage div.play-doc > .q-prompt { grid-area: de; }
+  .stage div.play-doc .doc-body { display: contents; }
+  .stage div.play-doc .doc-hold { grid-area: hinh; min-height: 0; height: 100%; }
+  .stage div.play-doc .play-hd { grid-area: hd; align-self: center; margin: 0; font-size: 15px; }
+  .stage div.play-doc .doc-ans { grid-area: ans; align-self: center; min-height: 0; }
+  .stage div.play-doc .doc-bottom { grid-area: duoi; min-height: 0; }
+  .stage div.play-doc.doc-noscene { grid-template-areas: "de de" "ans duoi" "ans duoi"; }
+  .stage div.play-doc.doc-noscene .doc-ans { align-self: center; }
+  .stage div.play-doc .doc-ans:only-child, .stage div.play-doc .doc-bottom.doc-empty + * { grid-row: 2 / span 2; }
+  .stage div.play-doc.doc-short .q-text { font-size: 1.15em; } .stage div.play-doc.doc-mid .q-text { font-size: 1em; } .stage div.play-doc.doc-long .q-text { font-size: .9em; }
+  .stage div.play-doc .q-text { max-width: none; text-align: left; }
+  .stage .stage div.play-doc .doc-bottom .keypad { --key: clamp(36px, 9.5vh, 44px); grid-template-columns: repeat(5, var(--key)) var(--key); grid-template-rows: repeat(2, var(--key)); gap: 6px; }
+  .stage .stage div.play-doc .doc-bottom .key-del { grid-column: 6; grid-row: 1 / span 2; }
+  .stage div.play-doc .doc-line { font-size: 1.05em; }
+  .stage div.play-doc .doc-bottom .pp-poolwrap { width: 100%; box-sizing: border-box; padding: .25em .5em; }
+  .stage div.play-doc .doc-bottom .pp-pool-label { display: none; }
+}
+/* đt ngang: thanh trên / dưới gọn lại để khung câu cao hơn */
+@media (orientation: landscape) and (max-height: 500px) {
+  .test-screen > .footbar .btn.big { min-height: 46px; font-size: 19px; padding-top: 4px; padding-bottom: 4px; }
+  .test-screen > .footbar { padding-bottom: 6px; }
+  .test-screen > .stage { margin-top: 2px; margin-bottom: 2px; padding-top: 4px; padding-bottom: 4px; }
+}
+.xoay-doc { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 60; background: #FFF6DC; color: #361D46; border: 2px solid #FCB515; border-radius: 16px; padding: 8px 14px; font: 800 16px/1.3 Nunito, var(--f-kid), sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: flex; align-items: center; gap: 10px; }
+.xoay-doc button { font: inherit; border: 0; background: #361D46; color: #fff; border-radius: 10px; min-height: 44px; min-width: 44px; padding: 0 12px; }
+/* #180 (RA-HOC-SINH-179 #13): K19 chia vào túi ở đt dọc – vật trong kho to hơn (lưới 7 cột, ≥ 36 px), trong túi xếp lưới 2 cột không chồng */
+@media (max-width: 600px) {
+  .stage div.play-doc .l2-chia:not(.moi) .l2-chia-kho { display: grid; grid-template-columns: repeat(7, 2.2em); gap: .1em; justify-content: center; }
+  .stage div.play-doc .l2-chia:not(.moi) .l2-chia-kho > .l2-chia-v, .stage div.play-doc .l2-chia:not(.moi) .l2-chia-v.rong { width: 2.2em; height: 2.2em; }
+  .stage div.play-doc .l2-chia:not(.moi) .l2-chia-kho .l2-chia-ico { width: 1.9em; height: 1.9em; }
+  .stage div.play-doc .l2-chia:not(.moi) .l2-chia-trong { display: grid; grid-template-columns: repeat(3, 1.6em); gap: .05em; justify-content: center; }
+  .stage div.play-doc .l2-chia:not(.moi) .l2-chia-trong .l2-chia-v { width: 1.6em; height: 1.6em; }
+  .stage div.play-doc .l2-chia.moi .l2-chia-kho .l2-chia-v { width: 2.2em; height: 2.2em; }
+  .stage div.play-doc .l2-chia.moi .l2-chia-kho .l2-chia-ico { width: 1.9em; height: 1.9em; }
+  .stage div.play-doc .l2-chia .l2-chia-hd { font-size: 1em; font-weight: 800; padding-left: 2.2em; }
+}
+@media (max-width: 600px) {
+  .stage div.play-doc .l2-chia:not(.moi):not(.mot177) .l2-chia-p { width: 5.4em; height: 5.8em; min-width: 0; min-height: 0; padding: .25em; }
+  .stage div.play-doc .l2-chia:not(.moi) .l2-chia-p .l2-chia-tui { width: 1.6em; height: 1.6em; }
+  .stage div.play-doc .l2-chia.moi .l2-chia-p { min-width: 3.4em; min-height: 3.6em; padding: .2em; }
+  .stage div.play-doc .l2-chia.moi .l2-chia-p .l2-chia-tui { width: 2.4em; height: 2.4em; }
+}
+
+/* #180: hình tĩnh phóng to khi chạm (lịch, bảng, sơ đồ) */
+.stage .l2-card.l2-fig { cursor: zoom-in; }
+.hinh-to { position: fixed; inset: 0; z-index: 85; background: rgba(10, 6, 30, .78); display: flex; align-items: center; justify-content: center; padding: 12px; cursor: zoom-out; }
+.hinh-to-the { background: #fff; border-radius: 18px; padding: 12px; width: min(96vw, 900px); max-height: 92vh; display: flex; align-items: center; justify-content: center; }
+.hinh-to-svg { width: 100%; height: auto; max-height: calc(92vh - 24px); }
+.hinh-to-dong { position: fixed; top: 12px; right: 12px; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #FCB515; color: #361D46; font: 900 22px/1 Nunito, sans-serif; }
+/* #180 (RA-HOC-SINH-179 #19): đt ngang, câu lớp 1 (cảnh + khay): cảnh cao đúng bằng khung (giữ tỉ lệ, bề ngang co theo) – trước cảnh lấy hết bề ngang
+   nên cao hơn khung 160–220 px, khay thẻ khuất dưới đáy, phải cuộn. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .stage .play-l1 .l1-body { height: 100%; }
+  .stage .play-l1 .l1-body > .l1-main { align-self: stretch; height: 100%; min-height: 0; justify-content: center; }
+  .stage .play-l1 .l1-main > .play-hold { height: 100%; max-height: 100%; flex: 0 1 auto; width: auto; max-width: 100%; min-height: 0; }
+}
+/* #180 (RA-HOC-SINH-179 #5): K16 đặt tính hàng ngang (l2_dat_tinh) ở đt dọc – ô số ≥ 44 px, nhãn a) b) ≥ 16 px */
+@media (max-width: 600px) {
+  .stage div.play-doc .l2-phep .doc-cell { min-width: 44px !important; min-height: 46px; }
+  .stage div.play-doc .l2-phep .l2-ab { font-size: 16px; width: auto; padding-right: .2em; }
+}
+@media (max-width: 600px) { .stage div.play-doc.qtype-column { --cw: 46px; } }
+/* #180 (RA-HOC-SINH-179 #20): đt ngang – 3 dòng phép tính của cảnh lớp 1 (xe buýt, cửa hàng, quái vật) gọn hơn, dòng cuối không chạm bàn phím */
+@media (max-height: 520px) and (orientation: landscape) {
+  .stage .play-l1 .l1-snp .sn-rows { gap: 3px; }
+  .stage .play-l1 .l1-snp .sn-row { font-size: 21px; padding-top: 1px; padding-bottom: 1px; }
+}

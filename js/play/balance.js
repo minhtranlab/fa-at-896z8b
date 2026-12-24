@@ -59,7 +59,7 @@
         el("path", { d: "M" + (-sz.w / 2) + " 0 L" + (sz.w / 2) + " 0 L" + (sz.w * 0.38) + " " + (-sz.h) + " L" + (-sz.w * 0.38) + " " + (-sz.h) + "Z", fill: "--p-metal" }, vis);
         var hw = Math.max(sz.w + 10, 84), hh = Math.max(sz.h + 22, 80);
         el("rect", { x: -hw / 2, y: -hh + 4, width: hw, height: hh, fill: "transparent", "class": "pl-hit" }, g);   // vùng chạm to (đt dọc ≈ 50×47 px)
-        K.text(vis, 0, -sz.h * 0.34, label(m), { "font-size": sz.w > 70 ? 19 : 16, fill: "--c-white" });
+        K.text(vis, 0, -sz.h * 0.34, label(m), { "font-size": sz.w > 70 ? 22 : 19, fill: "--c-white" });
         items[id] = { g: g, w: sz.w, m: m }; ids.push(id);
         K.drag(g, {
           start: function () { K.select(null); drag = id; },

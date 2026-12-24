@@ -872,6 +872,7 @@
     }
     var inst = (window.Canh && Canh.mount(q, stageInner, S.answers[q.id], { onChange: changed })) || QTypes.mount(q, stageInner, S.answers[q.id], { onChange: changed });
     S.inst = inst; S.editAt = null; S.editBlank = false;
+    vuaNgang(stageInner, inst);
     function ensureSpeak() {   // #58A: loa cam bên trái đề (nghe lại) – gắn lại nếu câu đổi sang bản cũ (kind nạp lỗi)
       if (!q.audio) return;
       var qp = stageInner.querySelector(".q-prompt");
@@ -883,7 +884,19 @@
     if (q.audio) setTimeout(function () { if (S.inst === inst && !S.ended && !S.finished) Voice.play(q, false); }, 300);   // tự phát khi mở câu
     function refresh() {
       if (!inst) return;   // kind gọi onChange ngay lúc dựng (trước khi có inst)
-      ensureSpeak(); var okv = inst.isComplete(); xong.disabled = !okv; later.classList.toggle("hidden", okv); }
+      ensureSpeak(); var okv = inst.isComplete(); xong.disabled = !okv; later.classList.toggle("hidden", okv); if (xongMo) { xongMo.hidden = okv; datMo(); } }
+    function datMo() { if (!xongMo || xongMo.hidden) return; var f = function () { xongMo.style.left = xong.offsetLeft + "px"; xongMo.style.top = xong.offsetTop + "px"; xongMo.style.width = xong.offsetWidth + "px"; xongMo.style.height = xong.offsetHeight + "px"; }; f(); requestAnimationFrame(f); }
+    /* #180 (RA-HOC-SINH-179 #31): chạm nút Xong đang mờ → các ô / chỗ còn trống RUNG nhẹ (trước: không có gì xảy ra, bé không biết còn thiếu gì) */
+    var xongMo = null;
+    if (!EDITING) {
+      xongMo = el("span.xong-mo", { "aria-hidden": "true", on: { click: function () {
+        var o = stageInner.querySelectorAll(".dcell.empty, .doc-cell.empty, .pp-drop:not(.filled), .l2-drop:not(.co):empty, .l2-oten:not(.co), .slot-card:empty"), list = Array.prototype.slice.call(o, 0, 12);
+        if (!list.length) { var a = stageInner.querySelector(".doc-ans, .play-ans, .c20-ansline, .cards, .play-hold"); if (a) list = [a]; }
+        list.forEach(function (n) { n.classList.remove("rung180"); void n.offsetWidth; n.classList.add("rung180"); setTimeout(function () { n.classList.remove("rung180"); }, 700); });
+      } } });
+      xong.parentNode.insertBefore(xongMo, xong.nextSibling);
+      window.addEventListener("resize", function rs() { if (!xongMo.isConnected) return window.removeEventListener("resize", rs); datMo(); });
+    }
     refresh();
     xong.addEventListener("click", function () {
       if (!inst.isComplete() || xong.classList.contains("sent") || S.ended) return;
@@ -901,6 +914,44 @@
     startPoll(APP_CONFIG.pollStudentMs); startTick();
     askFullscreen();
     prewarm(S.idx + 1);
+  }
+  /* #180 (RA-HOC-SINH-179 #19, #20): ĐIỆN THOẠI NGANG – câu dài hơn khung (phải cuộn, lời đề cuộn mất, khay khuất, bàn phím đè ô) → thu CẢ CÂU
+     cho vừa khung (dựng câu trong khung ảo cao hơn rồi thu lại, ≥ 0,6), không còn cuộn. Lần đầu gặp đt ngang trong bài: nhắc nhẹ "xoay dọc máy"
+     (tự tắt, không chặn – máy khoá xoay vẫn làm được). Đt dọc / iPad / máy tính: không đụng. */
+  var NGANG = window.matchMedia ? matchMedia("(orientation: landscape) and (max-height: 500px)") : null;
+  function vuaNgang(si, inst) {
+    var st = si.parentNode, raf = 0, lan = 0;
+    function run() {
+      raf = 0; if (!si.isConnected || S.inst !== inst) return;
+      si.style.zoom = ""; si.style.height = "";
+      if (!NGANG || !NGANG.matches || !st) return;
+      nhacXoay();
+      var H = st.clientHeight, sh = st.scrollHeight; if (H < 60) return;
+      function de() {   // ô trả lời bị bàn phím đè (bố cục bị ép, không tràn nên không cuộn)
+        var pad = si.querySelector(".ans-pad"); if (!pad) return false; var pr = pad.getBoundingClientRect();
+        return Array.prototype.some.call(si.querySelectorAll(".blank-box, .doc-cell, .dcell"), function (c) { if (pad.contains(c)) return false; var r = c.getBoundingClientRect(); return r.width > 0 && !(r.bottom <= pr.top || r.top >= pr.bottom || r.right <= pr.left || r.left >= pr.right); });
+      }
+      if (sh <= H + 8 && !de()) return;
+      var tot = { z: 1, xau: Math.max(0, sh - H) + (de() ? 30 : 0) };   // giữ lần thu tốt nhất (có bố cục lớn theo chiều cao khung → thu không giúp)
+      var z = sh > H + 8 ? Math.max(0.6, Math.floor(H / sh * 1000) / 1000) : 0.92;
+      for (var k = 0; k < 5; k++) {
+        si.style.zoom = String(z); si.style.height = (100 / z).toFixed(2) + "%";
+        sh = st.scrollHeight; var con = sh > H + 4, dd = de(), xau = Math.max(0, sh - H) + (dd ? 30 : 0);
+        if (xau < tot.xau) tot = { z: z, xau: xau };
+        if ((!con && !dd) || z <= 0.6) break;
+        z = Math.max(0.6, Math.floor(z * (con ? H / sh : 0.92) * 1000) / 1000);
+      }
+      if (tot.z === 1) { si.style.zoom = ""; si.style.height = ""; } else { si.style.zoom = String(tot.z); si.style.height = (100 / tot.z).toFixed(2) + "%"; }
+    }
+    function later() { if (!raf) raf = requestAnimationFrame(run); }
+    later(); setTimeout(later, 350); setTimeout(later, 1000);
+    if (NGANG && NGANG.addEventListener) { NGANG.addEventListener("change", later); var off = function () { NGANG.removeEventListener("change", later); }; var w = inst && inst.destroy; if (inst) inst.destroy = function () { off(); if (w) return w.apply(this, arguments); }; }
+    window.addEventListener("resize", function rs() { if (!si.isConnected) return window.removeEventListener("resize", rs); later(); });
+  }
+  function nhacXoay() {
+    if (S.xoayNhac || document.querySelector(".xoay-doc")) return; S.xoayNhac = true;
+    var b = el("div.xoay-doc", { role: "status" }, el("span", "📱 Con xoay dọc máy cho dễ làm nhé"), el("button", { type: "button", "aria-label": "Đóng", on: { click: function () { b.remove(); } } }, "OK"));
+    document.body.appendChild(b); setTimeout(function () { if (b.isConnected) b.remove(); }, 4500);
   }
   function next() {
     var n = S.test.questions.length;
@@ -973,8 +1024,9 @@
         var row = e.currentTarget.parentNode; UI.clear(row);
         row.classList.add("ask-submit");
         row.appendChild(el("p.check-sub.ask-msg", "Còn " + missing.length + " câu chưa làm, vẫn nộp?"));
-        row.appendChild(el("button.btn.review", { type: "button", on: { click: function () { go(missing[0], true); } } }, UI.icon("back"), "Làm tiếp"));
-        row.appendChild(el("button.btn.coral.big.submit", { type: "button", on: { click: function (ev) { submit.ok = true; submit(ev); } } }, UI.icon("flag"), "Vẫn nộp"));
+        /* #180 (RA-HOC-SINH #30): còn câu trống → "Làm tiếp" là nút CHÍNH (to, nổi), "Vẫn nộp" là nút phụ – bé khỏi bấm nộp luôn */
+        row.appendChild(el("button.btn.review.submit.van-nop", { type: "button", on: { click: function (ev) { submit.ok = true; submit(ev); } } }, UI.icon("flag"), "Vẫn nộp"));
+        row.appendChild(el("button.btn.primary.big.lam-tiep", { type: "button", on: { click: function () { go(missing[0], true); } } }, UI.icon("back"), "Làm tiếp"));
         return;
       }
       e.currentTarget.disabled = true;
@@ -1384,7 +1436,35 @@
     if (inApp() && SS.getItem("apptest.inapp.ok") !== "1") return showInApp();
     start();
   }
-  window.addEventListener("beforeunload", function () { if (curQid && qShownAt != null) { S.times[curQid] = (S.times[curQid] || 0) + Math.max(0, Date.now() - qShownAt); qShownAt = Date.now(); } if (S.token) saveLocal(); });
+  window.addEventListener("beforeunload", function (e) {
+    if (curQid && qShownAt != null) { S.times[curQid] = (S.times[curQid] || 0) + Math.max(0, Date.now() - qShownAt); qShownAt = Date.now(); } if (S.token) saveLocal();
+    if (dangLam() && !ROI.ok) { e.preventDefault(); e.returnValue = ""; return ""; }   /* #180: bài chưa nộp → trình duyệt hỏi lại trước khi đóng / tải lại trang */
+  });
+  /* #180 (RA-HOC-SINH-179 #2 KẸT): vuốt ngang trên màn cảm ứng (Chrome Android / Chromebook: vuốt trái → phải = Lùi trang) hay nút Lùi
+     làm con rời bài. Vào màn làm bài → đẩy thêm MỘT bậc lịch sử (cùng địa chỉ); Lùi → bắt popstate, đẩy lại bậc đó (con vẫn ở trang)
+     và hỏi "Con muốn rời bài?" – nút chính "Ở lại làm bài"; "Rời bài" mới lùi thật. Bài đã nộp / hết giờ / chưa vào bài → Lùi như thường.
+     Cùng với touch-action: pan-y của khung chơi + overscroll-behavior-x: none (student.css, base.css). */
+  var ROI = { bac: false, ok: false };
+  function dangLam() { var c = document.body.classList; return c.contains("in-test") && !S.ended && !S.finished; }
+  function giuBac() { if (ROI.bac || !dangLam()) return; try { history.pushState({ at180: 1 }, "", location.href); ROI.bac = true; } catch (e) {} }
+  function hoiRoi() {
+    if (document.querySelector(".roi-ask")) return;
+    var o = el("div.roi-ask", { role: "dialog", "aria-modal": "true", "aria-label": "Rời bài?" });
+    function dong() { o.remove(); }
+    o.appendChild(el("div.wait-card.roi-card", UI.mascot("happy", "bob"), el("h1", "Con muốn rời bài?"), el("p.check-sub", "Bài chưa nộp. Con ở lại làm tiếp nhé!"),
+      el("div.row-btns",
+        el("button.btn.review.roi-di", { type: "button", on: { click: function () { dong(); ROI.ok = true; ROI.bac = false; history.back(); } } }, "Rời bài"),
+        el("button.btn.primary.big.roi-o", { type: "button", on: { click: dong } }, UI.icon("play"), "Ở lại làm bài"))));
+    document.body.appendChild(o);
+    var f = o.querySelector(".roi-o"); if (f && f.focus) f.focus();
+  }
+  window.addEventListener("popstate", function () {
+    if (!ROI.bac) return;
+    ROI.bac = false;
+    if (dangLam()) { giuBac(); hoiRoi(); }
+    else { ROI.ok = true; history.back(); }   // đã nộp / hết giờ: bậc thêm không giữ ai lại – lùi tiếp như con muốn
+  });
+  if (window.MutationObserver) new MutationObserver(function () { if (dangLam()) giuBac(); else { var a = document.querySelector(".roi-ask"); if (a) a.remove(); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   window.StudentApp = { state: S, serverNow: serverNow };   // để kiểm thử đọc trạng thái
   boot();
 })();

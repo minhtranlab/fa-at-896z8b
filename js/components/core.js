@@ -87,6 +87,8 @@
       s.node.classList.add("pp-drop"); s.node.dataset.slot = s.id;
       if (!cfg.readOnly) s.node.addEventListener("click", function (e) {
         if (e.target.closest(".chip")) return;
+        var vu = self.vuaDat();   /* #180: vừa chạm thẻ (thẻ tự bay vào ô kế tiếp) rồi chạm ô trống khác → thẻ chuyển sang ô đó */
+        if (vu && self.where[vu] && self.inSlot(s.id).length < self.cap(s.id)) { self.vua = null; self.fly(vu, function () { self.move(vu, s.id); }); self.refresh(); if (self.cfg.onChange) self.cfg.onChange(); return; }
         if (self.sel) self.place(self.sel, s.id);
       });
     });
@@ -261,12 +263,23 @@
     chip.addEventListener("click", function (e) { if (e.detail === 0) self.tap(id); }); // bàn phím (Enter/Space)
     function dropAt(x, y, rect) { return self.dropAt(x, y, rect); }
   };
+  /* #180 (RA-HOC-SINH-179 #3): bé hay "chạm thẻ rồi chạm ô muốn đặt". Chạm thẻ → thẻ bay vào ô kế tiếp (như cũ) và được nhớ 3 giây là "vừa đặt":
+     chạm tiếp đúng ô đó → GIỮ (không gỡ) · chạm ô khác (trống hoặc có thẻ) → thẻ vừa đặt sang ô đó (thẻ ở ô kia đổi chỗ). Quá 3 giây / thao tác khác → như cũ. */
+  PickPlace.VUA_MS = 3000;
+  PickPlace.prototype.vuaDat = function () { var v = this.vua; return v && Date.now() - v.t < PickPlace.VUA_MS ? v.id : null; };
   PickPlace.prototype.tap = function (id, ev) {
     var w = this.where[id], self = this;
     if (this.cfg.tapFill) {   // #48 (D54): chạm là đi – không chọn, không chạm–chạm
       this.select(null);
+      var vu = this.vuaDat(); this.vua = null;
+      if (w && vu === id) return;   // #180: chạm lại đúng ô thẻ vừa bay vào → giữ
+      if (w && vu && this.where[vu] && vu !== id) {   // #180: chạm ô có thẻ khác → thẻ vừa đặt vào ô này, thẻ kia sang ô cũ của nó
+        var a = this.where[vu]; this.fly(vu, function () { self.move(id, a); self.move(vu, w); });
+        this.refresh(); if (this.cfg.onChange) this.cfg.onChange(); return;
+      }
       var to = w ? null : this.nextEmpty();
       if (!w && !to) return;
+      if (!w) this.vua = { id: id, t: Date.now() };
       this.fly(id, function () { self.move(id, to); });
       this.refresh();
       if (this.cfg.onChange) this.cfg.onChange();

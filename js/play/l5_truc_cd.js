@@ -20,9 +20,11 @@
       var tronGio = Math.abs(tDen / 60 - Math.round(tDen / 60)) < 1e-9;
       var BUOC = tronGio ? 60 : 10, MAX = Math.round((+P.gioMax || 5) * 60);
       K.el("rect", { x: 0, y: 0, width: 600, height: 300, fill: "--p-paper", "data-bg": "1" }, svg);
+      /* #180 (RA-HOC-SINH-179 #16): chữ trên trục to hơn (số 15 → 24, nhãn 16 → 22) – trước ~7 px trên trang duyệt iPad, ~8 px ở đt */
+      var FS = 24, FN = 22;
       var g = K.el("g", {}, svg), m = '<line class="cd-line" x1="' + x0 + '" y1="170" x2="' + x1 + '" y2="170" stroke-width="5"/>';
-      for (var v = 0; v <= L + 1e-9; v += +P.buoc) m += '<line class="cd-line" x1="' + (x0 + v * k).toFixed(1) + '" y1="160" x2="' + (x0 + v * k).toFixed(1) + '" y2="180" stroke-width="3"/><text class="cd-ink" font-size="15" font-weight="800" text-anchor="middle" x="' + (x0 + v * k).toFixed(1) + '" y="202">' + v + "</text>";
-      (P.nhan || []).forEach(function (n) { m += '<text class="cd-ink" font-size="16" font-weight="800" text-anchor="middle" x="' + (x0 + n[0] * k).toFixed(1) + '" y="228">' + n[1] + "</text>"; });
+      for (var v = 0; v <= L + 1e-9; v += +P.buoc) m += '<line class="cd-line" x1="' + (x0 + v * k).toFixed(1) + '" y1="160" x2="' + (x0 + v * k).toFixed(1) + '" y2="180" stroke-width="3"/><text class="cd-ink" font-size="' + FS + '" font-weight="800" text-anchor="middle" x="' + (x0 + v * k).toFixed(1) + '" y="206">' + v + "</text>";
+      (P.nhan || []).forEach(function (n) { m += '<text class="cd-ink" font-size="' + FN + '" font-weight="800" text-anchor="middle" x="' + (x0 + n[0] * k).toFixed(1) + '" y="236">' + n[1] + "</text>"; });
       g.innerHTML = m;
       var vet = K.el("g", {}, svg);
       var xs = xe.map(function (x) { var n = K.el("g", {}, svg); n.innerHTML = '<rect x="-26" y="-20" width="52" height="22" rx="6" fill="' + (x.mau || "#FCB515") + '" stroke="#361D46" stroke-width="3"/><circle cx="-14" cy="5" r="7" fill="#361D46"/><circle cx="14" cy="5" r="7" fill="#361D46"/>'; return n; });

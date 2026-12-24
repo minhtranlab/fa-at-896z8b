@@ -141,7 +141,7 @@
       el("circle", { cx: 384, cy: by + 92, r: 7, fill: "#fff8c8", stroke: "#B88A14", "stroke-width": 2 }, bus);
       /* nút cửa (chạm → bước kế tiếp) */
       var door = el("g", { "class": "xb-door", role: "button", "aria-label": "Mở cửa", transform: "translate(359 " + (by + 64) + ")" }, bus);
-      el("circle", { r: 26, fill: "transparent", "class": "pl-hit" }, door);
+      el("circle", { r: 40, fill: "transparent", "class": "pl-hit" }, door);   // #180 (RA-HOC-SINH-179 #21): vùng chạm nút cửa rộng hơn (đt dọc ≥ 40 px, trước 23–27 px)
       var doorC = el("g", {}, door);
       el("circle", { r: 18, fill: "#2F6FD6", stroke: "#fff", "stroke-width": 3 }, doorC);
       el("path", { d: "M-3 -7 L-10 0 L-3 7 M3 -7 L10 0 L3 7", stroke: "#fff", "stroke-width": 3, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, doorC);

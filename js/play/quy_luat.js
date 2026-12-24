@@ -92,6 +92,10 @@
       }
     }
     hooks.sort(function (a, b) { return a.at - b.at; });
+    /* #180 (RA-HOC-SINH-179 #3): bé "chạm vật rồi chạm ô muốn đặt" – vật vừa chạm-đặt nhớ 3 giây: chạm ô trống khác → vật chuyển sang ô đó */
+    var vua = null;
+    function vuaDat() { return vua && Date.now() - vua.t < 3000 && vua.c.hook && !vua.c.gone ? vua.c : null; }
+    hooks.forEach(function (o) { o.ring.style.pointerEvents = "all"; o.ring.addEventListener("click", function () { var v = vuaDat(); vua = null; if (v && !o.fruit) hang(o, v); }); });
     /* khay */
     if (PT) el("rect", { x: 24, y: TRY - 60, width: 552, height: 120, rx: 24, fill: "#F4E2C6", stroke: "#D9B98A", "stroke-width": 3, "data-bg": 1 }, svg);
     else el("rect", { x: 130, y: 286, width: 640, height: 120, rx: 24, fill: "#F4E2C6", stroke: "#D9B98A", "stroke-width": 3, "data-bg": 1 }, svg);
@@ -111,7 +115,7 @@
           hooks.forEach(function (o) { var d = Math.hypot(p.x - o.x, p.y - o.y); if (d < bd) { bd = d; best = o; } });
           if (best) hang(best, c); else home(c);
         },
-        tap: function () { var o = hooks.filter(function (x) { return !x.fruit; })[0]; if (!o) return; hang(o, spawn(k, tx, TRY)); K.pop(gi); }
+        tap: function () { var o = hooks.filter(function (x) { return !x.fruit; })[0]; if (!o) return; var c = spawn(k, tx, TRY); hang(o, c); K.pop(gi); vua = { c: c, t: Date.now() }; }
       });
       return t;
     });
@@ -128,7 +132,11 @@
           hooks.forEach(function (o) { var d = Math.hypot(p.x - o.x, p.y - o.y); if (d < bd) { bd = d; best = o; } });
           if (best) hang(best, c); else home(c);
         },
-        tap: function () { if (c.hook) { c.hook.fruit = null; c.hook = null; } home(c); }
+        tap: function () {
+          var v = vuaDat(); vua = null;
+          if (v === c) return;   /* #180: chạm vật rồi chạm đúng ô nó vừa treo → giữ (trước: bị gỡ về khay) */
+          if (v && c.hook) { hang(c.hook, v); return; }   // chạm ô đang treo vật khác → vật vừa đặt treo vào ô đó (vật cũ về khay)
+          if (c.hook) { c.hook.fruit = null; c.hook = null; } home(c); }
       });
       return c;
     }

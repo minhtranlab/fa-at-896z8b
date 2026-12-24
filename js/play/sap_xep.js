@@ -66,12 +66,24 @@
             slotOf[i] = k; spin = 12; sync();
           },
           tap: function () {
-            if (slotOf[i] != null) delete slotOf[i];
-            else { var k = nextEmpty(); if (k < 0) return; slotOf[i] = k; spin = 12; }
+            var v = vuaDat(); vua = null;
+            if (slotOf[i] != null) {
+              if (v === i) return;   /* #180: chạm thẻ rồi chạm đúng ô nó vừa vào → giữ (trước: bị gỡ ra) */
+              if (v != null && slotOf[v] != null) { var a = slotOf[v]; slotOf[v] = slotOf[i]; slotOf[i] = a; spin = 12; return sync(); }   // chạm ô có thẻ khác → thẻ vừa đặt vào ô này, đổi chỗ
+              delete slotOf[i];
+            }
+            else { var k = nextEmpty(); if (k < 0) return; slotOf[i] = k; spin = 12; vua = { i: i, t: Date.now() }; }
             sync();
           }
         });
         return o;
+      });
+      /* #180 (RA-HOC-SINH-179 #3): thẻ vừa chạm-đặt nhớ 3 giây – chạm ô trống khác → thẻ sang ô đó; chạm lại ô của nó → giữ */
+      var vua = null;
+      function vuaDat() { return vua && Date.now() - vua.t < 3000 && slotOf[vua.i] != null ? vua.i : null; }
+      boxes.forEach(function (b, k) {
+        b.setAttribute("fill", "transparent"); b.style.pointerEvents = "all";
+        b.addEventListener("click", function () { var v = vuaDat(); vua = null; if (v == null) return; var used = Object.keys(slotOf).some(function (t) { return slotOf[t] === k; }); if (used) return; slotOf[v] = k; spin = 12; sync(); });
       });
       function nextEmpty() { var used = Object.keys(slotOf).map(function (t) { return slotOf[t]; }); for (var k = 0; k < n; k++) if (used.indexOf(k) < 0) return k; return -1; }
       function value() { var v = sx.map(function () { return ""; }); Object.keys(slotOf).forEach(function (t) { v[slotOf[t]] = items[t].id; }); return v; }

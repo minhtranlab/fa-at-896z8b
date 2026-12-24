@@ -24,7 +24,7 @@
       '<rect class="ct-tray" x="-46" y="-17" width="92" height="34" rx="11"/>' +
       '<ellipse class="k-corald" cx="-21" cy="-1" rx="20" ry="11"/><ellipse class="k-coral" cx="-21" cy="-4" rx="17" ry="8"/><ellipse class="k-paper" cx="-25" cy="-6" rx="6" ry="2.5" opacity=".7"/>' +
       '<rect class="ct-tag" x="2" y="-12" width="40" height="24" rx="7"/>' +
-      '<text class="pl-txt ct-lab" x="22" y="6" font-size="14" font-weight="800" text-anchor="middle">' + esc(label) + "</text>";
+      '<text class="pl-txt ct-lab" x="22" y="6" font-size="17" font-weight="800" text-anchor="middle">' + esc(label) + "</text>";
   }
   var CSS =
     ".play-copy-tray .ct-tray{fill:var(--p-pan);stroke:var(--p-pan-d);stroke-width:2}" +

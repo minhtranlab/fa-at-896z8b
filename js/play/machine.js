@@ -45,13 +45,13 @@
       [[IN, "số đưa vào", "o-vao"], [OUT, "số ra", "o-ra"]].forEach(function (a) {
         /* #48 (D54, cô Nhung): câu 19 cho sẵn số ra (`out`) → hiện "60" trong ô "số ra" NGAY TỪ ĐẦU (trước chỉ hiện khi thẻ chạy tới) */
         var given = a[2] === "o-ra" && out != null ? T(a[0], BY + 10, out, 30, "mc-ink mc-out") : "";
-        m += '<g data-ov="' + a[2] + '"><rect class="mc-slot" x="' + (a[0] - 40) + '" y="' + (BY - 35) + '" width="80" height="70" rx="14"/>' + T(a[0], BY - 46, a[1], 17, "mc-dim") + given + "</g>";
+        m += '<g data-ov="' + a[2] + '"><rect class="mc-slot" x="' + (a[0] - 40) + '" y="' + (BY - 35) + '" width="80" height="70" rx="14"/>' + T(a[0], BY - 46, a[1], 20, "mc-dim") + given + "</g>";
       });
       [["coral", "corald"], ["green", "greend"]].slice(0, ops.length).forEach(function (c, k) {
         var x = MX[k], op = ops[k];
         m += '<line class="s-' + c[1] + '" x1="' + x + '" y1="62" x2="' + x + '" y2="70" stroke-width="6" stroke-linecap="round"/>' +
           '<g data-ov="bien' + k + '"><rect class="k-' + c[0] + ' s-white" stroke-width="4" x="' + (x - 80) + '" y="4" width="160" height="58" rx="14"/>' +
-          T(x, 27, "Máy", 16, "mc-w") + T(x, 53, op, 22, "mc-w mc-op") + "</g>" +
+          T(x, 27, "Máy", 19, "mc-w") + T(x, 53, op, 22, "mc-w mc-op") + "</g>" +
           '<path class="mc-beam mc-beam' + k + '" d="M' + (x - 24) + " 160 L" + (x + 24) + " 160 L" + (x + 40) + " " + (BT - 2) + " L" + (x - 40) + " " + (BT - 2) + ' Z"/>' +
           '<g data-ov="may' + k + '"><rect class="k-' + c[0] + " s-" + c[1] + '" stroke-width="5" x="' + (x - 62) + '" y="70" width="124" height="80" rx="16"/>' +
           '<path class="k-' + c[1] + '" d="M' + (x - 34) + " 148 H" + (x + 34) + " L" + (x + 24) + " 160 H" + (x - 24) + ' Z"/>' +   // miệng máy (nhìn xuống băng)
@@ -65,7 +65,7 @@
       /* chữ phép tính dài ("tăng 12 đơn vị") → thu cỡ chữ cho nằm trọn trong biển (đo lại khi phông đã nạp) */
       function fit() { Array.prototype.forEach.call(bg.querySelectorAll(".mc-op"), function (t) {
         var fs = 22; t.setAttribute("font-size", fs);
-        try { while (fs > 14 && t.getComputedTextLength() > 140) { fs -= 1; t.setAttribute("font-size", fs); } } catch (e) {}
+        try { while (fs > 17 && t.getComputedTextLength() > 150) { fs -= 1; t.setAttribute("font-size", fs); } } catch (e) {}
       }); }
       fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       var card = el("g", { "class": "mc-card" }, svg);

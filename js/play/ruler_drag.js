@@ -8,12 +8,16 @@
    · ↻: thước trượt về chỗ đầu. */
 (function () {
   "use strict";
+  /* #180 (RA-HOC-SINH-179 #10): đt dọc – khung hẹp hơn (500 × 300 thay 600 × 330) nên cả cảnh to thêm ~20 % (1 mm ≈ 2,9 px thay 2,3 px),
+     số trên thước 22 thay 15 (≈ 16 px trên màn). Vẫn KHÔNG kính lúp (Minh 12/12 15:39). Máy rộng giữ nguyên. */
+  function doc() { return !!(window.matchMedia && matchMedia("(orientation: portrait) and (max-width: 700px)").matches); }
   Play.register("ruler_drag", {
     W: 600, H: 330,
+    size: function () { return doc() ? { W: 500, H: 300 } : { W: 600, H: 330 }; },
     build: function (K) {
-      var P = K.play, svg = K.svg, el = K.el, u = 4, CM = 10;
-      var L = Math.max(20, Math.min(100, +P.objectMm || 65)) * u, PL = Math.round(Math.max(110, (600 - L) / 2 - 20)), PY = 140, PH = 22;
-      el("rect", { x: 0, y: 0, width: 600, height: 330, fill: "--p-paper", "data-bg": 1 }, svg);
+      var P = K.play, svg = K.svg, el = K.el, u = 4, CM = 10, SW = K.W || 600, SH = K.H || 330, HEP = SW < 600;
+      var L = Math.max(20, Math.min(100, +P.objectMm || 65)) * u, PL = Math.round(Math.max(HEP ? 40 : 110, (SW - L) / 2 - 20)), PY = HEP ? 120 : 140, PH = 22;
+      el("rect", { x: 0, y: 0, width: SW, height: SH, fill: "--p-paper", "data-bg": 1 }, svg);
       /* bút chì: tẩy + đai + thân + gỗ + ngòi (dài đúng objectMm) */
       var pen = el("g", { "data-ov": "but-chi" }, svg), body = L - 24;
       el("rect", { x: PL, y: PY, width: body, height: PH, fill: "--p-pencil" }, pen);
@@ -28,13 +32,13 @@
       for (var i = 0; i <= CM * 10; i++) {
         var len = i % 10 === 0 ? 24 : i % 5 === 0 ? 16 : 10;
         el("line", { x1: 20 + i * u, y1: 0, x2: 20 + i * u, y2: len, stroke: "--p-ink", "stroke-width": i % 10 === 0 ? 2.2 : 1.3 }, rv);
-        if (i % 10 === 0) K.text(rv, 20 + i * u, 40, String(i / 10), { "font-size": 15 });
+        if (i % 10 === 0) K.text(rv, 20 + i * u, HEP ? 43 : 40, String(i / 10), { "font-size": HEP ? 24 : 15 });
       }
-      K.text(rv, RW - 14, 40, "cm", { "font-size": 11, fill: "--p-ruler-t" });
+      K.text(rv, RW - 14, 40, "cm", { "font-size": HEP ? 17 : 11, fill: "--p-ruler-t" });
       el("rect", { x: 0, y: -14, width: RW, height: RH + 22, fill: "transparent", "class": "pl-hit" }, r);   // vùng chạm cao hơn thước (đt dọc)
-      var HOME = { x: 60, y: 250 }, rp = { x: HOME.x, y: HOME.y }, tg = null, g0 = null, dragging = false;
+      var HOME = HEP ? { x: 18, y: 226 } : { x: 60, y: 250 }, rp = { x: HOME.x, y: HOME.y }, tg = null, g0 = null, dragging = false;
       function place() { r.setAttribute("transform", "translate(" + rp.x.toFixed(1) + " " + rp.y.toFixed(1) + ")"); }
-      function clamp(p) { p.x = Math.max(-(RW - 80), Math.min(600 - 80, p.x)); p.y = Math.max(0, Math.min(330 - RH, p.y)); return p; }
+      function clamp(p) { p.x = Math.max(-(RW - 80), Math.min(SW - 80, p.x)); p.y = Math.max(0, Math.min(SH - RH, p.y)); return p; }
       function snapOf(p) {   // gần bút chì → hít: sát dưới bút, vạch cm gần nhất thẳng đầu trái bút
         var q = { x: p.x, y: p.y };
         if (q.y > PY - 40 && q.y < PY + 110) {
