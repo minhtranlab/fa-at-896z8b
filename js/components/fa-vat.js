@@ -39,6 +39,15 @@
       e("path", { d: "M21 -14 Q32 -15 33 -9 Q27 -5 20 -7Z", fill: "#F28C38", stroke: "#B9551A", "stroke-width": 1.5, "stroke-linejoin": "round" }, g);
       e("circle", { cx: 13, cy: -15, r: 2.8, fill: "#361D46" }, g);
       e("path", { d: "M-17 6 Q-8 18 4 11 Q-2 4 -17 6Z", fill: "#EBD9A4", stroke: "#B89A55", "stroke-width": 2 }, g);
+    },
+    /* #183 (đề V1 TTH cuối kỳ câu 1): con cá, ngôi sao – cùng kiểu (nền sáng, nét đậm cùng tông, ±30) */
+    ca: function (e, g) {
+      e("path", { d: "M-27 0 Q-10 -19 12 -10 L27 -20 L24 0 L27 20 L12 10 Q-10 19 -27 0Z", fill: "#FFB26B", stroke: "#C4672C", "stroke-width": 3, "stroke-linejoin": "round" }, g);
+      e("path", { d: "M-4 -12 Q2 0 -4 12", stroke: "#C4672C", "stroke-width": 2.4, fill: "none" }, g);
+      e("circle", { cx: -15, cy: -3, r: 3, fill: "#361D46" }, g);
+    },
+    sao: function (e, g) {
+      e("path", { d: "M0 -27 L8 -9 L27 -8 L13 5 L17 24 L0 14 L-17 24 L-13 5 L-27 -8 L-8 -9Z", fill: "#FFD95A", stroke: "#C98E0A", "stroke-width": 3, "stroke-linejoin": "round" }, g);
     }
   };
   function bo(K, g) { return function (t, a) { return K.el(t, a, g); }; }

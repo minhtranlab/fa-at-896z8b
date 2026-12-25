@@ -471,6 +471,16 @@
   function nua(m) { return !!(m && m.correct === false && m.points > 0); }
   function scoreOf(s, rs) { return rs && rs.pointsMode && s.score != null ? s.score : (s.correct || 0); }   // đề lớp 3: số câu đúng như cũ
   function maxOf(rs, n) { return rs && rs.pointsMode && rs.maxScore != null ? rs.maxScore : n; }
+  /* #183 (đề V1 GA11): câu có loaiDiem "vua_suc" / "thu_thach" → điểm VỪA SỨC + điểm THỬ THÁCH (mỗi câu 1 điểm, đúng / sai).
+     Tính ở màn cô từ đúng / sai từng câu (studentResult.answers / roomStatus.marks) + loaiDiem của câu (getTest) – Code.gs giữ nguyên 4.18.
+     dung: mảng true / false / null theo thứ tự đề. Đề không có loaiDiem → null (màn như cũ). */
+  function vsTt(qs, dung) {
+    if (!qs || !qs.some(function (q) { return q && q.loaiDiem; })) return null;
+    var o = { vs: [0, 0], tt: [0, 0] };
+    qs.forEach(function (q, i) { var k = q.loaiDiem === "thu_thach" ? "tt" : "vs"; o[k][1]++; if (dung[i] === true) o[k][0]++; });
+    return o;
+  }
+  function vsTtChu(o) { return o ? "Vừa sức " + o.vs[0] + "/" + o.vs[1] + (o.tt[1] ? " · Thử thách " + o.tt[0] + "/" + o.tt[1] : "") : ""; }
   function showClass(cid) {
     var head = el("div"), left = el("section", el("h2", "Học sinh"), el("p.loading", "Đang tải…")), right = el("section", el("h2", "Bài đã thi"), el("p.loading", "Đang tải…"));
     var QL = window.QuanLy && QuanLy.isBoss(G.user) ? QuanLy : null, mg = el("div.qmount");   // #49 (D55): admin + thầy phụ trách – thêm học sinh, mật khẩu
@@ -1233,17 +1243,20 @@
       box.appendChild(el("div.sess", el("div", el("span.lbl", "Đề"), el("b", shortTitle(rs.testTitle))), el("div", el("span.lbl", "Ngày"), el("b", ddmm(st) + " · " + hhmm(st) + (rs.endedAt ? "–" + hhmm(rs.endedAt) : ""))),
         el("div", el("span.lbl", "Đã làm"), el("b", took.length + "/" + rs.students.length)), el("div", el("span.lbl", "Trung bình"), el("b", avg.toFixed(1).replace(".", ","), el("small", "/" + diem(mx)))),
         el("div.sp"), pdfA, csvB, el("a.gb.primary.big", { href: "#/chua/" + code }, ic("play"), "Chữa bài chung"), BC_ON && took.length ? bcClassButton(code) : null));   // #88: Xuất cả lớp
-      var tb = el("tbody"), slots = {};
+      var tb = el("tbody"), slots = {}, vsO = {};   // #183: vsO = ô điểm từng bạn (thêm dòng "Vừa sức · Thử thách" khi đề V1)
       rs.students.forEach(function (s) {
         var joined = s.joined || s.answered, nr = s.notReached != null ? s.notReached : n - (s.answered || 0);
         var stt = !joined ? el("span.mut", "vắng") : s.submitted ? el("span.st.nop", "Đã nộp") : el("span.pill.late", "chưa làm tới " + nr + " câu");
         if (moDang(s)) stt = moNhan(s, rs);   // #166
         var tdSt = slots[s.id] = el("td.bcst-td", stt, " ", moNut(code, rs, s, lamLai));
         tb.appendChild(el("tr", el("td", el("a.ten", { href: "#/bai/" + code + "/" + s.id }, s.name)), tdSt, el("td", joined ? dotsOf(s.marks) : ""),
-          el("td.r", joined ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(mx))] : el("span.mut", "–")), el("td.r.mut", joined ? mins(s.timeMs) : "–"),
+          (vsO[s.id] = el("td.r", joined ? [el("span.big", diem(scoreOf(s, rs))), el("span.mut", "/" + diem(mx))] : el("span.mut", "–"))), el("td.r.mut", joined ? mins(s.timeMs) : "–"),
           el("td.r", joined ? [el("a.lnk", { href: "#/bai/" + code + "/" + s.id }, "Xem bài"), BC_ON ? bcLink(code, s.id, ".ml") : null] : canAssign() ? el("a.lnk", { href: "#/lop/" + rs.classId + "/nha?ban=" + s.id }, "Giao bài về nhà") : null)));   // #88: + Báo cáo
       });
       if (BC_ON && took.length) bcChips(code, slots);   // #88: chip "Đã lưu nhận xét"
+      getTest(rs.testId).then(function (tt) {   // #183: đề V1 → dưới điểm thêm "Vừa sức x/y · Thử thách x/y"
+        rs.students.forEach(function (s) { var v = (s.joined || s.answered) && vsTt(tt.questions, (s.marks || []).map(function (m) { return m ? m.correct : null; })); if (v && vsO[s.id]) vsO[s.id].appendChild(el("div.vstt-o.mut", vsTtChu(v))); });
+      }, function () {});
       var side = el("aside.side", el("h2", "Câu cần xem lại"));
       if (stats) {
         var ol = el("ol.worst"), tk = Math.max(1, stats.nTaken || 1), Sx = {}; stats.questions.forEach(function (q) { Sx[q.qid] = q; });
@@ -1272,6 +1285,7 @@
         UI.clear(box);
         box.appendChild(el("div.sess", el("div", el("span.lbl", "Học sinh"), el("b", res.student.name)), el("div", el("span.lbl", "Điểm"), el("b", diem(res.score), el("small", "/" + diem(res.maxScore)))),
           el("div", el("span.lbl", "Thời gian"), el("b", mins(res.timeUsedMs || res.answers.reduce(function (x, a) { return x + (a.timeMs || 0); }, 0) || null))), el("div", el("span.lbl", "Nộp"), el("b", res.submitted ? (res.finishReason === "time" ? "hết giờ" : "tự nộp") : res.joined ? "chưa nộp" : "vắng")),
+          (function () { var v = vsTt(t.questions, t.questions.map(function (q) { var an = res.answers.filter(function (x) { return x.qid === q.id; })[0]; return an ? an.correct : null; })); return v ? el("div.vstt", el("span.lbl", "Điểm V1"), el("b", vsTtChu(v))) : null; })(),   // #183
           nr > 0 && res.joined ? el("div", el("span.lbl", "Chưa làm tới"), el("b", nr + " câu")) : null, res.mode === "home" ? el("span.pill.home", "làm ở nhà") : null,
           el("div.sp"), BC_ON && (res.joined || res.nAnswered) ? when410(el("a.gb.bcnut", { href: "#/bao-cao/" + code + "/" + sid }, ic("pdf"), "Báo cáo")) : null));   // #88   // #62 (M26): bỏ "Bạn trước / Bạn sau" – đang xem bạn nào thì chỉ bạn đó
         if (res.lichSuMo && res.lichSuMo.length) box.appendChild(el("div.lichsumo", el("b", "Đã mở lại " + res.lichSuMo.length + " lần"), res.lichSuMo.map(function (m) {   // #166
