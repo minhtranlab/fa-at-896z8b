@@ -53,3 +53,27 @@ body.ga-mo { overflow: hidden; }
   .gaxem-nut { margin-left: auto; }
   .gaxem-than { padding: 8px 4px; }
 }
+
+/* #184 – tab theo loại file: Giáo án · Giáo án tóm tắt · Slide · Phiếu in · Đáp án phiếu · Đề kiểm tra */
+.ga-tabs { position: relative; display: flex; gap: 4px; margin: 12px 0 0; border-bottom: 2px solid var(--gv-ink); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ga-tabs::-webkit-scrollbar { display: none; }
+.ga-tab { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 48px; padding: 8px 16px; border: 1.5px solid transparent; border-bottom: 0;
+  border-radius: 10px 10px 0 0; background: transparent; color: var(--gv-muted); font: 700 16px var(--f-gv); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.ga-tab small { font: 700 12px var(--f-gv); padding: 1px 7px; border-radius: 99px; background: var(--gv-rule); color: var(--gv-ink); }
+.ga-tab:hover { color: var(--gv-ink); }
+.ga-tab.on { background: var(--gv-card); color: var(--gv-ink); border-color: var(--gv-ink); margin-bottom: -2px; padding-bottom: 10px; }
+.ga-tab.on small { background: var(--gv-accent); color: #fff; }
+.ga-tab:focus-visible { outline: 3px solid var(--gv-accent); outline-offset: -3px; }
+.ga-tabdau { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 12px 0 0; color: var(--gv-muted); font-size: 15px; }
+.ga-tabdau > span:first-child { font-weight: 700; color: var(--gv-ink); }
+.ga-ghi { color: var(--gv-muted); font-size: 14.5px; }
+.ga-taitab { margin-left: auto; min-height: 44px; padding: 6px 16px; font-size: 15px; flex-direction: column; gap: 0; line-height: 1.15; }
+.ga-taitab small { font-weight: 600; font-size: 12px; opacity: .8; }
+.ga-tabnoi .ga-ds { margin-top: 10px; }
+.ga-nut .ga-tai1 { min-width: 64px; }
+@media (max-width: 760px) {
+  .ga-tab { padding: 8px 12px; font-size: 15px; }
+  .ga-taitab { margin-left: 0; width: 100%; }
+  .ga-ten { flex-direction: row; gap: 10px; }
+  .ga-nut .ga-tai1 { flex: 0 0 auto; }
+}
