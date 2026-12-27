@@ -5,7 +5,12 @@
    "Đã đi: … giờ … phút". Xe dừng ở đầu trục; hai xe chạm nhau thì cùng dừng. Không lưu, không chấm. ↻: về lúc xuất phát.
    #178 (RA-DOC-LAP-177 dòng 3, Brain chốt 178-1): trong lúc làm bài KHÔNG có nút ◀ ▶ và KHÔNG hiện "Đã đi" (bấm cho xe chạy là đọc ra đáp số) –
    chỉ trục tĩnh + xe ở chỗ xuất phát. Nút và đồng hồ hiện SAU KHI nộp / kiểm tra: api.played() (sau Xong), màn xem lại bài đã nộp (body.s-review), nút "Kiểm tra" của trang duyệt (.dk-check),
-   hoặc play.chay === true (để dành cho chế độ luyện tập). */
+   hoặc play.chay === true (để dành cho chế độ luyện tập).
+   #195 (Minh duyệt 27/12 K52-L5-a "Lộ đáp án. Xe đi chưa mượt", K52-L5-c "animation không được lộ đáp án – chỉ minh hoạ tình huống"; luật L2):
+   BỎ nút ◀ ▶ + "Đã đi" sau Kiểm tra / nộp / xem lại (bấm là đọc ra đáp số). Thay bằng hình động MINH HOẠ: xe chạy MƯỢT, lặp lại, không gắn với giờ
+   (không dừng ở mốc giờ, không vệt theo giờ, không đồng hồ): một xe → chạy từ chỗ xuất phát tới đầu trục (cuối trục luôn khác đáp số – #187);
+   hai xe → mỗi xe chỉ chạy một đoạn ngắn (≤ 30 % khoảng cách) về phía nhau rồi lặp, không bao giờ gặp nhau (chỗ gặp = đáp số). Máy giảm chuyển động: xe đứng yên.
+   play.chay === true vẫn mở chế độ bước (để dành luyện tập). */
 (function () {
   "use strict";
   var CSS = ".play-l5-truc-cd .cd-ink{fill:var(--p-ink)} .play-l5-truc-cd .cd-line{stroke:var(--p-ink)}" +
@@ -50,10 +55,20 @@
       function an(x) { [n1, n2, dh].forEach(function (n) { if (x) { n.setAttribute("display", "none"); n.setAttribute("aria-hidden", "true"); } else { n.removeAttribute("display"); n.removeAttribute("aria-hidden"); } }); }
       function bat() { if (mo) return; mo = true; an(false); ve(); }   // sau khi nộp / kiểm tra mới cho xe chạy
       an(true);
+      /* #195: hình động minh hoạ (không lộ đáp số) – xem chú thích đầu tệp */
+      var dich = xe.map(function (x) {
+        if (xe.length === 2 && xe[0].v * xe[1].v < 0) { var gap = Math.abs(xe[1].tu - xe[0].tu); return x.tu + (x.v > 0 ? 1 : -1) * gap * 0.3; }
+        if (xe.length === 2) return Math.max(0, Math.min(L, x.tu + (x.v > 0 ? 1 : -1) * L * 0.25));   // cùng chiều: hai xe chạy cùng một đoạn như nhau
+        return x.v > 0 ? L : 0;
+      }), tm = 0, CHU = 5200, NGHI = 900;
+      function veMH(dt) {
+        if (mo) return;
+        tm = (tm + dt) % (CHU + NGHI); var f = Math.min(1, tm / CHU), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+        xs.forEach(function (n, i) { var km = xe[i].tu + (dich[i] - xe[i].tu) * e; n.setAttribute("transform", "translate(" + (x0 + km * k).toFixed(1) + " " + (150 - i * 30) + ")"); n.style.opacity = tm > CHU ? Math.max(0, 1 - (tm - CHU) / NGHI * 1.6).toFixed(2) : "1"; });
+      }
+      if (!K.reduced && !P.chay) K.frame(veMH);
       if (P.chay === true) bat();
-      K.later(function () { if (document.body.classList.contains("s-review")) bat(); }, 0);
-      K.on(document, "click", function (e) { if (e.target && e.target.closest && e.target.closest(".dk-check")) K.later(bat, 0); }, true);   // trang duyệt: bấm "Kiểm tra" = kiểm tra xong
-      return { reset: function () { t = 0; ve(); }, gio: function () { return t; }, played: function () { bat(); }, mo: function () { return mo; }, bat: bat };
+      return { reset: function () { t = 0; tm = 0; if (mo) ve(); else veMH(0); }, gio: function () { return t; }, mo: function () { return mo; }, bat: bat };
     }
   });
 })();

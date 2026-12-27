@@ -122,7 +122,11 @@
 .pl-next { animation: pl-next 1s ease-in-out infinite; }
 @keyframes pl-pop { 50% { transform: scale(1.18); } }
 .pl-pop { animation: pl-pop .3s ease-out; transform-box: fill-box; transform-origin: center; }
-@media (prefers-reduced-motion: reduce) { .pl-cue, .pl-wig, .pl-next, .pl-pop, .play-l1 .dcell.active { animation: none; } }
+/* #195 (luật L1): K.goiY – vật bấm được rung nhẹ lặp lại tới cú chạm đầu tiên (thay dòng chữ "Con chạm… / bấm vào…") */
+@keyframes pl-goiy { 0%, 28%, 100% { transform: rotate(0); } 7% { transform: rotate(-8deg); } 14% { transform: rotate(8deg); } 21% { transform: rotate(-4deg); } }
+.pl-goiy { animation: pl-goiy 2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 70%; }
+@media (prefers-reduced-motion: reduce) { .pl-cue, .pl-wig, .pl-next, .pl-pop, .pl-goiy, .play-l1 .dcell.active { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-goiy { outline: 3px solid #FCB515; outline-offset: 2px; } }
 
 @media (orientation: landscape) and (min-height: 600px) {
   .play-l1 .l1-body { flex-direction: row; align-items: stretch; gap: clamp(16px, 3vw, 40px); }

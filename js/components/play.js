@@ -150,6 +150,9 @@
       },
       wiggle: function (node) { if (!reduced && node && node.classList) { node.classList.add("pl-wig"); hinted.push(node); } },
       shake: function (node) { K.wiggle(node); },   // tên khác của wiggle (giao kèo #58B)
+      /* #195 (Minh 27/12 luật L1: bỏ mọi dòng "Con chạm… / bấm vào…", thay bằng gợi ý hình): goiY(nodes) – vật bấm được RUNG NHẸ lặp lại
+         (lắc ~0,5 s rồi nghỉ ~1,5 s) cho tới cú chạm đầu tiên vào cảnh. Máy giảm chuyển động: viền vàng thay cho rung. */
+      goiY: function (nodes) { (Array.isArray(nodes) ? nodes : [nodes]).forEach(function (n) { if (n && n.classList) { n.classList.add("pl-goiy"); hinted.push(n); } }); },
       blink: function (node, onOff) { if (node && node.classList) node.classList.toggle("pl-next", onOff !== false); },
       pop: function (node) {
         if (!node || !node.classList || reduced) return;
@@ -184,7 +187,7 @@
         paint(m);
       });
     }
-    function unhint() { if (!hinted.length) return; hinted.splice(0).forEach(function (n) { n.classList.remove("pl-cue", "pl-wig"); }); }
+    function unhint() { if (!hinted.length) return; hinted.splice(0).forEach(function (n) { n.classList.remove("pl-cue", "pl-wig", "pl-goiy"); }); }
     on(B.box || svg, "pointerdown", unhint, true);
     function loop(t) {
       raf = 0; if (!alive) return;
@@ -714,7 +717,7 @@
       }
       cur = inst;
       if (!noScene) body.appendChild(hold); else view.classList.add("doc-noscene");
-      if (q.play && q.play.hd) body.appendChild(el("div.play-hd", q.play.hd));   // #156 luật 25: cách bấm (nếu thật cần) – 1 dòng nhỏ, mờ, ngay dưới hình
+      /* #195 (Minh 27/12 luật L1): KHÔNG còn dòng cách bấm play.hd dưới hình (trước: #156 luật 25) – vật bấm được rung nhẹ (K.goiY) thay chữ. play.hd trong dữ liệu cũ bị bỏ qua. */
       body.appendChild(K.ans); body.appendChild(K.bottom);
       if ((!html && !noScene) || def.redo) {
         var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO; tools0 = tools;
@@ -747,12 +750,23 @@
       }
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
       if (api.reset) api.reset(true);
+      goiY195(K, q);
       if (dig) dig.start();
       vuaNgang(ctx, K);
       if (!K.bottom.firstChild) K.bottom.classList.add("doc-empty");
       if (!K.ans.firstChild) K.ans.classList.add("doc-empty");
       view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { return f.call(api); } catch (e) {} };
       view.classList.add("play-ready");
+    }
+    /* #195 (Minh 27/12 luật L1): bỏ dòng chữ cách bấm → vật bấm được của máy rung nhẹ (K.goiY) tới cú chạm đầu tiên.
+       [bộ chọn, "mot" = chỉ vật đầu tiên | "tat" = mọi vật]; K03 (l2_fa_ghep): 1 quả hàng trên + 1 quả hàng dưới (Minh duyệt K03-L1). */
+    function goiY195(K, q) {
+      var M = { l2_fa_ghep: [['.l2-fa-gc[data-r="0"]', "mot"], ['.l2-fa-gc[data-r="1"]', "mot"]], l2_xe: [[".l2-xe-nut", "tat"]], l2_gap_khay: [[".l2-gk-tru, .l2-gk-cong", "tat"]],
+        l3_to_o: [[".l3-to-o", "mot"]], l3_dong: [[".l3-dong-d", "tat"]], l3_tien: [[".l3-tien-to", "mot"]], l3_nhiet: [[".l3-nh-tay", "tat"]], l3_nhiet_keo: [[".l3-nh-keo .l3-nh-do", "mot"]],
+        l3_cot: [[".l3-cot-tay", "tat"]], l2_mang: [[".l2-tui-to.kin", "mot"]], l3_bong_tha: [[".l3-bong-b.tha", "mot"]], l2_tia: [[".l2-tia-c.co .l2-tia-ech", "mot"]], l2_chia: [[".l2-chia-kho .l2-chia-v", "mot"]] };
+      var m = M[(q.play || {}).kind]; if (!m || !K.goiY) return;
+      setTimeout(function () { var host = K.host; if (!host || !host.isConnected) return;
+        m.forEach(function (x) { var ns = Array.prototype.slice.call(host.querySelectorAll(x[0])); K.goiY(x[1] === "mot" ? ns.slice(0, 1) : ns); }); }, 60);
     }
     function toLegacy(why) {
       if (dead || done === "legacy") return;
