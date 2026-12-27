@@ -351,6 +351,7 @@
   var V4 = typeof Store.savedLogin === "function";
   function logout() {
     var t = G.token; LS.removeItem("apptest.gv"); G.token = null; G.user = null; C = {};
+    try { if (window.GiaoAn && typeof GiaoAn.xoaKho === "function") GiaoAn.xoaKho(); } catch (e) {}   // #193: đăng xuất → xoá giáo án đã lưu trên máy
     if (V4) { try { if (typeof Store.logout === "function") Store.logout(t); else Store.forgetLogin(); } catch (e) {} }
     location.hash = "#/"; showLogin();
   }

@@ -13,6 +13,8 @@
 .ga-dong { display: flex; align-items: center; gap: 12px 18px; padding: 12px 14px; border-bottom: 1px solid var(--gv-rule); flex-wrap: wrap; }
 .ga-ten { flex: 1 1 320px; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
 .ga-ten b { font-size: 16.5px; line-height: 1.35; }
+.ga-san { flex: none; align-self: center; font: 700 12px var(--f-gv); color: var(--gv-ok, #1f8a4c); white-space: nowrap; }   /* #193: "có sẵn trên máy" */
+.ga-san[hidden] { display: none; }
 .ga-tuan { flex: none; min-width: 70px; font: 800 15px var(--f-gv-h); color: var(--gv-accent); }
 .ga-nut { display: flex; gap: 8px; flex-wrap: wrap; }
 .ga-nut .gb { min-height: 44px; padding: 6px 16px; font-size: 15.5px; flex-direction: column; gap: 0; line-height: 1.15; }

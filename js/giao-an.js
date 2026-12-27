@@ -5,6 +5,7 @@
    KHÔNG có giáo án nào trong web: file PDF chỉ đến từ máy chủ (Code.gs getGiaoAn) sau khi đăng nhập; máy chủ kiểm chặng (cô lớp 3A không lấy được file 1A
    dù sửa mã trong trình duyệt). Trình xem: pdf.js (vendor/pdfjs, tải khi mở lần đầu) vẽ từng trang; nút Tải về / In (mở bản gốc). Không lưu PDF trên máy
    (chỉ giữ trong bộ nhớ của trang, đóng trang là hết).
+   #193: nhớ lâu trên máy (IndexedDB, khoá id + md5) + tải trước ngầm cùng tuần / tuần kế; đăng xuất hoặc đổi người → xoá kho (GiaoAn.xoaKho).
    Dùng: GiaoAn.man(host, {token, user}) – teacher-app.js gọi ở route #/giao-an. */
 (function () {
   "use strict";
@@ -20,7 +21,133 @@
     { k: "DapAn", ten: "Đáp án phiếu", tep: "DapAnPhieu", ghi: "Đáp án của phiếu in – chỉ thầy cô xem." }];   // #188: bỏ tab "Đề kiểm tra" (Minh 27/12)
   var NHO = "apptest.giaoan.chon";   // lớp / chặng chọn lần trước (không chứa nội dung giáo án)
   var PDFJS = "vendor/pdfjs/";
-  var boNho = {};                     // id → {md5, u8} – chỉ trong trang này
+  var boNho = {};                     // id → {md5, u8} – trong trang; #193: có IndexedDB thì chỉ giữ file vừa mở, không có thì giữ như cũ
+  /* #193: KHO TRÊN MÁY (IndexedDB "apptest-giaoan"): tep {id, md5, ab, fileName} + meta {id, md5, bytes, luc}. Mở file: md5 khớp danh sách → hiện ngay,
+     không gọi máy chủ; lệch → tải lại, ghi đè. Kho > ~150 MB → bỏ file lâu không mở. Lỗi IndexedDB (Safari riêng tư…) → lùi về boNho như cũ. */
+  var Kho = (function () {
+    var TEN_DB = "apptest-giaoan", GIOI = 150e6, dbP = null, san = false, hong = false;
+    function req(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+    function hanGio(p, ms, v) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(v); }, ms); })]); }
+    function moDb() {
+      if (hong) return Promise.reject(new Error("NO_IDB"));
+      if (dbP) return dbP;
+      var p = dbP = new Promise(function (ok, no) {
+        var idb = null; try { idb = window.indexedDB; } catch (e) {}
+        if (!idb) return no(new Error("NO_IDB"));
+        var r, het = false; try { r = idb.open(TEN_DB, 1); } catch (e) { return no(e); }
+        var hen = setTimeout(function () { het = true; no(new Error("IDB_CHAM")); }, 4000);
+        r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains("tep")) d.createObjectStore("tep", { keyPath: "id" }); if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "id" }); };
+        r.onsuccess = function () {
+          clearTimeout(hen); var d = r.result; if (het) { try { d.close(); } catch (e) {} return; }
+          d.onversionchange = function () { try { d.close(); } catch (e) {} if (dbP === p) { dbP = null; san = false; } };
+          ok(d);
+        };
+        r.onerror = function () { clearTimeout(hen); no(r.error || new Error("IDB")); };
+      });
+      p.then(function () { if (dbP === p) san = true; }, function () { if (dbP === p) { dbP = null; hong = true; san = false; } });
+      return p;
+    }
+    function tatCaMeta(d) {
+      var st = d.transaction("meta", "readonly").objectStore("meta");
+      if (st.getAll) return req(st.getAll());
+      return new Promise(function (ok, no) { var a = [], r = st.openCursor(); r.onsuccess = function () { var c = r.result; if (c) { a.push(c.value); c["continue"](); } else ok(a); }; r.onerror = function () { no(r.error); }; });
+    }
+    function lay(id) {
+      return hanGio(moDb().then(function (d) {
+        var tx = d.transaction(["tep", "meta"], "readwrite"), mt = tx.objectStore("meta");
+        return Promise.all([req(tx.objectStore("tep").get(id)), req(mt.get(id))]).then(function (v) {
+          var t = v[0], m = v[1]; if (!t || !m || !t.ab) return null;
+          try { m.luc = Date.now(); mt.put(m); } catch (e) {}   // ghi lần mở gần nhất (để dọn file lâu không mở)
+          return { md5: t.md5, u8: new Uint8Array(t.ab), fileName: t.fileName };
+        });
+      }), 3000, null).catch(function () { return null; });
+    }
+    function donDep(giu, gioi) {
+      gioi = gioi || GIOI;
+      return moDb().then(function (d) {
+        return tatCaMeta(d).then(function (ms) {
+          var tong = ms.reduce(function (s, m) { return s + (m.bytes || 0); }, 0), bo = [];
+          if (tong <= gioi) return;
+          ms.sort(function (a, b) { return (a.luc || 0) - (b.luc || 0); });
+          for (var i = 0; i < ms.length && tong > gioi; i++) { if (ms[i].id === giu) continue; tong -= ms[i].bytes || 0; bo.push(ms[i].id); }
+          return new Promise(function (ok) {
+            var tx = d.transaction(["tep", "meta"], "readwrite");
+            bo.forEach(function (id) { tx.objectStore("tep")["delete"](id); tx.objectStore("meta")["delete"](id); });
+            tx.oncomplete = tx.onerror = tx.onabort = function () { ok(); };
+          });
+        });
+      });
+    }
+    function ghi(id, m) {
+      function mot() {
+        return moDb().then(function (d) {
+          return new Promise(function (ok, no) {
+            var u = m.u8, ab = u.byteOffset === 0 && u.buffer.byteLength === u.byteLength ? u.buffer : u.slice().buffer;
+            var tx = d.transaction(["tep", "meta"], "readwrite");
+            tx.objectStore("tep").put({ id: id, md5: m.md5, ab: ab, fileName: m.fileName });
+            tx.objectStore("meta").put({ id: id, md5: m.md5, bytes: u.byteLength, luc: Date.now() });
+            tx.oncomplete = function () { ok(); }; tx.onerror = tx.onabort = function () { no(tx.error || new Error("IDB")); };
+          });
+        });
+      }
+      return mot().then(function () { return donDep(id); }, function (e) {   // đầy bộ nhớ trình duyệt → dọn bớt một nửa rồi thử lại một lần
+        if (hong) throw e;
+        return donDep(id, GIOI / 2).then(mot).then(function () { return donDep(id); });
+      });
+    }
+    function coSan() { return hanGio(moDb().then(tatCaMeta).then(function (ms) { var o = {}; ms.forEach(function (m) { o[m.id] = m.md5; }); return o; }), 3000, {}).catch(function () { return {}; }); }
+    function xoa() {
+      var d = dbP; dbP = null; san = false;
+      return (d ? d.then(function (db) { try { db.close(); } catch (e) {} }, function () {}) : Promise.resolve()).then(function () {
+        return new Promise(function (ok) {
+          var idb = null; try { idb = window.indexedDB; } catch (e) {}
+          if (!idb) return ok();
+          try { var r = idb.deleteDatabase(TEN_DB); r.onsuccess = r.onerror = r.onblocked = function () { ok(); }; } catch (e) { ok(); }
+        });
+      });
+    }
+    return { moDb: moDb, lay: lay, ghi: ghi, coSan: coSan, xoa: xoa, co: function () { return san; }, _GIOI: function (v) { if (v) GIOI = v; return GIOI; } };
+  })();
+  var dangBam = 0, dangTai = {};      // #193: số file cô bấm đang chờ (tải trước nhường) · id → promise đang tải (không tải trùng)
+  var TT = { luot: 0 };               // #193: lượt tải trước – đổi lớp / mở file khác / đăng xuất → lượt cũ tự dừng
+  var CHU = "apptest.giaoan.chu";     // #193: kho thuộc người nào (đổi người đăng nhập → xoá kho)
+  function doiChu(u) {
+    var id = u && (u.id || u.username) ? String(u.id || u.username) : "";
+    try { var cu = localStorage.getItem(CHU); if (cu && id && cu !== id) xoaKho(); if (id) localStorage.setItem(CHU, id); } catch (e) {}
+  }
+  function xoaKho() { TT.luot++; boNho = {}; try { localStorage.removeItem(CHU); } catch (e) {} return Kho.xoa(); }
+  /* #193: tải trước ngầm – cô mở 1 file → lần lượt (một file một lúc) các file còn lại CÙNG TUẦN (mọi loại) rồi tuần kế tiếp, bỏ file đã có trên máy.
+     Nhường file cô bấm; dừng khi rời trang Giáo án / đổi lớp; không tải khi máy bật Tiết kiệm dữ liệu; chỉ chạy khi có IndexedDB. */
+  function taiTruoc(token, g, ds, conSong) {
+    var luot = ++TT.luot;
+    if (!g || g.chang === "CHUNG" || !ds || !ds.length) return;
+    try { if (navigator.connection && navigator.connection.saveData) return; } catch (e) {}
+    var t = Number(g.tuan), thu = TAB.map(function (x) { return x.k; });
+    function xep(a, b) { return (thu.indexOf(a.loai) + 1 || 99) - (thu.indexOf(b.loai) + 1 || 99); }
+    var hang = ds.filter(function (x) { return x.id !== g.id && Number(x.tuan) === t; }).sort(xep)
+      .concat(ds.filter(function (x) { return x.id !== g.id && Number(x.tuan) === t + 1; }).sort(xep));
+    Kho.moDb().then(function () { return Kho.coSan(); }).then(function (co) {
+      hang = hang.filter(function (x) { return co[x.id] !== x.md5; });
+      var i = 0;
+      (function buoc() {
+        if (luot !== TT.luot || !conSong()) return;
+        if (dangBam > 0) { setTimeout(buoc, 500); return; }   // cô đang chờ file khác → nhường
+        if (i >= hang.length) return;
+        tai(token, hang[i++], true).then(function () { setTimeout(buoc, 200); }, function () {});   // lỗi (mạng, hết phiên…) → dừng, không gọi dồn
+      })();
+    }, function () {});
+  }
+  function danhDau(id) {
+    var ls = document.querySelectorAll(".ga-dong");
+    for (var i = 0; i < ls.length; i++) if (ls[i].getAttribute("data-id") === id) { var s = ls[i].querySelector(".ga-san"); if (s) s.hidden = false; }
+  }
+  function danhDauSan(goc) {
+    if (!Kho.co() && !goc) return;
+    Kho.coSan().then(function (co) {
+      var ls = (goc || document).querySelectorAll(".ga-dong");
+      for (var i = 0; i < ls.length; i++) { var id = ls[i].getAttribute("data-id"), s = ls[i].querySelector(".ga-san"); if (s && co[id] && co[id] === ls[i].getAttribute("data-md5")) s.hidden = false; }
+    });
+  }
 
   function el(tag, props) {
     var m = /^([a-z0-9]+)((?:\.[\w-]+)*)$/i.exec(tag), n = document.createElement(m ? m[1] : tag);
@@ -58,12 +185,12 @@
   function man(host, ctx) {
     host.textContent = "";
     var token = ctx.token, wrap = el("div.ga");
-    host.appendChild(wrap);
+    host.appendChild(wrap); doiChu(ctx.user); TT.luot++;   // #193
     wrap.appendChild(el("div.titlerow", el("h1", "Giáo án"), el("span.ga-sub", "Giáo án, slide, phiếu in GA11 · chỉ chặng của lớp thầy cô dạy")));
     var chonBox = el("div.ga-chon"), than = el("div.ga-than", el("p.loading", "Đang tải…"));
     var tmBox = el("div.ga-tm", { hidden: true });   // #188: hộp "Thư mục Drive" – chỉ admin / thầy phụ trách
     wrap.appendChild(chonBox); wrap.appendChild(tmBox); wrap.appendChild(than);
-    var S = { lop: [], boss: false, chon: null };
+    var S = { lop: [], boss: false, chon: null, ds: [] };
 
     function veChon() {
       chonBox.textContent = "";
@@ -86,7 +213,7 @@
     }
     function mo(chon) {
       var cu = nho(); if (cu && cu.tab && !chon.tab) chon.tab = cu.tab;   // #184: giữ tab đang xem khi đổi lớp
-      S.chon = chon; nho(chon); veChon();
+      S.chon = chon; nho(chon); veChon(); TT.luot++;   // #193: đổi lớp → dừng tải trước
       than.textContent = ""; than.appendChild(el("p.loading", "Đang tải danh sách…"));
       return goi("listGiaoAn", [token, chon]).then(function (r) { if (S.chon !== chon) return; ve(r); }, function (e) {
         if (S.chon !== chon) return;
@@ -96,7 +223,7 @@
     /* #184 (Minh 25/12 07:40): xếp theo LOẠI FILE, không theo tuần – chọn lớp → hàng tab Giáo án · Giáo án tóm tắt · Slide · Phiếu in · Đáp án phiếu
        (+ Đề kiểm tra: chỉ là link sang đề làm trên app, không phát PDF đề). Bấm một tab → ngay danh sách đủ các tuần của chặng, mỗi dòng "Tuần N · tên buổi". */
     function ve(r) {
-      than.textContent = "";
+      than.textContent = ""; S.ds = r.ds || [];   // #193: danh sách để tải trước
       if (r.lop) { S.lop = r.lop; }
       var chung = (r.chung || []).map(function (g) { return dongFile(g); });
       if (r.chuaNap) { than.appendChild(el("div.ga-trong", el("b", "Chưa có giáo án nào."), el("p", S.boss ? "Thả file PDF vào thư mục Drive \u201cTestHub – Tài liệu\u201d (xem hộp Thư mục Drive ở trên) rồi bấm Quét lại. Máy cũng tự quét mỗi giờ." : "Người phụ trách đang đưa giáo án lên – máy tự cập nhật mỗi giờ."))); return; }   // #188
@@ -137,6 +264,7 @@
         if (!ds.length) { noi.appendChild(el("p.ga-nhac", "Chặng này chưa có " + t0.ten.toLowerCase() + " trên máy chủ.")); }
         else noi.appendChild(el("ul.ga-ds", ds.map(function (g) { return dongFile(g); })));
         if (k === "DayDu" && chung.length) noi.appendChild(el("div.ga-nhom", el("h2", "Dùng chung"), el("ul.ga-ds", chung)));
+        danhDauSan(noi);   // #193: dấu "có sẵn trên máy"
       }
       chon(tab);
     }
@@ -144,9 +272,10 @@
     function dongFile(g) {
       var nhan = g.chang === "CHUNG" ? "" : "Tuần " + g.tuan;
       var nhanDoc = (LOAI[g.loai] || g.loai) + " – " + (nhan ? nhan + " – " : "") + (g.ten || "");
-      return el("li.ga-dong", { "data-id": g.id }, el("div.ga-ten", nhan ? el("span.ga-tuan", nhan) : null, el("b", g.ten || LOAI[g.loai])),
+      return el("li.ga-dong", { "data-id": g.id, "data-md5": g.md5 || "" }, el("div.ga-ten", nhan ? el("span.ga-tuan", nhan) : null, el("b", g.ten || LOAI[g.loai]),
+          el("span.ga-san", { hidden: true, title: "Đã lưu trên máy này – bấm Xem là mở ngay" }, "✓ có sẵn")),   // #193
         el("div.ga-nut",
-          el("button.gb.primary", { type: "button", "data-id": g.id, "aria-label": "Xem " + nhanDoc, on: { click: function () { xem(token, g); } } },
+          el("button.gb.primary", { type: "button", "data-id": g.id, "aria-label": "Xem " + nhanDoc, on: { click: function () { xem(token, g); var c0 = S.chon; taiTruoc(token, g, S.ds, function () { return document.body.contains(wrap) && S.chon === c0; }); } } },   // #193: mở xong thì tải trước cùng tuần
             "Xem", el("small", (g.trang ? g.trang + " tr · " : "") + kb(g.bytes))),
           el("button.gb.ga-tai1", { type: "button", "aria-label": "Tải về " + nhanDoc, on: { click: function () { var b = this; b.disabled = true;
             tai(token, g).then(function (c) { luuFile(new Blob([c.u8], { type: "application/pdf" }), c.fileName); b.disabled = false; }, function (e) { b.disabled = false; UIbao(loiChu(e)); }); } } }, "Tải")));
@@ -274,23 +403,39 @@
     return napPdfjs;
   }
   function b64u8(s) { var b = atob(s), n = b.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = b.charCodeAt(i); return u; }
-  function tai(token, g) {
+  /* #193: tai(token, g, nen) – thứ tự: bộ nhớ trang → kho trên máy (md5 khớp danh sách) → máy chủ (rồi ghi vào kho). nen = tải trước ngầm (không giữ trong trang). */
+  function tai(token, g, nen) {
     var c = boNho[g.id]; if (c && c.md5 === g.md5) return Promise.resolve(c);
-    return goi("getGiaoAn", [token, g.id]).then(function (r) {
-      if (!r || !r.base64) throw Object.assign(new Error("KHONG_CO"), { code: "KHONG_CO" });
-      var u8 = b64u8(r.base64);
-      if (u8[0] !== 0x25 || u8[1] !== 0x50) throw Object.assign(new Error("HONG"), { code: "HONG" });
-      return (boNho[g.id] = { md5: r.md5, u8: u8, fileName: r.fileName || g.id + ".pdf" });
+    var p = dangTai[g.id];
+    if (!p) {
+      p = dangTai[g.id] = Kho.lay(g.id).then(function (k) {
+        if (k && k.md5 === g.md5) return k;
+        return goi("getGiaoAn", [token, g.id]).then(function (r) {
+          if (!r || !r.base64) throw Object.assign(new Error("KHONG_CO"), { code: "KHONG_CO" });
+          var u8 = b64u8(r.base64);
+          if (u8[0] !== 0x25 || u8[1] !== 0x50) throw Object.assign(new Error("HONG"), { code: "HONG" });
+          var m = { md5: g.md5 || r.md5, u8: u8, fileName: r.fileName || g.id + ".pdf" };
+          if (Kho.co() || !nen) Kho.ghi(g.id, m).then(function () { danhDau(g.id); }, function () {});   // ghi kho ngầm, không bắt cô chờ
+          return m;
+        });
+      });
+      var bo = function () { if (dangTai[g.id] === p) delete dangTai[g.id]; };
+      p.then(bo, bo);
+    }
+    if (!nen) { dangBam++; var xong = function () { dangBam--; }; p.then(xong, xong); }
+    return p.then(function (m) {
+      if (!nen) { if (Kho.co()) boNho = {}; boNho[g.id] = m; }   // có kho → trong trang chỉ giữ file vừa mở (đỡ tốn bộ nhớ iPad)
+      return m;
     });
   }
   function xem(token, g) {
     var cu = document.querySelector(".gaxem"); if (cu) cu.remove();
     var tieuDe = (g.chang === "CHUNG" ? "" : g.chang + " · Tuần " + g.tuan + " · ") + (LOAI[g.loai] || g.loai);
     var thanX = el("div.gaxem-than", { tabindex: "0" }, el("div.gaxem-cho", el("b", "Đang mở " + (LOAI[g.loai] || "giáo án").toLowerCase().replace(/^slide/, "slide") + "…"), el("span", kb(g.bytes) + (g.trang ? " · " + g.trang + " trang" : ""))));
-    var zoom = 1, url = null, doc = null, trang = [], obs = null, dong = false;
+    var zoom = 1, url = null, doc = null, trang = [], obs = null, dong = false, cX = null;   // #193: cX = file đang xem
     var nNho = el("button.gb.sm", { type: "button", "aria-label": "Thu nhỏ", disabled: true, on: { click: function () { doiZoom(zoom / 1.25); } } }, "−");
     var nTo = el("button.gb.sm", { type: "button", "aria-label": "Phóng to", disabled: true, on: { click: function () { doiZoom(zoom * 1.25); } } }, "+");
-    var nTai = el("button.gb.sm", { type: "button", disabled: true, on: { click: function () { var c = boNho[g.id]; if (!c) return; var a = el("a", { href: blobUrl(), download: c.fileName }); document.body.appendChild(a); a.click(); a.remove(); } } }, "Tải về");
+    var nTai = el("button.gb.sm", { type: "button", disabled: true, on: { click: function () { var c = cX; if (!c) return; var a = el("a", { href: blobUrl(), download: c.fileName }); document.body.appendChild(a); a.click(); a.remove(); } } }, "Tải về");
     var nIn = el("button.gb.sm", { type: "button", disabled: true, title: "Mở bản PDF gốc ở thẻ mới để in", on: { click: function () { var w = window.open(blobUrl(), "_blank"); if (!w) location.href = blobUrl(); } } }, "In");
     var bar = el("div.gaxem-bar", el("button.gb.sm.gaxem-dong", { type: "button", on: { click: dongX } }, "‹ Đóng"),
       el("div.gaxem-td", el("b", tieuDe), el("span", g.ten || "")), el("div.gaxem-nut", nNho, nTo, nTai, nIn));
@@ -301,7 +446,7 @@
     window.addEventListener("popstate", onPop);
     function onKey(e) { if (e.key === "Escape") dongX(); }
     document.addEventListener("keydown", onKey);
-    function blobUrl() { if (!url) url = URL.createObjectURL(new Blob([boNho[g.id].u8], { type: "application/pdf" })); return url; }
+    function blobUrl() { if (!url) url = URL.createObjectURL(new Blob([cX.u8], { type: "application/pdf" })); return url; }
     function dongX(tuPop) {
       if (dong) return; dong = true;
       window.removeEventListener("popstate", onPop); document.removeEventListener("keydown", onKey);
@@ -316,7 +461,7 @@
     }
     function chay() {
       tai(token, g).then(function (c) {
-        if (dong) return;
+        if (dong) return; cX = c;
         nTai.disabled = nIn.disabled = false;
         return pdfjs().then(function (lib) {
           return lib.getDocument({ data: c.u8.slice(0), isEvalSupported: false }).promise.then(function (d) { if (dong) { d.destroy(); return; } doc = d; dung(); });
@@ -389,5 +534,5 @@
     setTimeout(function () { try { thanX.focus(); } catch (e) {} }, 0);
   }
 
-  window.GiaoAn = { man: man, xem: xem, _CHANG: CHANG, _TAB: TAB, _zip: zip };
+  window.GiaoAn = { man: man, xem: xem, xoaKho: xoaKho, _CHANG: CHANG, _TAB: TAB, _zip: zip, _Kho: Kho, _tai: tai, _taiTruoc: taiTruoc };   // #193: xoaKho – teacher-app gọi khi đăng xuất
 })();
