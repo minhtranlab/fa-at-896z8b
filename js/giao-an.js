@@ -1,5 +1,7 @@
 /* App Test – giao-an.js (#182, máy chủ 4.18): màn "Giáo án" của thầy cô – chọn lớp mình dạy → danh sách tuần của chặng lớp đó → mở PDF ngay trong TestHub.
-   #184: xếp theo LOẠI FILE – tab Giáo án · Giáo án tóm tắt · Slide · Phiếu in · Đáp án phiếu (+ Đề kiểm tra: link sang đề trên app); Tải / Tải cả tab (.zip gói trên máy).
+   #184: xếp theo LOẠI FILE – tab Giáo án · Giáo án tóm tắt · Slide · Phiếu in · Đáp án phiếu; Tải / Tải cả tab (.zip gói trên máy).
+   #188 (D111, máy chủ 4.19): bỏ tab "Đề kiểm tra" (đề làm trên app, có trong bộ đề). Giáo án lấy từ THƯ MỤC Drive máy tự quét – admin / thầy phụ trách thấy
+   hộp "Thư mục Drive" (lần quét gần nhất, file chưa nhận + lý do, nút Quét lại). Không có trang nạp nữa.
    KHÔNG có giáo án nào trong web: file PDF chỉ đến từ máy chủ (Code.gs getGiaoAn) sau khi đăng nhập; máy chủ kiểm chặng (cô lớp 3A không lấy được file 1A
    dù sửa mã trong trình duyệt). Trình xem: pdf.js (vendor/pdfjs, tải khi mở lần đầu) vẽ từng trang; nút Tải về / In (mở bản gốc). Không lưu PDF trên máy
    (chỉ giữ trong bộ nhớ của trang, đóng trang là hết).
@@ -15,8 +17,7 @@
     { k: "TomTat", ten: "Giáo án tóm tắt", tep: "GiaoAnTomTat" },
     { k: "Slide", ten: "Slide", tep: "Slide", ghi: "Slide trình chiếu (bản PDF)." },
     { k: "PhieuIn", ten: "Phiếu in", tep: "PhieuIn", ghi: "Phiếu luyện tập in cho con." },
-    { k: "DapAn", ten: "Đáp án phiếu", tep: "DapAnPhieu", ghi: "Đáp án của phiếu in – chỉ thầy cô xem." },
-    { k: "DeKT", ten: "Đề kiểm tra" }];
+    { k: "DapAn", ten: "Đáp án phiếu", tep: "DapAnPhieu", ghi: "Đáp án của phiếu in – chỉ thầy cô xem." }];   // #188: bỏ tab "Đề kiểm tra" (Minh 27/12)
   var NHO = "apptest.giaoan.chon";   // lớp / chặng chọn lần trước (không chứa nội dung giáo án)
   var PDFJS = "vendor/pdfjs/";
   var boNho = {};                     // id → {md5, u8} – chỉ trong trang này
@@ -46,7 +47,7 @@
     var c = (e && (e.code || e.error)) || "";
     return ({ UNKNOWN_FN: "Giáo án chưa bật trên máy chủ (cần Code.gs 4.18).", NOT_ALLOWED: "Giáo án này không thuộc chặng lớp thầy cô dạy.",
       BAD_TOKEN: "Hết phiên đăng nhập – đăng nhập lại nhé.", NO_DRIVE: "Máy chủ chưa đọc được kho giáo án (quyền Google Drive).",
-      KHONG_CO: "Giáo án này chưa được nạp lên máy chủ.", NETWORK: "Không kết nối được máy chủ – kiểm tra mạng rồi thử lại.",
+      KHONG_CO: "File này vừa được bỏ khỏi thư mục hoặc chưa có – tải lại danh sách nhé.", TL_CHUA_BAT: "Thư mục tài liệu chưa bật (chủ Sheet chạy taiLieuBat).",   // #188 NETWORK: "Không kết nối được máy chủ – kiểm tra mạng rồi thử lại.",
       TIMEOUT: "Mạng chậm quá – thử lại nhé." })[c] || ("Có trục trặc nhỏ, thử lại nhé" + (c ? " (" + c + ")" : "") + ".");
   }
   function nho(v) { try { if (v) localStorage.setItem(NHO, JSON.stringify(v)); return JSON.parse(localStorage.getItem(NHO) || "null"); } catch (e) { return null; } }
@@ -60,7 +61,8 @@
     host.appendChild(wrap);
     wrap.appendChild(el("div.titlerow", el("h1", "Giáo án"), el("span.ga-sub", "Giáo án, slide, phiếu in GA11 · chỉ chặng của lớp thầy cô dạy")));
     var chonBox = el("div.ga-chon"), than = el("div.ga-than", el("p.loading", "Đang tải…"));
-    wrap.appendChild(chonBox); wrap.appendChild(than);
+    var tmBox = el("div.ga-tm", { hidden: true });   // #188: hộp "Thư mục Drive" – chỉ admin / thầy phụ trách
+    wrap.appendChild(chonBox); wrap.appendChild(tmBox); wrap.appendChild(than);
     var S = { lop: [], boss: false, chon: null };
 
     function veChon() {
@@ -97,7 +99,7 @@
       than.textContent = "";
       if (r.lop) { S.lop = r.lop; }
       var chung = (r.chung || []).map(function (g) { return dongFile(g); });
-      if (r.chuaNap) { than.appendChild(el("div.ga-trong", el("b", "Giáo án chưa được nạp lên máy chủ."), el("p", "Quản trị nạp bằng trang NAP-GIAO-AN trên máy của Minh."))); return; }
+      if (r.chuaNap) { than.appendChild(el("div.ga-trong", el("b", "Chưa có giáo án nào."), el("p", S.boss ? "Thả file PDF vào thư mục Drive \u201cTestHub – Tài liệu\u201d (xem hộp Thư mục Drive ở trên) rồi bấm Quét lại. Máy cũng tự quét mỗi giờ." : "Người phụ trách đang đưa giáo án lên – máy tự cập nhật mỗi giờ."))); return; }   // #188
       if (r.canhBao === "CHUA_GHI_CHANG") {
         var lp = S.lop.filter(function (c) { return c.id === r.lopChon; })[0];
         var box = el("div.ga-trong.ga-canh", el("b", "Lớp chưa ghi chặng."),
@@ -117,7 +119,7 @@
       var hang = el("div.ga-tabs", { role: "tablist", "aria-label": "Loại file" }), noi = el("div.ga-tabnoi", { role: "tabpanel" });
       var nut = {};
       TAB.forEach(function (t) {
-        var n = t.k === "DeKT" ? null : (theoLoai[t.k] || []).length;
+        var n = (theoLoai[t.k] || []).length;
         nut[t.k] = el("button.ga-tab", { type: "button", role: "tab", "data-tab": t.k, "aria-selected": "false", on: { click: function () { chon(t.k); } } },
           t.ten, n != null ? el("small", String(n)) : null);
         hang.appendChild(nut[t.k]);
@@ -128,7 +130,6 @@
         TAB.forEach(function (t) { var on = t.k === k; nut[t.k].classList.toggle("on", on); nut[t.k].setAttribute("aria-selected", on ? "true" : "false"); });
         try { var bt = nut[k], hl = bt.parentNode; if (bt.offsetLeft < hl.scrollLeft || bt.offsetLeft + bt.offsetWidth > hl.scrollLeft + hl.clientWidth) hl.scrollLeft = bt.offsetLeft - 8; } catch (e) {}   // tab đang chọn luôn thấy (điện thoại)
         noi.textContent = "";
-        if (k === "DeKT") return veDeKT(noi, r.chang, lop2);
         var ds = theoLoai[k] || [], t0 = TAB.filter(function (t) { return t.k === k; })[0];
         var dau = el("div.ga-tabdau", el("span", ds.length ? ds.length + " tuần · " + tenChang(r.chang) : ""), t0.ghi ? el("span.ga-ghi", t0.ghi) : null);
         if (ds.length > 1) dau.appendChild(taiCaTab(ds, r.chang, t0));
@@ -168,22 +169,44 @@
       } } }, "Tải cả tab", el("small", ds.length + " file · " + kb(tong) + " · .zip"));
       return b;
     }
-    /* tab Đề kiểm tra: đề làm trên app (không phát PDF). Liệt kê đề FA của chặng đang có trên máy chủ (mã "FA-<chặng>-…" hoặc đề ghi chặng)
-       → nút sang màn Chọn đề của lớp để mở phòng. Chưa có → báo. */
-    function veDeKT(noi, chang, lop) {
-      noi.appendChild(el("div.ga-tabdau", el("span.ga-ghi", "Đề kiểm tra giữa kỳ / cuối kỳ làm trên app – không phát bản PDF.")));
-      var hop = el("div", el("p.loading", "Đang tìm đề của chặng…")); noi.appendChild(hop);
-      var re = new RegExp("^FA-" + chang + "(-|$)", "i");
-      goi("listTests", [token, {}]).then(function (l) {
-        var ds = (l || []).filter(function (t) { return t && (re.test(String(t.id || "")) || String(t.chang || "").toUpperCase() === chang); });
-        hop.textContent = "";
-        if (!ds.length) { hop.appendChild(el("p.ga-nhac", "Đề V1 của chặng " + chang + " chưa lên app.")); }
-        else hop.appendChild(el("ul.ga-ds", ds.map(function (t) {
-          return el("li.ga-dong", el("div.ga-ten", el("b", t.title || t.name || t.id)),
-            el("div.ga-nut", lop ? el("a.gb.primary", { href: "#/lop/" + encodeURIComponent(lop.id) + "/de" }, "Chọn đề cho lớp " + lop.name) : el("span.ga-ghi", "Chọn một lớp để mở phòng")));
-        })));
-        if (lop) hop.appendChild(el("p", el("a", { href: "#/lop/" + encodeURIComponent(lop.id) + "/de" }, "Mở màn Chọn đề của lớp " + lop.name + " ›")));
-      }, function (e) { hop.textContent = ""; hop.appendChild(el("p.ga-nhac", loiChu(e))); });
+    /* #188: hộp "Thư mục Drive" (admin / thầy phụ trách, máy chủ 4.19 quetTaiLieu). Máy chủ cũ (UNKNOWN_FN) → không hiện. */
+    function veTM(t, moi) {
+      tmBox.textContent = ""; tmBox.hidden = false;
+      var l = (moi && moi.kq) || t.luot, nut = el("button.gb.primary.ga-tmquet", { type: "button", on: { click: quetTM } }, "Quét lại");
+      var dau = el("div.ga-tmdau", el("b", "Thư mục Drive"), el("span.ga-tmtt", !t.bat ? "chưa bật" : l ? "quét " + gioTM(l.luc) + (t.theoGio ? " · tự quét mỗi giờ" : "") : "chưa quét lần nào"), t.bat ? nut : null);
+      tmBox.appendChild(dau);
+      if (!t.bat) { tmBox.appendChild(el("p.ga-ghi", "Chủ Sheet chạy taiLieuBat trong Apps Script một lần để tạo thư mục \u201cTestHub – Tài liệu\u201d (DAN-CODE-GS #188).")); return; }
+      if (!l) { tmBox.appendChild(el("p.ga-ghi", "Thả PDF vào Giáo án/<chặng>/<loại>/ rồi bấm Quét lại.")); return; }
+      if (l.canhBao) tmBox.appendChild(el("p.ga-tmcb", { role: "alert" }, l.canhBao));
+      var tc = l.theoChang || {}, ks = ["TTH", "1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B", "5A", "5B", "CHUNG"].filter(function (k) { return tc[k]; });
+      tmBox.appendChild(el("p.ga-tmso", el("b", (l.nNhan || 0) + " file đã nhận"), ks.length ? " · " + ks.map(function (k) { return (k === "CHUNG" ? "Chung" : k) + " " + tc[k]; }).join(" · ") : ""));
+      var cc = l.congCu;
+      if (cc) tmBox.appendChild(el("p.ga-tmso", el("b", "Công cụ dạy học: "), cc.phienBan ? "bản " + cc.phienBan + (cc.tt === "moi" ? " (vừa cập nhật)" : "") + (cc.tenFile ? " · " + cc.tenFile : "") : "chưa có file", cc.tt === "loi" && cc.lyDo ? el("span.ga-tmloi", " – " + cc.lyDo) : null));
+      var ds = l.chua || [];
+      if (l.nChua) {
+        var d = el("details.ga-tmchua", moi && moi.kq ? { open: true } : {}, el("summary", l.nChua + " file chưa nhận" + (ds.length < l.nChua ? " (hiện " + ds.length + ")" : "")),
+          el("ul", ds.map(function (c) { return el("li", el("code", c.d), el("span", c.l)); })));
+        tmBox.appendChild(d);
+      } else tmBox.appendChild(el("p.ga-tmok", "Không có file nào bị bỏ sót."));
+    }
+    function gioTM(t) { var d = new Date(t), h = function (n) { return ("0" + n).slice(-2); }; return h(d.getHours()) + ":" + h(d.getMinutes()) + " " + h(d.getDate()) + "/" + h(d.getMonth() + 1); }
+    function taiTM() {
+      if (!S.boss) return;
+      goi("quetTaiLieu", [token, { xem: true }]).then(function (t) { veTM(t); }, function (e) { var c = (e && (e.code || e.error)) || ""; if (c !== "UNKNOWN_FN" && c !== "NOT_ALLOWED") { tmBox.hidden = false; tmBox.textContent = ""; tmBox.appendChild(el("p.ga-tmcb", "Thư mục Drive: " + loiChu(e))); } });
+    }
+    function quetTM() {
+      var b = tmBox.querySelector(".ga-tmquet"); if (!b || b.disabled) return;
+      b.disabled = true; b.textContent = "Đang quét…"; b.classList.add("busy");
+      var p = window.Store && typeof Store._call === "function" ? Store._call("quetTaiLieu", [token], { tries: 1, timeout: 330000 }) : goi("quetTaiLieu", [token]);
+      Promise.resolve(p).then(function (t) {
+        veTM(t, t);
+        if (t.kq && t.kq.doi) { if (S.chon) mo(S.chon); else goi("listGiaoAn", [token, {}]).then(function (r) { ve(r); }); }
+        if (window.UI && UI.toast) UI.toast("Đã quét: " + (t.kq ? t.kq.nNhan : 0) + " file", "ok");
+      }, function (e) {
+        var c = (e && (e.code || e.error)) || "";
+        b.disabled = false; b.textContent = "Quét lại"; b.classList.remove("busy");
+        UIbao(c === "TIMEOUT" || c === "NETWORK" ? "Chưa nhận được kết quả – máy chủ có thể vẫn đang quét, lát nữa mở lại trang." : c === "DANG_QUET" ? "Đang có lượt quét khác, chờ vài phút." : (e && e.message) || loiChu(e));
+      });
     }
     function ganChang(lp) {
       var s = el("select.ga-sel", { "aria-label": "Chặng của lớp " + lp.name }, el("option", { value: "" }, "– chọn chặng –"),
@@ -195,7 +218,7 @@
       return el("div.ga-gan", s, b);
     }
     goi("listGiaoAn", [token, {}]).then(function (r) {
-      S.lop = r.lop || []; S.boss = !!r.boss;
+      S.lop = r.lop || []; S.boss = !!r.boss; taiTM();   // #188
       var c = nho(), ok = c && ((c.classId && S.lop.some(function (x) { return x.id === c.classId; })) || (c.chang && S.boss && CHANG.indexOf(c.chang) >= 0));
       if (!ok) c = S.lop.length === 1 || (S.lop.length && !S.boss) ? { classId: (S.lop.filter(function (x) { return x.chang; })[0] || S.lop[0]).id } : null;
       if (c) return mo(c);

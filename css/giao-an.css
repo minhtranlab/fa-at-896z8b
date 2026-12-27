@@ -77,3 +77,21 @@ body.ga-mo { overflow: hidden; }
   .ga-ten { flex-direction: row; gap: 10px; }
   .ga-nut .ga-tai1 { flex: 0 0 auto; }
 }
+
+/* #188 – hộp "Thư mục Drive" (admin / thầy phụ trách): giáo án lấy từ thư mục Drive, máy tự quét */
+.ga-tm { margin: 16px 0 4px; padding: 12px 16px; background: var(--gv-card); border: 1px solid var(--gv-rule); border-left: 5px solid var(--gv-accent); border-radius: 0 10px 10px 0; }
+.ga-tmdau { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.ga-tmdau b { font: 800 17px var(--f-gv-h); }
+.ga-tmtt { color: var(--gv-muted); font-size: 15px; }
+.ga-tmquet { margin-left: auto; min-height: 44px; padding: 6px 18px; font-size: 15.5px; }
+.ga-tmso { margin: 8px 0 0; font-size: 15px; }
+.ga-tmloi, .ga-tmcb { color: var(--gv-warn-ink, #8a5a00); }
+.ga-tmcb { margin: 8px 0 0; padding: 8px 12px; background: var(--gv-warn-bg, #fff4d6); border-radius: 8px; font-size: 15px; }
+.ga-tmok { margin: 8px 0 0; color: var(--gv-muted); font-size: 15px; }
+.ga-tmchua { margin-top: 8px; }
+.ga-tmchua summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; font-size: 15px; color: var(--gv-warn-ink, #8a5a00); }
+.ga-tmchua ul { list-style: none; margin: 4px 0 0; padding: 0; max-height: 50vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.ga-tmchua li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--gv-rule); font-size: 15px; }
+.ga-tmchua code { font-size: 13.5px; overflow-wrap: anywhere; color: var(--gv-ink); }
+.ga-tmchua li span { color: var(--gv-muted); }
+@media (max-width: 760px) { .ga-tmquet { margin-left: 0; width: 100%; } }
