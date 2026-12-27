@@ -1,5 +1,7 @@
 /* 📝 #99 · kind "fa_rem" – CÁC BẠN TRỐN SAU RÈM (tìm phần còn thiếu; hoạt động "Sau cánh gà" của TTH). Loại câu number.
    play: {kind:"fa_rem", tong:6, cao:[1,4]}   → 6 đôi giày dưới mép rèm; bạn cao ở đôi giày thứ 2 và 5 (đếm từ 0) thò đầu lên trên rèm; các bạn khác rèm che hết.
+   #187 (Minh duyệt 26/12 K07-TTH-b): play.nhac = true → RÈM NHẤC: lúc đầu rèm buông chạm đất (che giày), chỉ thấy đầu bạn cao; CHẠM RÈM → rèm kéo lên:
+     hiện các đôi giày (tổng số bạn) và che đầu bạn cao; chạm lại → rèm buông. Lời đề chỉ hỏi số bạn thấp. Chạm rèm là phụ (D108: không chấm, không bắt buộc).
    · CHẠM đôi giày → chấm vàng "đã đếm" (chạm lại → tắt). Không mở rèm, không đếm hộ, không làm mờ giày. ↻ tắt hết chấm. Sau Xong: rèm đung đưa, bạn cao nhún (không lộ đáp án). */
 (function () {
   "use strict";
@@ -43,19 +45,27 @@
         giay.push(o);
       })(i);
       /* rèm: bức màn thấp như sân khấu rối – mép trên lượn, viền vàng, nếp gấp */
-      var rem = el("g", { "class": "fr-rem" }, svg), d = "M8 116", f = 16, fw = (W - 16) / f, k;
+      var NHAC = !!P.nhac, YD = NHAC ? H - 6 : Y0, mo = false, DY = 100;   /* #187: rèm nhấc – buông tới đất; nhấc lên DY */
+      var remK = el("g", { "class": "fr-remk" + (NHAC ? " nhac" : "") }, svg);
+      var rem = el("g", { "class": "fr-rem" }, remK), d = "M8 116", f = 16, fw = (W - 16) / f, k;
       for (k = 0; k < f; k++) d += " q" + fw / 2 + " 10 " + fw + " 0";
-      d += " V" + Y0; for (k = 0; k < f; k++) d += " q" + -fw / 2 + " 12 " + -fw + " 0"; d += "Z";
+      d += " V" + YD; for (k = 0; k < f; k++) d += " q" + -fw / 2 + " 12 " + -fw + " 0"; d += "Z";
       el("path", { d: d, fill: "#D9443F", stroke: "#A32C2C", "stroke-width": 4, "stroke-linejoin": "round" }, rem);
-      for (k = 1; k < f; k++) el("path", { d: "M" + (8 + k * fw) + " 120 V" + (Y0 - 2), stroke: "#A32C2C", "stroke-width": k % 2 ? 5 : 3, opacity: 0.45 }, rem);
+      for (k = 1; k < f; k++) el("path", { d: "M" + (8 + k * fw) + " 120 V" + (YD - 2), stroke: "#A32C2C", "stroke-width": k % 2 ? 5 : 3, opacity: 0.45 }, rem);
       var v = "M8 122"; for (k = 0; k < f; k++) v += " q" + fw / 2 + " 10 " + fw + " 0";
       el("path", { d: v, fill: "none", stroke: "#FCB515", "stroke-width": 9 }, rem);
       [2, W - 14].forEach(function (x) { el("rect", { x: x, y: 96, width: 12, height: Y0 - 84, rx: 5, fill: "#7a4a28" }, svg); el("circle", { cx: x + 6, cy: 92, r: 11, fill: "#FCB515" }, svg); });
-      K.cue(giay.map(function (o) { return o.gp; }));
+      function nhac(v) { mo = v; remK.setAttribute("transform", mo ? "translate(0 " + -DY + ")" : ""); }
+      if (NHAC) {
+        K.style("fa_rem_nhac", ".play-fa-rem .fr-remk.nhac{transition:transform .45s ease-in-out;cursor:pointer}@media (prefers-reduced-motion:reduce){.play-fa-rem .fr-remk.nhac{transition:none}}");
+        el("rect", { x: 8, y: 110, width: W - 16, height: YD - 110, fill: "transparent", "class": "pl-hit" }, rem);
+        K.drag(remK, { tap: function () { nhac(!mo); } });
+        K.cue([rem]);
+      } else K.cue(giay.map(function (o) { return o.gp; }));
       return {
-        reset: function () { giay.forEach(function (o) { o.on = false; o.dot.setAttribute("opacity", 0); }); },
+        reset: function () { giay.forEach(function (o) { o.on = false; o.dot.setAttribute("opacity", 0); }); if (NHAC) nhac(false); },
         played: function () { [rem].concat(dau).forEach(function (g, i) { var c = i ? "fr-nhun" : "fr-lay"; g.classList.remove(c); void g.getBoundingClientRect(); g.classList.add(c); }); },
-        state: function () { return { giay: giay.length, dau: dau.length, cham: giay.filter(function (o) { return o.on; }).length }; }
+        state: function () { return { giay: giay.length, dau: dau.length, cham: giay.filter(function (o) { return o.on; }).length, nhac: NHAC, mo: mo }; }
       };
     }
   });

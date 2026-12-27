@@ -304,7 +304,14 @@
       kit.fitInto(ctx, hold, B);
       api = def.build(K) || {};
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
-      if (api.reset) api.reset();
+      /* #187 (duyệt 26/12 K12-L4 "số hiện hai lần"): kind TỰ GIỮ câu trả lời (def.answer, vd chon_so) ở đường lớp 3 cũ –
+         trước vẫn vẽ thêm thẻ trả lời cũ bên phải (trùng số trên dây). Nay bỏ thẻ cũ, lấy câu trả lời từ cảnh như đường lớp 1 / bố cục dọc. */
+      if (def.answer && api.getValue) {
+        var ahn = view.querySelector(".play-ans"); if (ahn && ahn.parentNode) ahn.parentNode.removeChild(ahn);
+        view.classList.add("play-own");
+        cur = { getValue: function () { try { return api.getValue(); } catch (e) { return saved; } }, isComplete: function () { try { return !!(api.isComplete && api.isComplete()); } catch (e) { return false; } } };
+      }
+      if (api.reset) api.reset(!!(def.answer && api.getValue));   /* #187: kind tự giữ trả lời → reset(true) dựng lại câu đã làm (K.saved); kind khác như cũ */
       view.classList.add("play-ready");
     }
     /* kind chưa có (file chưa làm / nạp lỗi) hoặc vẽ lỗi → câu này về BẢN CŨ (cảnh 20-cau / thành phần thường) ngay tại chỗ,

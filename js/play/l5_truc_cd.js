@@ -1,5 +1,5 @@
 /* 🎨 #172 B · kind "l5_truc_cd" – CHUYỂN ĐỘNG TRÊN TRỤC QUÃNG ĐƯỜNG (khuôn K52, "Claude đề xuất", bản thô).
-   JSON: type number / time (ô đáp số do lõi vẽ) + play {kind:"l5_truc_cd", dai, buoc, gioMax, xe:[{tu, v, mau}], nhan:[[km, "chữ"]]}
+   JSON: type number / time (ô đáp số do lõi vẽ) + play {kind:"l5_truc_cd", dai, buoc, gioMax, xe:[{tu, v, mau, loai?}], nhan:[[km, "chữ"]]}   (#187: loai "dap" = xe đạp)
      v > 0 chạy sang phải, v < 0 chạy sang trái (ngược chiều). Bước giờ: 1 giờ; nếu mọi xe đến nơi không tròn giờ thì 10 phút.
    Cảnh: trục có vạch km (số theo buoc), xe ở vị trí đầu. Nút "▶" cho xe chạy thêm một bước (có mũi tên nhảy), "◀" lùi một bước; đồng hồ ghi
    "Đã đi: … giờ … phút". Xe dừng ở đầu trục; hai xe chạm nhau thì cùng dừng. Không lưu, không chấm. ↻: về lúc xuất phát.
@@ -24,10 +24,13 @@
       var FS = 24, FN = 22;
       var g = K.el("g", {}, svg), m = '<line class="cd-line" x1="' + x0 + '" y1="170" x2="' + x1 + '" y2="170" stroke-width="5"/>';
       for (var v = 0; v <= L + 1e-9; v += +P.buoc) m += '<line class="cd-line" x1="' + (x0 + v * k).toFixed(1) + '" y1="160" x2="' + (x0 + v * k).toFixed(1) + '" y2="180" stroke-width="3"/><text class="cd-ink" font-size="' + FS + '" font-weight="800" text-anchor="middle" x="' + (x0 + v * k).toFixed(1) + '" y="206">' + v + "</text>";
-      (P.nhan || []).forEach(function (n) { m += '<text class="cd-ink" font-size="' + FN + '" font-weight="800" text-anchor="middle" x="' + (x0 + n[0] * k).toFixed(1) + '" y="236">' + n[1] + "</text>"; });
+      (P.nhan || []).forEach(function (n) { var nw = String(n[1]).length * FN * 0.27 + 4, nx = Math.max(nw, Math.min(600 - nw, x0 + n[0] * k));   /* #187 (duyệt 26/12 K52-L5-c): nhãn dài ("7 giờ 55 phút") ở đầu trục bị cắt chữ đầu → dời vào trong khung */
+        m += '<text class="cd-ink" font-size="' + FN + '" font-weight="800" text-anchor="middle" x="' + nx.toFixed(1) + '" y="236">' + n[1] + "</text>"; });
       g.innerHTML = m;
       var vet = K.el("g", {}, svg);
-      var xs = xe.map(function (x) { var n = K.el("g", {}, svg); n.innerHTML = '<rect x="-26" y="-20" width="52" height="22" rx="6" fill="' + (x.mau || "#FCB515") + '" stroke="#361D46" stroke-width="3"/><circle cx="-14" cy="5" r="7" fill="#361D46"/><circle cx="14" cy="5" r="7" fill="#361D46"/>'; return n; });
+      var xs = xe.map(function (x) { var n = K.el("g", {}, svg);
+        if (x.loai === "dap") { n.innerHTML = '<circle cx="-16" cy="-2" r="11" fill="none" stroke="#361D46" stroke-width="4"/><circle cx="16" cy="-2" r="11" fill="none" stroke="#361D46" stroke-width="4"/><path d="M-16 -2 L-4 -2 L8 -18 L-8 -18 Z M8 -18 L16 -2 M-8 -18 L-10 -24 M8 -18 L6 -26 L13 -26" fill="none" stroke="' + (x.mau || "#3B82C4") + '" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M-14 -24 H-6" stroke="#361D46" stroke-width="4" stroke-linecap="round"/>'; return n; }   /* #187 (duyệt 26/12 K52-L5-c): người đi xe đạp → vẽ xe đạp, không vẽ ô tô */
+        n.innerHTML = '<rect x="-26" y="-20" width="52" height="22" rx="6" fill="' + (x.mau || "#FCB515") + '" stroke="#361D46" stroke-width="3"/><circle cx="-14" cy="5" r="7" fill="#361D46"/><circle cx="14" cy="5" r="7" fill="#361D46"/>'; return n; });
       var dh = K.el("text", { "class": "cd-dh", x: 300, y: 64, "font-size": 22, "text-anchor": "middle" }, svg);
       function nut(x, chu, fn) { var b = K.el("g", { "class": "cd-nut", transform: "translate(" + x + " 262)" }, svg); b.innerHTML = '<rect x="-34" y="-22" width="68" height="44" rx="12"/><text font-size="22" text-anchor="middle" y="8">' + chu + "</text>"; K.drag(b, { tap: fn }); return b; }
       var t = 0;

@@ -517,7 +517,8 @@
         });
         top.appendChild(kb);
       }
-      if (P.dk) top.appendChild(el("div.l2-card.l2-dk", P.dk.map(function (t) { return el("span", t); })));
+      var dk = (P.dk || []).filter(function (t) { return !(P.the && /^Các thẻ số\s*:/.test(String(t))); });   /* #187 (duyệt 26/12 K10 "số hiện hai lần"): dòng "Các thẻ số: …" trùng khay thẻ ngay dưới → bỏ */
+      if (dk.length) top.appendChild(el("div.l2-card.l2-dk", dk.map(function (t) { return el("span", t); })));
       if (top.firstChild) K.host.appendChild(top);
       if (n >= 4) row.classList.add("nhieu");   /* #174: 4–9 ô (L4–L5) → ô nhỏ lại cho vừa điện thoại 390 px */
       K.ans.appendChild(row); K.bottom.appendChild(khay);
@@ -530,7 +531,7 @@
         isComplete: function () { return slots.every(function (s) { return !!Dr.val[s.id]; }); }
       };
     },
-    scene: function (q) { return !!(q.play && (q.play.khoi || q.play.dk)); }
+    scene: function (q) { var P = q.play || {}; return !!(P.khoi || (P.dk || []).some(function (t) { return !(P.the && /^Các thẻ số\s*:/.test(String(t))); })); }   /* #187 */
   });
 
   /* ---------- l2_dau: kéo dấu vào ô trong phép tính ---------- */
@@ -822,6 +823,13 @@
       function take(from) { if (!P.moi || nPool <= 0) return; var a = from ? from.getBoundingClientRect() : null, b = (bag[0] = bag[0] || []); b.push(1); nPool--; if (b.length >= P.moi) { closed++; bag[0] = []; } else last = { i: 0, a: a, src: from ? from.firstChild : null }; paint(); }
       /* #177: đt dọc, 5–7 túi mà mỗi túi ≤ 4 vật → mọi túi một hàng, túi hẹp (bộ sinh K19 L3 "17 quả, 7 túi" thu 0,49); túi cao theo số vật bỏ vào (không giấu vật) */
       if (!P.moi && l2Doc177() && P.phan >= 5 && P.phan <= 7 && Math.ceil(P.tong / P.phan) <= 4) { var tw = (21.5 - (P.phan - 1) * 0.3) / P.phan; card.classList.add("mot177"); card.style.setProperty("--tw177", tw.toFixed(2) + "em"); }
+      /* #187 (duyệt 26/12 K19-L2-a "hình cam và túi nhỏ khi iPad nằm ngang"): màn ngang rộng (iPad ngang, máy tính) → kho (2 hàng) BÊN TRÁI túi,
+         hai ô trả lời chung một hàng – khung thấp hơn nên cam, túi to hơn (khung bị giới hạn theo chiều cao). Điện thoại / iPad dọc giữ như cũ. */
+      if (!P.moi && !card.classList.contains("mot177") && innerWidth > innerHeight && innerWidth >= 900 && innerHeight >= 560) {
+        K.style("l2_chia187", ".l2-chia.ngang187{display:grid!important;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:1.4em;align-items:center;justify-content:center}.l2-chia.ngang187 .l2-chia-hd{grid-column:1;grid-row:1;align-self:end}.l2-chia.ngang187 .l2-chia-kho{grid-column:1;grid-row:2;display:grid;gap:.3em;align-self:start}.l2-chia.ngang187 .l2-chia-phan{grid-column:2;grid-row:1/3;flex-wrap:nowrap}.doc-ans.ngang187{display:flex!important;flex-direction:row!important;flex-wrap:wrap;justify-content:center;column-gap:2.2em}");
+        card.classList.add("ngang187"); pool.style.gridTemplateColumns = "repeat(" + (P.tong > 8 ? Math.ceil(P.tong / 2) : P.tong) + ", 1.8em)";
+        if (K.ans && (K.q.blanks || []).length === 2) K.ans.classList.add("ngang187");
+      }
       paint(); card.appendChild(el("div.l2-chia-hd", P.moi ? "Kho" : "Còn lại")); card.appendChild(pool); card.appendChild(parts);
       K.host.appendChild(card); K.fit(card, { max: 1.5 });
       return { reset: function (init) { if (init) return; bag = []; nPool = P.tong; closed = 0; tgt = 0; last = null; paint(); } };   // #161: ↻ đưa mọi vật về kho
@@ -1339,6 +1347,7 @@
         });
       }
       function paint() {   // cặp đã ghép: thẳng cột (lưới) · chưa ghép: mỗi hàng một khoảng cách khác nhau, không thẳng cột (không lộ phần hơn)
+        /* #187 (duyệt 26/12 K03-L1 "8 quả trông dài gần bằng 12 quả"): hàng dưới cách .5em (trước 1,1em) – vẫn lệch cột, nhưng hàng ít vật trông ngắn hơn */
         if (HEP) return paintHep();
         grid.innerHTML = ""; grid.style.gridTemplateColumns = "auto" + (cap.length ? " repeat(" + cap.length + ",1.9em)" : "") + " auto";
         [0, 1].forEach(function (r) {
@@ -1590,7 +1599,7 @@
     ".l2-fa-ghep.hep1 .l2-fa-gle.mot{display:grid;max-width:none;gap:.15em;padding:.25em;background:#F7F3FA;border:2px solid #E6DDEE;border-radius:14px;justify-content:start}.l2-fa-ghep.hep1 .l2-fa-gle.mot.h1{gap:.15em;padding-left:.25em}.l2-fa-ghep.hep1 .l2-fa-gc{width:2.3em;height:2.3em;position:relative}.l2-fa-ghep.hep1 .l2-fa-gc .l2-fa-ico{width:1.7em;height:1.7em}.l2-fa-ghep.hep1 .l2-fa-gg{row-gap:.2em}.l2-fa-ghep.hep1 .l2-fa-gten{font-size:.9em;padding:0 0 0 .2em}.l2-fa-gso{position:absolute;top:-.1em;right:-.05em;font-size:.6em;font-weight:900;background:#58B592;color:#fff;border-radius:999px;min-width:1.3em;line-height:1.3em;text-align:center}",   /* #180 K03 đt dọc */
     ".l2-fa-gg{display:grid;gap:.15em .1em;align-items:center}.l2-fa-gten{font-weight:900;font-size:.8em;padding-right:.4em;white-space:nowrap}.l2-fa-gten.hoi{color:#C25B3D}",
     ".l2-fa-gc{background:#fff;border:2.5px solid transparent;border-radius:10px;padding:0;width:1.9em;height:1.9em;display:flex;align-items:center;justify-content:center}",
-    ".l2-fa-gc.chon{border-color:#FCB515;background:#FFF3DE}.l2-fa-gc.cap{border-color:#58B592;background:#E2F4EC}.l2-fa-gnoi{height:1em}.l2-fa-gnoi.co{width:3px;margin:0 auto;background:#58B592}.l2-fa-gle{display:flex;flex-wrap:wrap;align-items:center;max-width:38em}.l2-fa-gle.hep{max-width:13em}.l2-fa-vungs.doc{flex-direction:column;align-items:stretch}.l2-fa-vungs.doc .l2-fa-vung{max-width:17em}.l2-fa-gle.h0{gap:.15em}.l2-fa-gle.h1{gap:.15em 1.1em;padding-left:.6em}",
+    ".l2-fa-gc.chon{border-color:#FCB515;background:#FFF3DE}.l2-fa-gc.cap{border-color:#58B592;background:#E2F4EC}.l2-fa-gnoi{height:1em}.l2-fa-gnoi.co{width:3px;margin:0 auto;background:#58B592}.l2-fa-gle{display:flex;flex-wrap:wrap;align-items:center;max-width:38em}.l2-fa-gle.hep{max-width:13em}.l2-fa-vungs.doc{flex-direction:column;align-items:stretch}.l2-fa-vungs.doc .l2-fa-vung{max-width:17em}.l2-fa-gle.h0{gap:.15em}.l2-fa-gle.h1{gap:.15em .5em;padding-left:.6em}",
     ".l2-fa-tbac{display:flex;align-items:flex-end;gap:2px;padding-top:2.2em}.l2-fa-tb{position:relative;width:1.35em;background:#F3EEF6;border:2px solid #361D46;border-radius:4px 4px 0 0}.l2-fa-tb.da{background:#E2F4EC}",
     ".l2-fa-tcon{position:absolute;bottom:100%;left:50%;width:2.5em;height:2.5em;margin-left:-1.25em}.l2-fa-tdich{position:absolute;bottom:100%;right:-.3em;font-size:.6em;font-weight:900;background:#FCB515;border-radius:8px;padding:0 .3em;white-space:nowrap;margin-bottom:2.6em}",
     ".l2-fa-tnut{display:flex;gap:.6em}.l2-fa-2c{display:flex;flex-direction:column;align-items:center;gap:.6em}.l2-fa-2c.ngang{flex-direction:row;gap:1.2em}",
@@ -1795,10 +1804,10 @@
       var HH = 9;   // em, cố định
       if (P.don_vi) card.appendChild(el("div.l3-cot-dv", P.don_vi));
       plot.style.height = HH + "em";
-      var nhan = P.nhan_moi || 1;   // số ghi trên trục mỗi `nhan` vạch
+      var nhan = P.nhan_moi || (MAX / B > 10 ? 2 : 1);   // số ghi trên trục mỗi `nhan` vạch · #187 (duyệt 26/12 K39-L3 "các số trên trục đứng dính nhau"): hơn 10 vạch → ghi số cách một vạch
       for (i = 0; i <= MAX; i += B) {
         var ln = el("div.l3-cot-ln"); ln.style.bottom = (i / MAX * HH) + "em"; plot.appendChild(ln);
-        if ((i / B) % nhan === 0) { var nb = el("div.l3-cot-so", String(i)); nb.style.bottom = (i / MAX * HH) + "em"; plot.appendChild(nb); }
+        if ((i / B) % nhan === 0) { var nb = el("div.l3-cot-so", String(i)); nb.style.bottom = (i / MAX * HH / 0.75) + "em"; plot.appendChild(nb); }   /* #187 (rà lỗi lặp K38 → K39): số trục có font-size .75em → em của số nhỏ hơn em vạch; chia .75 để số đứng ĐÚNG vạch (trước số 10 nằm ở vạch ~7,5) */
       }
       var cols = el("div.l3-cot-cols"); plot.appendChild(cols);
       var thieu = null;
@@ -1927,10 +1936,10 @@
 
   /* tờ tiền Việt Nam vẽ đơn giản: màu theo mệnh giá, số to, chữ ĐỒNG */
   var MAU_TIEN = { 1000: "#D9C4A0", 2000: "#BFD9C8", 5000: "#9DC3E6", 10000: "#C9D98A", 20000: "#8CC8D9", 50000: "#F4B6C6", 100000: "#9ED9A8", 200000: "#E8A58E", 500000: "#8FB4E0" };
-  function tienSvg(v, so) {
+  function tienSvg(v, so) {   /* #187 (#185 RA lượt 1 dòng 34): số trên tờ tiền "50 000" (cách nghìn bằng khoảng trắng hẹp, như cả bộ) – trước "50.000" */
     var s = '<svg viewBox="0 0 120 64" class="l3-tien-svg" style="font-family:Nunito,Arial,sans-serif"><rect x="2" y="2" width="116" height="60" rx="8" fill="' + (MAU_TIEN[v] || "#EEE") + '" stroke="' + NHAT + '" stroke-width="3"/><rect x="9" y="9" width="102" height="46" rx="5" fill="none" stroke="' + NHAT + '" stroke-width="1.6" stroke-dasharray="4 3" opacity=".6"/>';
     s += '<circle cx="98" cy="22" r="9" fill="#fff" opacity=".55" stroke="' + NHAT + '" stroke-width="1.6"/>';
-    s += '<text x="52" y="38" text-anchor="middle" font-size="' + (String(v).length > 5 ? 20 : 24) + '" font-weight="900" fill="' + NHAT + '">' + String(v).replace(/(\d)(?=(\d{3})+$)/g, "$1.") + '</text><text x="52" y="52" text-anchor="middle" font-size="9" font-weight="800" fill="' + NHAT + '">ĐỒNG</text></svg>';
+    s += '<text x="52" y="38" text-anchor="middle" font-size="' + (String(v).length > 5 ? 20 : 24) + '" font-weight="900" fill="' + NHAT + '">' + String(v).replace(/(\d)(?=(\d{3})+$)/g, "$1\u2009") + '</text><text x="52" y="52" text-anchor="middle" font-size="9" font-weight="800" fill="' + NHAT + '">ĐỒNG</text></svg>';
     return s;
   }
   Play.register("l3_tien", {
@@ -1965,7 +1974,7 @@
       (P.ds || []).forEach(function (d) {
         var box = el("div.l3-nh-hop"), tube = el("div.l3-nh-ong"), fill = el("div.l3-nh-do"), bulb = el("div.l3-nh-bau"), t = d.t, row = el("div.l3-nh-hang");
         tube.style.width = WW + "em";
-        for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)); so.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(so); } }
+        for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)); so.style.left = ((v - MIN) / (MAX - MIN) * WW / 0.72) + "em"; /* #187 (duyệt 26/12 K38): số có font-size .72em → em của số nhỏ hơn em vạch; chia .72 để số đứng ĐÚNG dưới vạch */ tube.appendChild(so); } }
         tube.appendChild(fill);
         function paint() { fill.style.width = ((t - MIN) / (MAX - MIN) * WW) + "em"; }
         paint();
@@ -1991,7 +2000,7 @@
       var P = K.play, MIN = P.min == null ? 0 : P.min, MAX = P.max || 50, WW = l2Doc177() ? 13 : 24, dau = P.dau == null ? MIN : P.dau,   /* #177: đt dọc ống ngắn như l3_nhiet */ touched = K.saved != null && K.saved !== "", t = touched ? +K.saved : dau;
       var card = el("div.l2-card.l3-nhiet.l3-nh-keo"), box = el("div.l3-nh-hop.keo"), tube = el("div.l3-nh-ong"), fill = el("div.l3-nh-do"), bulb = el("div.l3-nh-bau"), row = el("div.l3-nh-hang");
       tube.style.width = WW + "em";
-      for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)); so.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(so); } }
+      for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)); so.style.left = ((v - MIN) / (MAX - MIN) * WW / 0.72) + "em"; /* #187 (duyệt 26/12 K38): số có font-size .72em → em của số nhỏ hơn em vạch; chia .72 để số đứng ĐÚNG dưới vạch */ tube.appendChild(so); } }
       tube.appendChild(fill);
       var tay = el("div.l3-nh-tay", { role: "slider", tabindex: "0", "aria-label": "cột đỏ – kéo tới nhiệt độ đúng", "aria-valuemin": String(MIN), "aria-valuemax": String(MAX) }); fill.appendChild(tay); tay.style.touchAction = "none"; tube.style.touchAction = "none";
       function paint() { fill.style.width = ((t - MIN) / (MAX - MIN) * WW) + "em"; tay.setAttribute("aria-valuenow", String(t)); }
@@ -2282,6 +2291,6 @@
     + "div.play-doc .l2-card.l3-nhiet.gon .l3-nh-hang{padding:.15em .5em .75em 0}div.play-doc .l2-card.l3-nhiet.gon .l3-nh-bau{width:1.5em;height:1.5em}div.play-doc .l2-card.l3-nhiet.gon .l3-nh-ong{height:.9em}div.play-doc .l2-card.l3-nhiet.gon .l3-nh-ten{width:5.6em;font-size:.75em;white-space:nowrap}"   /* #177: K38 bản B 7 nhiệt kế gọn */
     + "div.play-doc .l2-card.l2-fig{padding:.3em .4em!important}}"   /* #177: hình kèm câu (K22 bảng) bớt lề */
     + "@media (orientation:portrait) and (max-width:700px){div.play-doc .l2-card.l2-dongs.nho{font-size:.86em}div.play-doc .l2-card.l2-dongs.nho2{font-size:.74em}}"
-    + "@media (orientation:landscape) and (min-width:900px){div.play-doc .l2-dongs.nd.hai{display:grid;grid-template-columns:1fr 1fr;max-width:58em;column-gap:1.4em}div.play-doc .l2-dongs.nd.hai .l2-pt{margin:.05em 0}}");
+    + "@media (orientation:landscape) and (min-width:900px){div.play-doc .l2-dongs.nd{font-size:.78em;max-width:36em}div.play-doc .l2-dongs.nd.hai{display:grid;grid-template-columns:1fr 1fr;max-width:58em;column-gap:1.4em;font-size:.78em}div.play-doc .l2-dongs.nd.hai .l2-pt{margin:.05em 0}}");
   Play.style("l2", CSS);
 })();

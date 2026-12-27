@@ -1,5 +1,5 @@
 /* 🎨 #43A → #45A · kind "ruler_drag" – câu 4 ĐO BÚT CHÌ (DAC-TA bản 7 "Câu 4"; mẫu mau-tro-choi.html Q4, Minh OK 12/12 14:28 + 15:39).
-   play: {kind:"ruler_drag", objectMm:65, snap:"cm"}
+   play: {kind:"ruler_drag", objectMm:65, snap:"cm", vat?}   (#187: vat = que | tay | la | sap | phan | keo – không có: bút chì)
    · MỌI THỨ NHỎ LẠI cho rộng chỗ đo: 1 mm = 4 đơn vị SVG (khung 600); bút chì nằm giữa, HẠ THẤP (không sát mép trên); thước 0–10 cm nằm riêng ở dưới.
    · kéo thước (ngang + dọc, không xoay) – hoặc chạm thước → chạm chỗ muốn đặt vạch 0.
    · HÍT: thả thước gần bút chì → thước trượt tới nằm ngay dưới bút, VẠCH CM GẦN NHẤT (0, 1, 2, 3 …) thẳng đầu trái bút chì
@@ -19,13 +19,22 @@
       var L = Math.max(20, Math.min(100, +P.objectMm || 65)) * u, PL = Math.round(Math.max(HEP ? 40 : 110, (SW - L) / 2 - 20)), PY = HEP ? 120 : 140, PH = 22;
       el("rect", { x: 0, y: 0, width: SW, height: SH, fill: "--p-paper", "data-bg": 1 }, svg);
       /* bút chì: tẩy + đai + thân + gỗ + ngòi (dài đúng objectMm) */
-      var pen = el("g", { "data-ov": "but-chi" }, svg), body = L - 24;
+      var VAT = P.vat, pen = el("g", { "data-ov": VAT ? "vat-" + VAT : "but-chi" }, svg), body = L - 24;
+      /* #187 (làm lại #185, RA-2 dòng 8): vật đo khác bút chì – play.vat que | tay | la | sap | phan | keo; vật dài ĐÚNG objectMm (từ PL tới PL + L) */
+      if (VAT === "que") { el("rect", { x: PL, y: PY + 7, width: L, height: 8, rx: 4, fill: "#F2B35A", stroke: "#B9772B", "stroke-width": 2 }, pen); }
+      else if (VAT === "tay") { el("rect", { x: PL, y: PY - 2, width: L, height: PH + 4, rx: 8, fill: "#F7A8B8", stroke: "#C8687D", "stroke-width": 2.5 }, pen); el("rect", { x: PL + L * 0.45, y: PY - 2, width: L * 0.55, height: PH + 4, fill: "#5AA9E6", stroke: "#2F6FA6", "stroke-width": 2.5 }, pen); }
+      else if (VAT === "la") { el("path", { d: "M" + PL + " " + (PY + PH / 2) + " Q" + (PL + L * 0.5) + " " + (PY - 16) + " " + (PL + L) + " " + (PY + PH / 2) + " Q" + (PL + L * 0.5) + " " + (PY + PH + 16) + " " + PL + " " + (PY + PH / 2) + "Z", fill: "#7CC576", stroke: "#3F8A3A", "stroke-width": 2.5 }, pen); el("path", { d: "M" + PL + " " + (PY + PH / 2) + " H" + (PL + L - 6), stroke: "#3F8A3A", "stroke-width": 2 }, pen); }
+      else if (VAT === "sap") { el("rect", { x: PL, y: PY, width: L - 18, height: PH, rx: 3, fill: "#E5484D" }, pen); el("rect", { x: PL + 8, y: PY + 3, width: L - 34, height: PH - 6, fill: "#FFF1B8" }, pen); el("polygon", { points: (PL + L - 18) + "," + PY + " " + (PL + L) + "," + (PY + PH / 2) + " " + (PL + L - 18) + "," + (PY + PH), fill: "#E5484D" }, pen); }
+      else if (VAT === "phan") { el("rect", { x: PL, y: PY + 3, width: L, height: PH - 6, rx: 5, fill: "#FFFFFF", stroke: "#B8B0C8", "stroke-width": 2.5 }, pen); }
+      else if (VAT === "keo") { var kw = Math.min(16, L * 0.22); el("polygon", { points: PL + "," + PY + " " + (PL + kw) + "," + (PY + PH / 2) + " " + PL + "," + (PY + PH), fill: "#FCB515", stroke: "#B07A00", "stroke-width": 2 }, pen); el("polygon", { points: (PL + L) + "," + PY + " " + (PL + L - kw) + "," + (PY + PH / 2) + " " + (PL + L) + "," + (PY + PH), fill: "#FCB515", stroke: "#B07A00", "stroke-width": 2 }, pen); el("rect", { x: PL + kw, y: PY + 1, width: L - 2 * kw, height: PH - 2, rx: 9, fill: "#F28C38", stroke: "#B05A00", "stroke-width": 2 }, pen); }
+      if (!VAT) {
       el("rect", { x: PL, y: PY, width: body, height: PH, fill: "--p-pencil" }, pen);
       el("rect", { x: PL, y: PY, width: 11, height: PH, fill: "--p-eraser" }, pen);
       el("rect", { x: PL + 11, y: PY, width: 7, height: PH, fill: "--p-band" }, pen);
       el("rect", { x: PL, y: PY + 8, width: body, height: 4, fill: "--p-pencil-l" }, pen);
       el("polygon", { points: (PL + body) + "," + PY + " " + (PL + L) + "," + (PY + PH / 2) + " " + (PL + body) + "," + (PY + PH), fill: "--p-wood-tip" }, pen);
       el("polygon", { points: (PL + L - 7) + "," + (PY + 7.5) + " " + (PL + L) + "," + (PY + PH / 2) + " " + (PL + L - 7) + "," + (PY + 14.5), fill: "--p-ink" }, pen);
+      }
       /* thước: u đơn vị cho 1 mm, vạch 0 cách mép trái 20; mép phải cách vạch 10 cm 44 → chữ "cm" không đè số 10 */
       var r = el("g", { "class": "pl-ruler" }, svg), rv = el("g", { "data-ov": "thuoc" }, r), RW = CM * 10 * u + 64, RH = 46;
       el("rect", { x: 0, y: 0, width: RW, height: RH, rx: 6, fill: "--p-ruler", stroke: "--p-ruler-d", "stroke-width": 3, opacity: 0.96 }, rv);

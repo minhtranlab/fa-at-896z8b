@@ -38,8 +38,9 @@
         var g = el("g", { "data-ov": "so" }, svg);
         var str = el("line", { x1: 0, y1: -36, x2: 0, y2: -60, stroke: "#9c95c6", "stroke-width": 3, opacity: 0 }, g);
         var clip = el("rect", { x: -7, y: -66, width: 14, height: 12, rx: 3, fill: "#F28C38", opacity: 0 }, g);
-        el("rect", { x: -36, y: -36, width: 72, height: 72, rx: 14, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4 }, g);
-        K.text(g, 0, 15, String(c.text), { "font-size": 40 });
+        var tx = String(c.text), dai = tx.replace(/\s/g, "").length, fs = dai <= 3 ? 40 : dai === 4 ? 30 : 25, hw = dai <= 3 ? 36 : Math.min(42, step / 2 - 2);   /* #187 (duyệt 26/12 K12-L4): số 4 chữ số ("1 001") tràn thẻ, đè viền → chữ nhỏ lại, thẻ rộng hơn */
+        el("rect", { x: -hw, y: -36, width: 2 * hw, height: 72, rx: 14, fill: "#fff", stroke: "#c9c3e6", "stroke-width": 4 }, g);
+        K.text(g, 0, 10 + fs * 0.13, tx, { "font-size": fs });
         el("rect", { x: -40, y: -40, width: 80, height: 80, fill: "transparent", "class": "pl-hit" }, g);
         var o = { id: c.id, g: g, str: str, clip: clip, home: { x: x, y: HOME }, up: { x: x, y: UP }, p: { x: x, y: HOME }, drag: false };
         K.drag(g, {

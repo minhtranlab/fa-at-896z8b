@@ -369,3 +369,11 @@
   .stage div.play-doc:has(.l2-fa-ghep.dt181) .doc-cell { min-height: max(1.75em, 48px); }
 }
 .stage div.play-doc .l2-card.l2-fa-ghep.hep1.dt181 .l2-fa-gten:first-child, div.play-doc .l2-card.l2-fa-ghep.hep1.dt181 .l2-fa-gten:first-child { align-self: end; padding-bottom: .2em; }   /* tên bạn trên: xuống đáy khung, không nằm dưới nút ↻ */
+
+/* #187 (duyệt 26/12 K36 "tờ lịch rất nhỏ khi iPad nằm ngang"): iPad ngang / máy tính – khay từ 6 thẻ chữ trở lên xếp MỘT hàng
+   (chữ thẻ nhỏ lại, thẻ vẫn cao ≥ 46 px, bỏ nhãn "Thẻ:") → hình phía trên (tờ lịch…) có thêm ~65 px chiều cao. Điện thoại / iPad dọc không đổi. */
+@media (orientation: landscape) and (min-width: 1000px) and (max-height: 900px) {
+  .play-doc .doc-bottom .pp-poolbox:has(> .chip:nth-child(6)) { flex-wrap: nowrap; justify-content: center; }
+  .play-doc .doc-bottom .pp-poolbox:has(> .chip:nth-child(6)) > .chip { font-size: .74em; min-height: 46px; padding-left: .55em; padding-right: .55em; flex: none; }
+  .play-doc .doc-bottom .pp-poolwrap:has(.chip:nth-child(6)) > .pp-pool-label { display: none; }
+}

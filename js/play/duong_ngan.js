@@ -395,7 +395,7 @@
         },
         destroy: function () { unbind(); try { if (own) own.pause(); } catch (e) {} },
         getValue: function () { var o = {}; keys.forEach(function (k) { o[sumId[k]] = sums[k].value; }); o[pickId] = pick || ""; return o; },
-        isComplete: function () { return keys.every(function (k) { return sums[k].value !== ""; }) && !!pick; },
+        isComplete: function () { if (K.play.chiChamXe) return !!pick; return keys.every(function (k) { return sums[k].value !== ""; }) && !!pick; },   /* #187 (làm lại #185, D108): play.chiChamXe – chỉ chấm ô chọn xe; ô quãng đường là ô nháp, không bắt buộc */
         /* #77 (M28): sau Xong hai xe chạy TỪ TỪ A → B theo đường của mình, CÙNG tốc độ → xe đường ngắn về trước (B sáng lên khi xe đầu tới).
            Nhảy từ bến ra A 0,35 s, đường dài nhất chạy 3,2 s. Trả số ms → lõi (Canh.reward) chờ xem hết rồi mới sang câu. */
         played: function () {
