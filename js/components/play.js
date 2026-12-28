@@ -768,7 +768,7 @@
     function goiY195(K, q) {
       var M = { l2_fa_ghep: [['.l2-fa-gc[data-r="0"]', "mot"], ['.l2-fa-gc[data-r="1"]', "mot"]], l2_xe: [[".l2-xe-nut", "tat"]], l2_gap_khay: [[".l2-gk-tru, .l2-gk-cong", "tat"]],
         l3_to_o: [[".l3-to-o", "mot"]], l3_dong: [[".l3-dong-d", "tat"]], l3_tien: [[".l3-tien-to", "mot"]], l3_nhiet: [[".l3-nh-tay", "tat"]], l3_nhiet_keo: [[".l3-nh-keo .l3-nh-do", "mot"]],
-        l3_cot: [[".l3-cot-tay", "tat"]], l2_mang: [[".l2-tui-to.kin", "mot"]], l3_bong_tha: [[".l3-bong-b.tha", "mot"]], l2_tia: [[".l2-tia-c.co .l2-tia-ech", "mot"]], l2_chia: [[".l2-chia-kho .l2-chia-v", "mot"]] };
+        l3_cot: [[".l3-cot-tay", "tat"]], l2_mang: [[".l2-tui-to.kin", "mot"]], l3_bong_tha: [[".l3-bong-b.tha, .l3-t2-b0", "mot"]], l2_tia: [[".l2-tia-c.co .l2-tia-ech, .l2-t2-ech .l2-tia-ech", "mot"]], l2_chia: [[".l2-chia-kho .l2-chia-v", "mot"]] };
       var m = M[(q.play || {}).kind]; if (!m || !K.goiY) return;
       setTimeout(function () { var host = K.host; if (!host || !host.isConnected) return;
         m.forEach(function (x) { var ns = Array.prototype.slice.call(host.querySelectorAll(x[0])); K.goiY(x[1] === "mot" ? ns.slice(0, 1) : ns); }); }, 60);
