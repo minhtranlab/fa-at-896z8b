@@ -202,6 +202,7 @@
       ".q{position:relative;padding-left:46px;margin:0 0 24px;break-inside:avoid;page-break-inside:avoid}" +
       ".badge{width:31px;height:31px;border-radius:50%;background:#361D46;color:#fff;font-weight:800;font-size:15.5px;display:flex;align-items:center;justify-content:center;position:absolute;left:0;top:0}" +
       ".prompt{font-size:16.5px;font-weight:700;margin:2px 0 0;white-space:pre-line}.note{font-style:italic;color:#555;font-size:13.5px;margin:0 0 8px}.nw{white-space:nowrap}" +
+      ".goiy{display:flex;align-items:flex-end;gap:10px;margin:2px 0}.goiy .gv svg{display:block;height:42px;width:auto;max-width:110px}.goiy .gd{font-weight:800;font-size:22px;color:#555;line-height:1;padding-bottom:6px}" +
       ".fig{margin:4px 0 10px}.fig:not(.chup) svg{display:block;max-width:440px;max-height:200px;width:auto;height:auto}.fig.chup{display:flex}.fig.chup>div{flex:none}" +
       ".o{display:inline-block;width:86px;height:36px;border:2px solid #111;border-radius:6px;vertical-align:middle;background:#fff}" +
       ".ans{display:flex;flex-wrap:wrap;gap:4px 34px}.ansrow{font-size:16.5px;font-weight:700;margin:4px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}" +
@@ -239,10 +240,15 @@
     "font-weight", "font-style", "line-height", "text-align", "white-space", "letter-spacing", "text-decoration-line", "vertical-align", "box-sizing", "flex-direction", "flex-wrap", "justify-content", "align-items", "align-content", "align-self", "justify-items",
     "justify-self", "flex-grow", "flex-shrink", "flex-basis", "order", "row-gap", "column-gap", "grid-template-columns", "grid-template-rows", "grid-column-start", "grid-column-end", "grid-row-start", "grid-row-end", "grid-auto-flow", "grid-auto-rows",
     "grid-auto-columns", "transform", "transform-origin", "zoom", "overflow-x", "overflow-y", "opacity", "box-shadow", "z-index", "visibility", "object-fit", "text-transform", "filter", "border-collapse", "font-variant-numeric", "text-shadow", "outline-style", "outline-width", "outline-color"];
+  var DEM_NEN = false;   // true: tính cả nền trang trí (chỉ để giữ cỡ hình như cảnh gốc)
   function boQua(n) {
     if (n.nodeType !== 1) return false;
     var c = n.getAttribute("class") || "";
     if (/(^|\s)(play-tools|c20-tool|play-redo|play-ghost|ans-pad|keypad|doc-pad|play-hint|hint-hand)(\s|$)/.test(c) || n.tagName === "SCRIPT" || n.tagName === "BUTTON" && /Làm lại/.test(n.getAttribute("aria-label") || "")) return true;
+    /* #200 (D116): bản in nền trắng, không chi tiết thao tác – bỏ nền trang trí (data-bg: trời, cỏ, sân khấu, nền xanh đêm…), tay kéo cột ⇅, khay kéo thả, dãy dấu > < = để kéo, xe chở */
+    if (n.hasAttribute("data-bg") && !DEM_NEN || /(^|\s)(l3-cot-tay|pl-croc|l3-tien-khay|l2-xe-bed)(\s|$)/.test(c)) return true;
+    if (n.firstElementChild && /^khay-/.test(n.firstElementChild.getAttribute("data-ov") || "")) return true;   // quy_luat: vật trong khay để kéo
+    if (/(^|\s)l2-xe-hd(\s|$)/.test(c) && /Xe tải/.test(n.textContent || "")) return true;
     var la = n.tagName === "BUTTON" || n.tagName.toLowerCase() === "text" || !n.children.length;
     var tx = !la || n instanceof SVGElement && n.tagName.toLowerCase() !== "text" ? "" : (n.textContent || "").trim();   // lời thao tác của máy (Kéo…, bấm…, Lấy thử…) không in
     return tx.length > 0 && tx.length < 70 && /^(Kéo|Chạm|Bấm)\s|\(hoặc bấm|Lấy thử|^[−+–-]?\s*(Bớt|Thêm) khay|Con đã lấy thử|Con đưa cô/.test(tx);
@@ -313,24 +319,61 @@
     return u ? { x: u.l - R0.left, y: u.t - R0.top, w: u.r - u.l, h: u.b - u.t, W: R0.width, H: R0.height } : null;
   }
   function chupMot(hold) {
+    DEM_NEN = true; var v0 = vung(hold); DEM_NEN = false;   // cỡ hình theo cả cảnh (như #199) – cắt theo phần vẽ, không lấy nền
     var v = vung(hold); if (!v || v.w < 16 || v.h < 12) return "";
     var pad = 4; v.x = Math.max(0, v.x - pad); v.y = Math.max(0, v.y - pad); v.w = Math.min(v.W - v.x, v.w + 2 * pad); v.h = Math.min(v.H - v.y, v.h + 2 * pad);
     var node = nhanBan(hold), A0 = v.W * v.H;
     /* bỏ nền / viền / bóng của các khung lớn (thẻ cảnh màn con) – bản in chỉ giữ phần vẽ */
     (function lot(s, d) {
       var r = s.getBoundingClientRect();
-      if (!(s instanceof SVGElement) && s.children.length && r.width * r.height >= 0.2 * A0) { d.style.background = "none"; d.style.border = "0"; d.style.boxShadow = "none"; d.style.outline = "0"; }
+      if (!(s instanceof SVGElement) && s.children.length && (r.width * r.height >= 0.2 * A0 || r.width * r.height >= 0.5 * v.w * v.h)) { d.style.background = "none"; d.style.border = "0"; d.style.boxShadow = "none"; d.style.outline = "0"; }
+      /* #200: mảng tô đậm rất lớn (rèm sân khấu…) → tô nhạt cho đỡ tốn mực, giữ nét viền */
+      if (s instanceof SVGElement && /^(path|rect|polygon|ellipse|circle)$/i.test(s.tagName) && r.width * r.height >= 0.3 * v.w * v.h) { var f = sang(getComputedStyle(s).fill); if (f && f.a > 0.5 && f.l < 0.6) { var m = /rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(s).fill); d.style.fill = "rgb(" + [1, 2, 3].map(function (j) { return Math.round(+m[j] + (255 - m[j]) * 0.72); }).join(",") + ")"; } }
       var a = s.children, b = d.children, j = 0;
       for (var i = 0; i < a.length; i++) { if (boQua(a[i])) continue; lot(a[i], b[j++]); }
     })(hold, node);
     node.style.position = "absolute"; node.style.left = (-v.x).toFixed(1) + "px"; node.style.top = (-v.y).toFixed(1) + "px"; node.style.margin = "0"; node.style.zoom = "1";
     node.style.width = v.W.toFixed(1) + "px"; node.style.height = v.H.toFixed(1) + "px"; node.style.maxWidth = "none"; node.style.maxHeight = "none"; node.style.flex = "none";
-    var kz = Math.min(1.3, KHUNG_W / v.w, KHUNG_H / v.h);
+    var kz0 = v0 ? Math.min(1.3, KHUNG_W / v0.w, KHUNG_H / v0.h) : 1.3, kz = Math.min(1.3, KHUNG_W / v.w, KHUNG_H / v.h, kz0 * 1.35);   // bỏ nền rồi phóng tối đa 1,35 lần cỡ cũ
     var st = GIA.length ? "<style>" + GIA.join("") + "</style>" : ""; GIA = [];
     return st + '<div style="width:' + Math.round(v.w * kz) + "px;height:" + Math.round(v.h * kz) + 'px;overflow:hidden;position:relative;contain:paint"><div style="zoom:' + kz.toFixed(3) + ";width:" + Math.round(v.w) + "px;height:" + Math.round(v.h) + 'px;overflow:hidden;position:relative;contain:paint">' + node.outerHTML + "</div></div>";
   }
+  /* #200 (D116, Minh 28/12): câu đã ghi số lượng trong lời đề → bản in không vẽ đủ vật, chỉ 1 hàng gợi ý (2–4 vật + "…");
+     hình chỉ trang trí / trùng nội dung → bỏ. Câu mà hình LÀ dữ kiện (đếm hình, biểu đồ, nhiệt kế, thước, đồng hồ, tia số, lịch, hình học…) giữ đủ hình.
+     GOI_Y[kind] = chỗ lấy hình vật trong cảnh · BO_HINH: cảnh chỉ trang trí (copy_tray luôn vẽ sư tử dù lời đề là voi/hổ… → bỏ hẳn). */
+  var GOI_Y = { l2_chia: ".l2-chia-ico", l2_gap_khay: ".l2-gk-ico", l2_hop_bi: ".l2-hb-bi", l2_mang: ".l2-mang-ico", l2_tranh_roi: ".l2-roi", l2_tranh: ".l2-nhom .l2-ico", l3_to_o: ".l3-to-ico", l2_fa_ghep: ".l2-fa-ico" };
+  var BO_HINH = { copy_tray: 1, l2_doc_so: 1, l3_tien: 1 };   // l3_tien: các tờ tiền đã liệt kê ở A, B, C… – bỏ hình ví cho đỡ mực
+  function loiDe(q) { return String(q.prompt || "").replace(/^\[[^\]]*\]\s*/, ""); }   // (bỏ nhãn [kind|type] của danh mục thử)
+  function coSo(q) { return /\d/.test(loiDe(q)); }
+  var DON_VI = /^(g|kg|yến|tạ|tấn|l|ml|km|m|cm|mm|dm|ha|(k|c|d|m)?m[²³]|đồng|giờ|phút|giây|ngày|tuần|tháng|năm|thế|°C|%|lần)$/;
+  function nhieuVat(q) {   // lời đề có "N vật" (N ≥ 2, không phải đơn vị đo) → vẽ lặp vài vật
+    var re = /(\d[\d ]*)\s+([^\s,.?:;]+)/g, m, t = loiDe(q);
+    while ((m = re.exec(t))) if (+m[1].replace(/\s/g, "") >= 2 && !DON_VI.test(m[2])) return true;
+    return false;
+  }
+  function goiY(hold, sel, lap) {   // → '<div class="goiy">' + vài hình vật + "…" (lap: chỉ có 1 hình → vẽ lặp 3 lần)
+    var ds = Array.prototype.slice.call(hold.querySelectorAll(sel)).map(function (e) { return e.tagName.toLowerCase() === "svg" ? e : e.querySelector("svg"); }).filter(Boolean);
+    if (!ds.length) return "";
+    var ma = ds.map(function (x) { var c = x.cloneNode(true); c.removeAttribute("class"); c.removeAttribute("style"); c.removeAttribute("width"); c.removeAttribute("height"); return svgSach(c.outerHTML); });
+    var khac = uniq_(ma), chon = khac.length >= 2 ? khac.slice(0, 4) : ma.slice(0, Math.min(3, ma.length));
+    if (lap && chon.length === 1) { chon = [ma[0], ma[0], ma[0]]; ma = ma.concat(ma[0], ma[0], ma[0]); }
+    return '<div class="goiy">' + chon.map(function (m) { return '<span class="gv">' + m + "</span>"; }).join("") + (ma.length > chon.length ? '<span class="gd">…</span>' : "") + "</div>";
+  }
+  function suaCanh(q, hd) {   // #200: cảnh vẽ lệch lời đề → sửa trên bản dựng ẩn (chỉ bản in)
+    var P = q.play || {}, NS = "http://www.w3.org/2000/svg";
+    if (P.kind === "balance") {   // balance chỉ có hình quả bí / dưa hấu: "bắp cải", "đu đủ"… → thẻ tên thay hình quả bí
+      var it = P.item || {}, pk = hd.querySelector('[data-ov="qua-bi"]');
+      if (!pk || !it.name || /^(quả\s+)?bí/i.test(it.name)) return;
+      var b = pk.getBBox(), w = Math.max(b.width, 40 + 17 * it.name.length), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      while (pk.firstChild) pk.removeChild(pk.firstChild);
+      var r = document.createElementNS(NS, "rect"), t = document.createElementNS(NS, "text");
+      [["x", cx - w / 2], ["y", cy - 30], ["width", w], ["height", 60], ["rx", 14], ["fill", "#fff"], ["stroke", "#361D46"], ["stroke-width", 3]].forEach(function (a) { r.setAttribute(a[0], a[1]); });
+      [["x", cx], ["y", cy + 10], ["text-anchor", "middle"], ["font-size", 30], ["font-weight", 800], ["fill", "#361D46"], ["font-family", "Nunito, Arial, sans-serif"]].forEach(function (a) { t.setAttribute(a[0], a[1]); });
+      t.textContent = it.name; pk.appendChild(r); pk.appendChild(t);
+    }
+  }
   function chupHinh(qs) {   // → Promise({chỉ số câu: html hình})
-    var can = []; (qs || []).forEach(function (q, i) { var k = (q.play || {}).kind; if (k && !KHONG_CHUP[k] && !hinhTinh(q) && !coHinhLuaChon(q)) can.push(i); });
+    var can = []; (qs || []).forEach(function (q, i) { var k = (q.play || {}).kind; if (k && !KHONG_CHUP[k] && !(BO_HINH[k] && coSo(q)) && !hinhTinh(q) && !coHinhLuaChon(q)) can.push(i); });
     if (!can.length || !window.Canh) return Promise.resolve({});
     var kho = document.createElement("div");
     kho.setAttribute("aria-hidden", "true");
@@ -349,7 +392,7 @@
         var xong = khung.every(function (k) { var hd = k.h.querySelector(".play-hold"); return !hd || hd.querySelector("svg.play-svg, .play-html > :not(.play-ghost)"); });
         if (!xong && Date.now() - t0 < 4000) return setTimeout(cho, 120);
         setTimeout(function () {
-          khung.forEach(function (k) { try { var hd = k.h.querySelector(".play-hold"); var s = hd ? chupMot(hd) : ""; if (s) o[k.i] = s; } catch (e) {} });
+          khung.forEach(function (k) { try { var hd = k.h.querySelector(".play-hold"), q = qs[k.i], g = GOI_Y[(q.play || {}).kind]; if (hd) suaCanh(q, hd); var s = !hd ? "" : (g && coSo(q) ? goiY(hd, g, nhieuVat(q)) : "") || chupMot(hd); if (s) o[k.i] = s; } catch (e) {} });
           kho.remove(); res(o);
         }, 900);
       })();
