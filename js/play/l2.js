@@ -1846,7 +1846,7 @@
       var nhan = P.nhan_moi || (MAX / B > 10 ? 2 : 1);   // số ghi trên trục mỗi `nhan` vạch · #187 (duyệt 26/12 K39-L3 "các số trên trục đứng dính nhau"): hơn 10 vạch → ghi số cách một vạch
       for (i = 0; i <= MAX; i += B) {
         var ln = el("div.l3-cot-ln"); ln.style.bottom = (i / MAX * HH) + "em"; plot.appendChild(ln);
-        if ((i / B) % nhan === 0) { var nb = el("div.l3-cot-so", String(i)); nb.style.bottom = (i / MAX * HH / 0.75) + "em"; plot.appendChild(nb); }   /* #187 (rà lỗi lặp K38 → K39): số trục có font-size .75em → em của số nhỏ hơn em vạch; chia .75 để số đứng ĐÚNG vạch (trước số 10 nằm ở vạch ~7,5) */
+        if ((i / B) % nhan === 0) { var nb = el("div.l3-cot-so", String(i)), nw = el("div.l3-cot-sow"); nw.style.cssText = "position:absolute;left:0;width:0;height:0;bottom:" + (i / MAX * HH) + "em"; nb.style.bottom = "0"; nw.appendChild(nb); plot.appendChild(nw); /* #198: khung 0 px đặt chỗ theo em của KHUNG (như vạch) – số đúng vạch dù cỡ số đổi */ }   /* #187 (rà lỗi lặp K38 → K39): số trục có font-size .75em → em của số nhỏ hơn em vạch; chia .75 để số đứng ĐÚNG vạch (trước số 10 nằm ở vạch ~7,5) */
       }
       var cols = el("div.l3-cot-cols"); plot.appendChild(cols);
       var thieu = null;
@@ -2013,7 +2013,7 @@
       (P.ds || []).forEach(function (d) {
         var box = el("div.l3-nh-hop"), tube = el("div.l3-nh-ong"), fill = el("div.l3-nh-do"), bulb = el("div.l3-nh-bau"), t = d.t, row = el("div.l3-nh-hang");
         tube.style.width = WW + "em";
-        for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)); so.style.left = ((v - MIN) / (MAX - MIN) * WW / 0.72) + "em"; /* #187 (duyệt 26/12 K38): số có font-size .72em → em của số nhỏ hơn em vạch; chia .72 để số đứng ĐÚNG dưới vạch */ tube.appendChild(so); } }
+        for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)), sw = el("div.l3-nh-sow"); sw.style.cssText = "position:absolute;top:0;height:100%;width:0;left:" + ((v - MIN) / (MAX - MIN) * WW) + "em"; so.style.left = "0"; sw.appendChild(so); /* #198: số nằm trong khung 0 px đặt chỗ theo em của ỐNG (như vạch) – số đứng đúng dưới vạch dù cỡ chữ số đổi (trước #187: em ÷ .72 của chính số → nâng chữ là lệch) */ tube.appendChild(sw); } }
         tube.appendChild(fill);
         function paint() { fill.style.width = ((t - MIN) / (MAX - MIN) * WW) + "em"; }
         paint();
@@ -2040,7 +2040,7 @@
       var P = K.play, MIN = P.min == null ? 0 : P.min, MAX = P.max || 50, WW = l2Doc177() ? 13 : 24, dau = P.dau == null ? MIN : P.dau,   /* #177: đt dọc ống ngắn như l3_nhiet */ touched = K.saved != null && K.saved !== "", t = touched ? +K.saved : dau;
       var card = el("div.l2-card.l3-nhiet.l3-nh-keo"), box = el("div.l3-nh-hop.keo"), tube = el("div.l3-nh-ong"), fill = el("div.l3-nh-do"), bulb = el("div.l3-nh-bau"), row = el("div.l3-nh-hang");
       tube.style.width = WW + "em";
-      for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)); so.style.left = ((v - MIN) / (MAX - MIN) * WW / 0.72) + "em"; /* #187 (duyệt 26/12 K38): số có font-size .72em → em của số nhỏ hơn em vạch; chia .72 để số đứng ĐÚNG dưới vạch */ tube.appendChild(so); } }
+      for (var v = MIN; v <= MAX; v++) { var g = el("div.l3-nh-g" + (v % 10 === 0 ? ".l" : v % 5 === 0 ? ".m" : "")); g.style.left = ((v - MIN) / (MAX - MIN) * WW) + "em"; tube.appendChild(g); if (v % 10 === 0) { var so = el("div.l3-nh-so", String(v)), sw = el("div.l3-nh-sow"); sw.style.cssText = "position:absolute;top:0;height:100%;width:0;left:" + ((v - MIN) / (MAX - MIN) * WW) + "em"; so.style.left = "0"; sw.appendChild(so); /* #198: số nằm trong khung 0 px đặt chỗ theo em của ỐNG (như vạch) – số đứng đúng dưới vạch dù cỡ chữ số đổi (trước #187: em ÷ .72 của chính số → nâng chữ là lệch) */ tube.appendChild(sw); } }
       tube.appendChild(fill);
       var tay = el("div.l3-nh-tay", { role: "slider", tabindex: "0", "aria-label": "cột đỏ – kéo tới nhiệt độ đúng", "aria-valuemin": String(MIN), "aria-valuemax": String(MAX) }); fill.appendChild(tay); tay.style.touchAction = "none"; tube.style.touchAction = "none";
       function paint() { fill.style.width = ((t - MIN) / (MAX - MIN) * WW) + "em"; tay.setAttribute("aria-valuenow", String(t)); }

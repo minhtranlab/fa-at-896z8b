@@ -381,3 +381,18 @@
   .play-doc .doc-bottom .pp-poolbox:has(> .chip:nth-child(6)) > .chip { font-size: .74em; min-height: 46px; padding-left: .55em; padding-right: .55em; flex: none; }
   .play-doc .doc-bottom .pp-poolwrap:has(.chip:nth-child(6)) > .pp-pool-label { display: none; }
 }
+
+/* #198 (D114 – Minh 28/12 iPad "chữ to nhỏ"): MỘT thang cỡ chữ lời đề cho mọi câu chơi (trước: bố cục dọc Nunito 1,08–1,55em, đường lớp 1/lớp 3 cũ
+   Baloo .92em → lật câu thấy đề nhảy 24 ↔ 46 px, hai kiểu chữ). Nay cùng Nunito 800, ngắn 1,3em · vừa 1,15em · dài 1,04em (em của .qview = clamp theo vw/vh).
+   Chỉ màn ≥ 700 × 560 (iPad, máy tính); đt giữ luật cũ (#73, #180). Chữ trong hình nhỏ hơn 15 px: play.js chuToiThieu. */
+@media (min-width: 700px) and (min-height: 560px) {
+  .stage .qview.c20-play .q-text, .stage .qview.play-doc .q-text { font-family: Nunito, var(--f-kid); font-weight: 800; line-height: 1.28; }
+  .stage .qview.c20-play.p-short .q-text, .stage .qview.play-doc.doc-short .q-text { font-size: 1.3em; }
+  .stage .qview.c20-play.p-mid .q-text, .stage .qview.play-doc.doc-mid .q-text { font-size: 1.15em; }
+  .stage .qview.c20-play.p-long .q-text, .stage .qview.play-doc.doc-long .q-text { font-size: 1.04em; }
+}
+@media (min-width: 700px) and (min-height: 560px) {   /* #198: chữ nhỏ cố định của dạng câu lõi (thứ tự, khay thẻ) – sàn 15 px; lời đề câu lõi cùng kiểu chữ */
+  .stage .qview .q-text { font-family: Nunito, var(--f-kid); font-weight: 800; }
+  .stage .order-num { font-size: max(15px, .6em); }
+  .stage .pp-pool-label { font-size: max(15px, .7em); }
+}

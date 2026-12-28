@@ -252,6 +252,8 @@
   }
 
   /* ---------- Play.mount (gọi từ Canh.mount) ---------- */
+  /* #198: lớp độ dài lời đề cho đường lớp 1 / lớp 3 cũ (như .doc-short/mid/long của bố cục dọc) → play.css dùng chung một thang cỡ chữ đề */
+  function dodai198(q) { var len = String(q.prompt || "").length; return len <= 48 ? ".p-short" : len <= 110 ? ".p-mid" : ".p-long"; }
   function mount(q, host, saved, opts, kit) {
     opts = opts || {};
     var kind = q.play.kind;
@@ -260,7 +262,7 @@
     var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
     function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
     var el = UI.el, n = parseInt(String(q.id).slice(-2), 10) || 0;
-    var view = el("div.qview.c20.c20-play.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-"));
+    var view = el("div.qview.c20.c20-play.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-") + dodai198(q));
     view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
     /* D53: không dòng hướng dẫn (trường `hint` bỏ qua). Nút ↻ (+ nút công cụ nếu kind cần) nằm TRONG khung cảnh, góc trên trái. */
     var tools = el("div.play-tools");
@@ -315,6 +317,7 @@
         cur = { getValue: function () { try { return api.getValue(); } catch (e) { return saved; } }, isComplete: function () { try { return !!(api.isComplete && api.isComplete()); } catch (e) { return false; } } };
       }
       if (api.reset) api.reset(!!(def.answer && api.getValue));   /* #187: kind tự giữ trả lời → reset(true) dựng lại câu đã làm (K.saved); kind khác như cũ */
+      chuToiThieu(ctx, view);   // #198
       view.classList.add("play-ready");
     }
     /* kind chưa có (file chưa làm / nạp lỗi) hoặc vẽ lỗi → câu này về BẢN CŨ (cảnh 20-cau / thành phần thường) ngay tại chỗ,
@@ -433,7 +436,7 @@
     var kind = q.play.kind, el = UI.el, n = parseInt(String(q.id).slice(-2), 10) || 0;
     var ctx = { q: q, saved: saved, opts: opts, off: [], changed: function () { if (opts.onChange) opts.onChange(); } };
     function cleanup() { ctx.off.splice(0).forEach(function (f) { try { f(); } catch (e) {} }); }
-    var view = el("div.qview.c20.c20-play.play-l1.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-"));
+    var view = el("div.qview.c20.c20-play.play-l1.qtype-" + q.type + ".c20-q" + n + ".play-" + kind.replace(/_/g, "-") + dodai198(q));
     view.appendChild(el("div.q-prompt", el("p.q-text", q.prompt || "")));
     if (String(q.prompt || "").length > 100) view.classList.add("q-long");   /* #73: lời đề rất dài của cô (đề chính câu 1, 4, 5, 6) → chữ gọn hơn trên đt dọc (play.css) */
     var body = el("div.c20-body.play-body.l1-body");
@@ -536,6 +539,7 @@
       if (api.destroy) ctx.off.push(function () { try { api.destroy(); } catch (e) {} });
       if (api.reset) api.reset(true);
       if (N) N.start();
+      chuToiThieu(ctx, view);   // #198
       view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { return f.call(api); } catch (e) {} };   // #77: played() trả số ms (vd xe chạy ~3,5 s) → Canh.reward chờ đủ rồi mới sang câu
       view.classList.add("play-ready");
     }
@@ -755,6 +759,7 @@
       vuaNgang(ctx, K);
       if (!K.bottom.firstChild) K.bottom.classList.add("doc-empty");
       if (!K.ans.firstChild) K.ans.classList.add("doc-empty");
+      chuToiThieu(ctx, view);   // #198
       view._onPlayed = function () { var f = api && (api.played || api.celebrate); if (f) try { return f.call(api); } catch (e) {} };
       view.classList.add("play-ready");
     }
@@ -789,6 +794,81 @@
     return w;
   }
 
+  /* #198 (D114 – Minh 28/12 "trên iPad chữ to nhỏ, lệch, xấu; máy tính ok"): GỐC = cỡ màn, không phải Safari. Chữ trong hình đi theo hình
+     (SVG co theo viewBox, khung HTML co bằng zoom của K.fit) còn lời đề / chỗ trả lời đi theo vw–vh → ở cỡ iPad (1024–1180 ngang, hình co < 1)
+     số trục, nhãn, chữ trong bảng xuống 8–13 px cạnh lời đề 27–46 px; máy tính (≥ 1440) hình phóng ≥ 1 nên không lộ.
+     Sửa chung cho MỌI kind: sau khi vẽ (và mỗi lần khung đổi cỡ / cảnh đổi chữ) nâng chữ đang THẤY nhỏ hơn MIN px lên MIN (tối đa ×1,6):
+     – chữ SVG: đổi font-size của chính <text> (không đổi bố cục); hai nhãn nâng lên mà chồng nhau thì lùi dần về cỡ cũ (trục dày giữ đọc được);
+     – chữ HTML không nằm trong khối đang zoom (dòng a) b) c), thẻ, nhãn khay…): đổi font-size phần tử chứa chữ.
+     Chữ trong khối HTML đang được K.fit thu (zoom < 1) cũng nâng (tính cả zoom) rồi báo K.fit đo lại – hình chiếm phần lớn khối nên chữ vẫn to lên rõ. Lời đề, bàn phím không đụng. */
+  function chuToiThieu(ctx, view) {
+    var raf = 0, MIN = view.classList.contains("play-l1") ? 16 : 15, CAP = 1.6, lastW = 0, lastH = 0;
+    function hop(a, b) { return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }
+    function zoomTren(e) { var z = 1; for (var a = e; a && a !== view.parentNode && a.nodeType === 1; a = a.parentElement) if (a.style && a.style.zoom) z *= parseFloat(a.style.zoom) || 1; return z; }
+    function traLai(n) { if (n.getAttribute("data-fs0") !== null) { n.style.fontSize = n.getAttribute("data-fs0"); n.removeAttribute("data-fs0"); } }
+    function dat(n, px) { if (n.getAttribute("data-fs0") === null) n.setAttribute("data-fs0", n.style.fontSize || ""); n.style.fontSize = px.toFixed(2) + "px"; }
+    function run() {
+      raf = 0; if (!view.isConnected || !view.offsetWidth) return;
+      Array.prototype.forEach.call(view.querySelectorAll("[data-fs0]"), traLai);
+      /* 1. chữ SVG */
+      var ds = [];
+      Array.prototype.forEach.call(view.querySelectorAll("svg text"), function (t) {
+        if (t.closest(".play-ghost, .q-prompt") || !t.getScreenCTM) return;
+        var m = t.getScreenCTM(); if (!m) return; var sc = Math.sqrt(m.a * m.a + m.b * m.b), fs = parseFloat(getComputedStyle(t).fontSize) || 0;
+        if (!sc || !fs || !(t.textContent || "").trim()) return;
+        var r0 = t.getBoundingClientRect(); if (!r0.width) return;
+        var eff = fs * sc; ds.push({ t: t, fs: fs, f: eff < MIN - 0.3 ? Math.min(CAP, MIN / eff) : 1, r0: r0 });
+      });
+      var can = ds.filter(function (d) { return d.f > 1; });
+      if (can.length) {
+        can.forEach(function (d) { dat(d.t, d.fs * d.f); });
+        for (var vong = 0; vong < 5; vong++) {   // chồng nhau (mà trước không chồng) → lùi 15 % về cỡ cũ
+          var xau = new Set();
+          ds.forEach(function (d) { d.r1 = d.t.getBoundingClientRect(); });
+          for (var i = 0; i < ds.length; i++) for (var j = i + 1; j < ds.length; j++) {
+            var a = ds[i], b = ds[j]; if (a.f <= 1 && b.f <= 1) continue;
+            if (hop(a.r1, b.r1) && !hop(a.r0, b.r0)) { if (a.f > 1) xau.add(a); if (b.f > 1) xau.add(b); }
+          }
+          if (!xau.size) break;
+          xau.forEach(function (d) { d.f = vong === 4 ? 1 : Math.max(1, 1 + (d.f - 1) * 0.6); if (d.f <= 1.02) { d.f = 1; traLai(d.t); } else dat(d.t, d.fs * d.f); });
+        }
+      }
+      /* 2. chữ HTML ngoài khối zoom (không đụng lời đề, bàn phím, nút) */
+      var tw = document.createTreeWalker(view, NodeFilter.SHOW_TEXT), n, els = [];
+      while ((n = tw.nextNode())) {
+        var e = n.parentElement; if (!e || !n.textContent.trim() || els.indexOf(e) >= 0) continue;
+        if (e.closest("svg, .q-prompt, .keypad, .key, .play-tools, .play-ghost, .speak-l1")) continue;
+        els.push(e);
+      }
+      var khoiZoom = [], hops = [];
+      els.forEach(function (e) {
+        if (!e.offsetWidth) return;
+        var cs = getComputedStyle(e), z = zoomTren(e), fs = parseFloat(cs.fontSize) || 0; if (!fs || fs * z >= MIN - 0.3 || z < 0.3) return;
+        if (cs.position === "fixed" || /em/.test((e.style.left || "") + (e.style.top || "") + (e.style.right || "") + (e.style.bottom || ""))) return;   // nhãn đặt chỗ theo em của chính nó (số nhiệt kế…) – đổi cỡ là lệch chỗ
+        var hop = e.closest(".doc-ans, .doc-bottom"), k = null;
+        if (z < 0.97) { k = e; while (k && !(k.style && k.style.zoom)) k = k.parentElement; if (hop && k && hop.contains(k)) return; }   // khối trả lời do vuaNgang thu → để vuaNgang lo
+        dat(e, Math.min(fs * CAP, MIN / z));
+        if (k && khoiZoom.indexOf(k) < 0) khoiZoom.push(k);
+        if (hop && hops.indexOf(hop) < 0) hops.push(hop);
+      });
+      /* chỗ trả lời (.doc-ans / .doc-bottom): nâng chữ mà làm tràn ngang (hoặc khung câu phải cuộn) → trả cỡ cũ, giữ dòng như trước */
+      var st = view.parentNode && view.parentNode.parentNode;
+      hops.forEach(function (hop) {
+        var w = hop.getBoundingClientRect().width + 1, tran = Array.prototype.some.call(hop.children, function (b) { return b.scrollWidth * (b.getBoundingClientRect().width / (b.offsetWidth || 1)) > w || b.getBoundingClientRect().width > w; });
+        if (!tran && st && st.clientHeight && st.scrollHeight - st.clientHeight > 4) tran = true;
+        if (tran) Array.prototype.forEach.call(hop.querySelectorAll("[data-fs0]"), traLai);
+      });
+      /* khối đang zoom (K.fit): chữ to hơn so với hình → báo K.fit đo lại (nó chỉ nghe childList) bằng một ghi chú thêm-rồi-bớt */
+      khoiZoom.forEach(function (k) { var c = document.createComment("c198"); k.appendChild(c); k.removeChild(c); });
+    }
+    function later() { if (!raf) raf = requestAnimationFrame(run); }
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = view.offsetWidth, h = view.offsetHeight; if (Math.abs(w - lastW) < 2 && Math.abs(h - lastH) < 2) return; lastW = w; lastH = h; later(); }); ro.observe(view); ctx.off.push(function () { ro.disconnect(); }); }
+    if (window.MutationObserver) { var mo = new MutationObserver(function (ms) { for (var k = 0; k < ms.length; k++) { var m = ms[k], nn = [].concat(Array.prototype.slice.call(m.addedNodes), Array.prototype.slice.call(m.removedNodes)); if (nn.length && nn.every(function (x) { return x.nodeType === 8 && x.data === "c198"; })) continue; later(); return; } }); mo.observe(view, { childList: true, subtree: true, characterData: true }); ctx.off.push(function () { mo.disconnect(); }); }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+    var t1 = setTimeout(later, 400), t2 = setTimeout(later, 1200);   // sau K.fit / vuaNgang / máy tự xếp hình
+    ctx.off.push(function () { clearTimeout(t1); clearTimeout(t2); if (raf) cancelAnimationFrame(raf); });
+    later();
+  }
   /* #180 (RA-HOC-SINH-179 #14, #15, #23): hình tĩnh kèm câu (lịch K36, bảng K22, sơ đồ… – thẻ .l2-fig) nhỏ ở đt → CHẠM HÌNH là mở to
      gần kín màn (hình vẽ lại bằng SVG nên nét, chữ to theo), chạm lần nữa / nút ✕ là đóng. Chỉ hình tĩnh, không đụng cảnh chơi. */
   var hinhXuong = null;
