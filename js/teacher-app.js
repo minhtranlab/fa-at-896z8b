@@ -859,7 +859,7 @@
         var to = document.body.classList.contains("peek-to"); peekBo();   // sang câu khác → nét vẽ cũ mất
         peekK = k; UI.clear(V.peek); V.peek.classList.remove("hidden");
         var host = el("div.qhost");
-        V.peek.appendChild(el("div.peekhead", el("b", "Câu " + (k + 1)), el("span.mut", "Làm mẫu cho các con – không lưu, không chấm"), el("div.sp"),
+        V.peek.appendChild(el("div.peekhead", el("b", "Câu " + (k + 1)), el("div.sp"),   /* #196 (D114): bỏ dòng phụ */
           el("button.gb.sm.peekbig", { type: "button", "aria-pressed": "false", on: { click: function () { peekTo(!document.body.classList.contains("peek-to")); } } }, "Phóng to"),
           el("button.gb.sm.peekx", { type: "button", "aria-label": "Đóng câu", title: "Đóng", on: { click: closePeek } }, ic("x"))));
         var pq = el("div.kid-q.peekq", host), pbar = el("div.peekpen"); V.peek.appendChild(pbar); V.peek.appendChild(pq);

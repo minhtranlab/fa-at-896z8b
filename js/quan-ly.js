@@ -502,7 +502,7 @@
     });
     if (!admins.length) rows.appendChild(el("p.mut.qempty", "Chưa có admin."));
     var add = el("button.gb.sm.qaddadm", { type: "button", on: { click: function () { teacherForm(X, null, "admin"); } } }, X.ic("plus"), "Thêm admin");
-    return el("section.qblk.qadmblk", el("div.titlerow.qadmtitle", el("h2", "Admin"), el("span.mut", "xem + quản lý mọi lớp, giao bài về nhà · chỉ giáo viên phụ trách thêm / sửa"), el("div.sp"), add), rows);
+    return el("section.qblk.qadmblk", el("div.titlerow.qadmtitle", el("h2", "Admin"), el("div.sp"),   /* #196 (D114): bỏ dòng phụ */ add), rows);
   }
   /* ---------- 4.16 khối C (#169 4b): đề thả vào Google Drive – admin (#188 / 4.19: + thầy phụ trách; máy chủ cũ trả NOT_ALLOWED → không có nút) ----------
      Trang chủ hỏi máy chủ 1 lần (nhớ 1 phút): UNKNOWN_FN (máy chủ cũ) → không có nút; chưa bật → nút mờ "chưa bật"; đã bật → hộp có "Quét ngay" + kết quả từng đề. */
