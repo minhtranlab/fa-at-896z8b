@@ -35,7 +35,9 @@
         pans[s] = g;
       });
       /* quả bí (cố định trên đĩa) */
-      var pk = el("g", { "class": "pl-item", "data-ov": melon ? "dua-hau" : "qua-bi" }, svg);
+      /* #201 (D117, báo cáo #200): vẽ ĐÚNG vật theo item.name – đu đủ, bắp cải có hình riêng; tên khác chưa có hình → thẻ ghi tên (không vẽ quả bí sai nghĩa). Quả bí: tên "bí" hoặc không có tên. */
+      var ten = String(item.name || "").trim(), loai = melon ? "dua_hau" : /đu đủ/i.test(ten) ? "du_du" : /bắp cải|cải bắp/i.test(ten) ? "bap_cai" : !ten || /^(quả\s+)?bí/i.test(ten) ? "bi" : "the";
+      var pk = el("g", { "class": "pl-item", "data-ov": melon ? "dua-hau" : loai === "du_du" ? "du-du" : loai === "bap_cai" ? "bap-cai" : loai === "the" ? "the-ten" : "qua-bi" }, svg);
       if (melon) {   // #72: dưa hấu (vỏ xanh sọc đậm) – như mẫu mau-on-tap q9
         /* #76 (M27): sọc vẽ theo kinh tuyến, hai đầu sọc nằm TRÊN vỏ (không lòi ra ngoài) + vẽ vỏ viền lại lên trên cùng */
         el("ellipse", { cx: 0, cy: -38, rx: 50, ry: 38, fill: "#5DB866" }, pk);
@@ -46,11 +48,31 @@
         el("ellipse", { cx: 0, cy: -38, rx: 50, ry: 38, fill: "none", stroke: "#2E7337", "stroke-width": 3 }, pk);
         el("ellipse", { cx: -20, cy: -56, rx: 9, ry: 6, fill: "#fff", opacity: 0.3 }, pk);
         el("path", { d: "M0 -76 q3 -7 9 -8", stroke: "#6B4A2B", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, pk);
+      } else if (loai === "du_du") {   // đu đủ: quả thuôn hình giọt nằm ngang (đầu cuống nhỏ, đuôi phình), vỏ vàng cam loang xanh, cuống xanh
+        var DD = "M-58 -40 Q-50 -58 -14 -56 Q32 -56 52 -38 Q64 -20 48 -6 Q24 8 -16 -6 Q-48 -16 -58 -40Z";
+        el("path", { d: DD, fill: "#F7A23A" }, pk);
+        el("path", { d: "M-56 -42 Q-44 -56 -14 -54 Q-30 -44 -34 -24 Q-50 -26 -56 -42Z", fill: "#7DB843" }, pk);
+        el("path", { d: "M-6 -50 Q18 -48 30 -40", stroke: "#9CCB5A", "stroke-width": 5, "stroke-linecap": "round", fill: "none" }, pk);
+        el("path", { d: "M-4 -20 Q22 -14 44 -18", stroke: "#E5862A", "stroke-width": 3, "stroke-linecap": "round", fill: "none" }, pk);
+        el("path", { d: DD, fill: "none", stroke: "#B8651A", "stroke-width": 3, "stroke-linejoin": "round" }, pk);
+        el("ellipse", { cx: 12, cy: -42, rx: 12, ry: 4.5, fill: "#fff", opacity: 0.4 }, pk);
+        el("path", { d: "M-58 -40 q-8 -4 -10 -12", stroke: "#3E9474", "stroke-width": 6, "stroke-linecap": "round", fill: "none" }, pk);
+      } else if (loai === "bap_cai") {   // bắp cải: tròn xanh, lá ngoài đậm ôm quanh, gân lá nhạt
+        el("circle", { cx: 0, cy: -38, r: 40, fill: "#6DBB5E" }, pk);
+        el("path", { d: "M-40 -38 Q-44 -70 -8 -78 Q-30 -56 -26 -30 Q-24 -6 0 2 Q-36 2 -40 -38Z", fill: "#4E9E48" }, pk);
+        el("path", { d: "M40 -38 Q44 -70 8 -78 Q30 -56 26 -30 Q24 -6 0 2 Q36 2 40 -38Z", fill: "#4E9E48" }, pk);
+        el("circle", { cx: 0, cy: -40, r: 22, fill: "#A8DB8C" }, pk);
+        el("path", { d: "M0 -62 V-18 M-12 -56 Q-4 -40 -8 -22 M12 -56 Q4 -40 8 -22 M-30 -50 Q-22 -34 -26 -16 M30 -50 Q22 -34 26 -16", stroke: "#E4F5D6", "stroke-width": 2.6, "stroke-linecap": "round", fill: "none" }, pk);
+        el("circle", { cx: 0, cy: -38, r: 40, fill: "none", stroke: "#3A7F35", "stroke-width": 3 }, pk);
+      } else if (loai === "the") {   // tên chưa có hình → thẻ ghi tên
+        var tw = Math.max(96, 30 + 15 * ten.length);
+        el("rect", { x: -tw / 2, y: -66, width: tw, height: 56, rx: 14, fill: "#fff", stroke: "--p-ink", "stroke-width": 3 }, pk);
+        var tt = el("text", { x: 0, y: -29, "text-anchor": "middle", "font-size": 27, "font-weight": 800, fill: "--p-ink" }, pk); tt.textContent = ten;
       } else {
         el("ellipse", { cx: -26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk); el("ellipse", { cx: 26, cy: -34, rx: 30, ry: 34, fill: "--p-pump" }, pk);
         el("ellipse", { cx: 0, cy: -35, rx: 28, ry: 36, fill: "--p-pump-l" }, pk); el("rect", { x: -5, y: -80, width: 10, height: 16, rx: 3, fill: "--c-green" }, pk);
       }
-      var items = { pk: { g: pk, w: melon ? 104 : 112, m: item.g } }, ids = [];
+      var items = { pk: { g: pk, w: melon ? 104 : loai === "du_du" ? 112 : loai === "bap_cai" ? 84 : loai === "the" ? Math.min(180, Math.max(96, 30 + 15 * ten.length)) : 112, m: item.g } }, ids = [];
       /* quả cân: to nhỏ theo khối lượng */
       var sizeOf = function (m) { var t = Math.min(1, Math.max(0, Math.sqrt(m / wRef))); return { w: Math.round(52 + 34 * t), h: Math.round(38 + 28 * t) }; };
       ws.forEach(function (m, i) {
