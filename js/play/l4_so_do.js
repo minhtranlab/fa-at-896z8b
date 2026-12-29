@@ -68,7 +68,9 @@
     return '<circle cx="' + x + '" cy="' + r1(y + r * 0.1) + '" r="' + r + '" fill="' + mau + '"' + s + '/><path d="M' + x + " " + r1(y - r * 0.8) + "q" + r1(r * 0.5) + " " + r1(-r * 0.55) + " " + r1(r * 0.95) + " " + r1(-r * 0.25) + "q" + r1(-r * 0.45) + " " + r1(r * 0.5) + " " + r1(-r * 0.95) + " " + r1(r * 0.25) + 'z" fill="#58B592" stroke="' + INK + '" stroke-width="1.2"/>';
   }
   function que(x, y, h) { return '<rect x="' + r1(x - 3.5) + '" y="' + y + '" width="7" height="' + h + '" rx="3.5" fill="' + VANG + '" stroke="' + INK + '" stroke-width="1.6"/>'; }
-  function huy(x, y, t) { return '<circle cx="' + x + '" cy="' + y + '" r="11" fill="' + VANG + '" stroke="' + INK + '" stroke-width="2"/><text x="' + x + '" y="' + (y + 4.5) + '" text-anchor="middle" font-size="12" font-weight="900" fill="' + INK + '">' + t + "</text>"; }
+  /* #203 (Minh 29/12 K44 "vẽ 10 cái rồi đóng khung là người ta hiểu là có 10 cái… không cần những số nhỏ nhỏ nữa, quá loạn"): bỏ huy hiệu "10" */
+  function huy(x, y, t) { return ""; }
+  function huy175(x, y, t) { return '<circle cx="' + x + '" cy="' + y + '" r="11" fill="' + VANG + '" stroke="' + INK + '" stroke-width="2"/><text x="' + x + '" y="' + (y + 4.5) + '" text-anchor="middle" font-size="12" font-weight="900" fill="' + INK + '">' + t + "</text>"; }
   /* các "khối" đồ vật của số n: chục (bó / vỉ 10) + lẻ. c: cỡ ô. → [{w, h, ve(x, y)}] */
   function khoi(k, n, c) {
     var out = [], ch = Math.floor(n / 10), le = n % 10, i;
@@ -137,7 +139,7 @@
       var L = xep(khoi(k, h.dai, c2), x0, WW - 48, 8), y1 = y, hang = 0; L.cao.forEach(function (a) { hang += a + 8; }); hang = Math.max(hang, 42);
       m += the(10, y + (hang - 34) / 2 - 2, ten, wt2);
       var yy = y, xl = x0; L.dong.forEach(function (d, j) { d.forEach(function (e) { m += e.k.ve(e.x, yy + 6); xl = e.x + e.k.w; }); yy += L.cao[j] + 8; });
-      m += '<text x="' + (xl + 12) + '" y="' + (yy - L.cao[L.cao.length - 1] / 2 - 2) + '" font-size="22" font-weight="900" fill="' + INK + '">' + h.dai + "</text>";
+      /* #203: bỏ số ghi cuối hàng (21, 57, 36) – lời đề đã cho, hình chỉ vẽ đồ vật */
       y = y1 + hang + 6;
     });
     return { m: m, cao: y - oy + 4 };
@@ -147,7 +149,8 @@
     if (!loai) return { W: 640, H: hs, top: 0, hs: hs, hh: 0, loai: null };
     var hep = typeof innerWidth === "number" && innerWidth < 700 && innerHeight > innerWidth, WW = hep ? 400 : 640, kS = WW / 640;   /* #176 (CON-MO #175 "K44 Hình ảnh nhỏ ở 390"): đt dọc cảnh rộng 400 – sơ đồ thu theo (như cũ) */
     var hh = hinhAnh(P, 0, WW).cao;
-    return { W: WW, H: TOP + Math.max(hs * kS, hh), top: TOP, hs: hs * kS, hh: hh, loai: loai, kS: kS };
+    /* #203 (Minh 29/12 K44 "có hình ảnh được rồi, cần gì sơ đồ"): câu vẽ được hình → CHỈ hình ảnh, bỏ nút "Hình ảnh | Sơ đồ" và chế độ sơ đồ */
+    return { W: WW, H: hh + 8, top: 0, hs: hs * kS, hh: hh, loai: loai, kS: kS };
   }
   function nut(x, w, t, on) {
     return '<g class="sd-nut" data-che="' + (t === "Hình ảnh" ? "hinh" : "so_do") + '" role="button" aria-pressed="' + on + '" style="cursor:pointer"><rect x="' + x + '" y="6" width="' + w + '" height="34" rx="17" fill="' + (on ? INK : "transparent") + '"/><text x="' + (x + w / 2) + '" y="29" text-anchor="middle" font-size="17" font-weight="800" fill="' + (on ? "#FFFFFF" : INK) + '">' + t + "</text></g>";
@@ -162,9 +165,7 @@
       function ve() {
         var m = '<rect x="0" y="0" width="' + z.W + '" height="' + z.H + '" fill="#FFFFFF" data-bg="1"/>';
         if (z.loai) {
-          m += '<rect x="8" y="4" width="216" height="38" rx="19" fill="#F1ECF5"/>' + nut(10, 110, "Hình ảnh", che === "hinh") + nut(122, 100, "Sơ đồ", che === "so_do");
-          if (che === "hinh") m += hinhAnh(P, z.top + Math.max(0, (z.H - z.top - z.hh) / 2), z.W).m;
-          else m += z.kS && z.kS !== 1 ? '<g transform="translate(0 ' + (z.top + Math.max(0, (z.H - z.top - z.hs) / 2)) + ') scale(' + z.kS + ')">' + veSoDo(P, 0) + '</g>' : veSoDo(P, z.top + Math.max(0, (z.H - z.top - z.hs) / 2));
+          che = "hinh"; m += hinhAnh(P, 4, z.W).m;   /* #203: chỉ hình ảnh */
         } else m += veSoDo(P, 0);
         g.innerHTML = m;
         Array.prototype.forEach.call(g.querySelectorAll(".sd-nut"), function (b) {

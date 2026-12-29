@@ -81,7 +81,12 @@
         el("path", { d: "M" + (-sz.w / 2) + " 0 L" + (sz.w / 2) + " 0 L" + (sz.w * 0.38) + " " + (-sz.h) + " L" + (-sz.w * 0.38) + " " + (-sz.h) + "Z", fill: "--p-metal" }, vis);
         var hw = Math.max(sz.w + 10, 84), hh = Math.max(sz.h + 22, 80);
         el("rect", { x: -hw / 2, y: -hh + 4, width: hw, height: hh, fill: "transparent", "class": "pl-hit" }, g);   // vùng chạm to (đt dọc ≈ 50×47 px)
-        K.text(vis, 0, -sz.h * 0.34, label(m), { "font-size": sz.w > 70 ? 22 : 19, fill: "--c-white" });
+        /* #203 (Minh 29/12 K32 "trên iPad chữ 500 g, 600 g… lòi ra ngoài quả cân, chữ trắng lẫn nền"): chữ đơn vị (g / kg) nhỏ hơn số,
+           cả nhãn co cho nằm gọn trong mặt quả cân (đo bề rộng thật – iPad dùng phông khác cũng không tràn); chữ màu VÀNG viền tím than: lỡ lòi ra vẫn đọc được. */
+        var lb = label(m).split(" "), fz = sz.w > 70 ? 22 : 19, tq = K.text(vis, 0, -sz.h * 0.34, "", { "font-size": fz, fill: "#FFD84D", stroke: "#2A1636", "stroke-width": 3.2, "paint-order": "stroke", "stroke-linejoin": "round" });
+        var t1 = el("tspan", {}, tq); t1.textContent = lb[0]; var t2 = el("tspan", { "font-size": Math.round(fz * 0.66), dx: 2 }, tq); t2.textContent = lb[1] || "";
+        (function (tq, wMat) { function co() { try { var L = tq.getComputedTextLength(); if (L > wMat && L > 0) tq.setAttribute("transform", "scale(" + (wMat / L).toFixed(3) + " 1)"); } catch (e) {} }
+          co(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(co); })(tq, sz.w * 0.72);
         items[id] = { g: g, w: sz.w, m: m }; ids.push(id);
         K.drag(g, {
           start: function () { K.select(null); drag = id; },

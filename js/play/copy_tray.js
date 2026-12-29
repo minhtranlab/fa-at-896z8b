@@ -139,7 +139,20 @@
         if (id === "src") { if (n < MAX && dad(p)) { n++; draw(); } }
         else if (!dad(p)) { n--; draw(); }
       });
+      /* #203 (Minh 29/12 K20 "trên iPad hình nhỏ, nút refresh che mất con sư tử con"): khung cảnh nhỏ (iPad, trang duyệt) thì nút ↻ (cỡ cố định) đè con nhỏ.
+         Nay đưa nút ↻ ra NGOÀI khung: bên trái khung nếu đủ chỗ, không thì ngay trên góc trái khung. Khung to (máy tính) vẫn vậy – chỉ không còn đè hình. */
+      function nutNgoai203() {
+        var box = svg.closest && svg.closest(".play-box"), hold = box && box.parentNode; if (!box || !hold) return;
+        var t = box.querySelector(":scope > .play-tools") || hold.querySelector(":scope > .play-tools.ct203"); if (!t) return;
+        if (t.parentNode !== hold) { hold.appendChild(t); t.classList.add("ct203"); if (getComputedStyle(hold).position === "static") hold.style.position = "relative"; }
+        var r = box.getBoundingClientRect(), h = hold.getBoundingClientRect(), tw = t.offsetWidth || 44, x = r.left - h.left - tw - 8, y = r.top - h.top;
+        if (r.left < tw + 10) { x = r.left - h.left; y = r.top - h.top - tw - 6; if (r.top < tw + 70) { x = r.right - h.left - tw - 6; y = r.bottom - h.top + 6; } }
+        t.style.position = "absolute"; t.style.left = Math.round(x) + "px"; t.style.top = Math.round(y) + "px"; t.style.zIndex = 5;
+      }
+      if (window.ResizeObserver) { var ro203 = new ResizeObserver(function () { requestAnimationFrame(nutNgoai203); }); setTimeout(function () { var bx = svg.closest && svg.closest(".play-box"); if (bx) ro203.observe(bx); nutNgoai203(); }, 0); }
+      setTimeout(nutNgoai203, 300); K.on(window, "resize", function () { setTimeout(nutNgoai203, 120); });
       return {
+        destroy: function () { if (ro203) ro203.disconnect(); },
         reset: function () { if (ghost) ghost.remove(); ghost = null; n = 0; draw(); },
         count: function () { return n; }   // chỉ cho máy kiểm (kiem-play), không hiện ra màn
       };

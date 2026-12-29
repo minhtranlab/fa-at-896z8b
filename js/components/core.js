@@ -137,9 +137,21 @@
   };
   /* #156 luật 22 (CHỈ TTH + lớp 1): bấm thẻ → bản sao thẻ NỔI lên có bóng, DÍNH theo con trỏ (chuột) / nổi tại chỗ (cảm ứng);
      bấm ô (vùng thả rộng – luật 28) = đặt · bấm lại thẻ / ra ngoài vùng thả / Esc = bỏ, thẻ về chỗ cũ. Kéo kiểu cũ vẫn chạy. */
+  /* #203 (Minh 29/12 K17 "khi kéo, số không đi theo tay, bị mờ, xấu"): bản sao thẻ gắn vào <body> nên mất cỡ chữ / màu của khung câu (chữ bé tí, mờ).
+     Chép đúng kiểu đang thấy của thẻ gốc sang bản sao → thẻ kéo trông y như thẻ thật, rõ nét, đi theo tay. */
+  function ghost203(src, g) {
+    try { var cs = getComputedStyle(src);
+      ["fontSize", "fontWeight", "fontFamily", "lineHeight", "letterSpacing", "color", "backgroundColor", "backgroundImage", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
+       "borderTopStyle", "borderRightStyle", "borderBottomStyle", "borderLeftStyle", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor",
+       "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+       "display", "alignItems", "justifyContent", "textAlign", "boxSizing", "minWidth", "minHeight"].forEach(function (k) { g.style[k] = cs[k]; });
+      g.style.opacity = "1"; g.style.filter = "none"; g.style.boxShadow = "0 12px 24px rgba(54,29,70,.3), 0 3px 8px rgba(54,29,70,.2)"; g.style.transition = "none";
+    } catch (e) {}
+  }
+  QTypes._ghost203 = ghost203;
   PickPlace.prototype.carryStart = function (id, ev) {
     var self = this, chip = this.chips[id], r = chip.getBoundingClientRect(), mouse = !ev.pointerType || ev.pointerType === "mouse" || ev.pointerType === "pen";
-    var g = chip.cloneNode(true); g.classList.remove("picked"); g.classList.add("ghost", "carry"); g.removeAttribute("id");
+    var g = chip.cloneNode(true); g.classList.remove("picked"); g.classList.add("ghost", "carry"); g.removeAttribute("id"); ghost203(chip, g);
     g.style.width = r.width + "px"; g.style.height = r.height + "px";
     var ox = ev.clientX != null && mouse ? ev.clientX - r.left : r.width / 2, oy = ev.clientY != null && mouse ? ev.clientY - r.top : r.height / 2;
     function at(x, y) { g.style.transform = "translate(" + (x - ox) + "px," + (y - oy) + "px) rotate(-3deg) scale(1.06)"; }
@@ -232,12 +244,12 @@
         st.drag = true; self.select(id);
         var r = chip.getBoundingClientRect();
         st.ox = st.x - r.left; st.oy = st.y - r.top;
-        st.ghost = chip.cloneNode(true); st.ghost.classList.add("ghost");
+        st.ghost = chip.cloneNode(true); st.ghost.classList.remove("picked"); st.ghost.classList.add("ghost"); ghost203(chip, st.ghost);
         st.ghost.style.width = r.width + "px"; st.ghost.style.height = r.height + "px";
         document.body.appendChild(st.ghost); chip.classList.add("lifted");
       }
       if (st.drag) {
-        st.ghost.style.transform = "translate(" + (e.clientX - st.ox) + "px," + (e.clientY - st.oy) + "px) rotate(-3deg)";
+        st.ghost.style.transform = "translate(" + (e.clientX - st.ox) + "px," + (e.clientY - st.oy) + "px) rotate(-3deg) scale(1.06)";
         var over = dropAt(e.clientX, e.clientY, st.ghost.getBoundingClientRect());
         document.querySelectorAll(".pp-drop.over,.pp-pool.over").forEach(function (n) { if (n !== over) n.classList.remove("over"); });
         if (over) over.classList.add("over");
@@ -253,6 +265,7 @@
         var target = cancel ? null : dropAt(e.clientX, e.clientY, gr);
         if (target && target.dataset.slot) self.place(id, target.dataset.slot);
         else if (target && target.classList.contains("pp-pool")) self.place(id, null);
+        else if (!cancel && self.where[id]) self.place(id, null);   /* #203 luật L3 (Minh 29/12 "mọi dạng kéo vào ô đều phải kéo ra lại được"): kéo thẻ trong ô ra chỗ trống bất kỳ → thẻ về khay */
         else self.select(null);
       } else if (!cancel) self.tap(id, e);
     }
