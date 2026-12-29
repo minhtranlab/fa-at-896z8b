@@ -57,7 +57,7 @@
   {"id": "L1-tru-lay-di", "name": "Phép trừ: lấy đi (phạm vi 10)", "part": "Cộng, trừ", "week": 9, "alsoWeeks": [11]},
   {"id": "L1-tru-so-sanh", "name": "Phép trừ: so sánh hơn kém", "part": "Cộng, trừ", "week": 9, "alsoWeeks": [22]},
   {"id": "L1-tru-truc-so", "name": "Trừ trên trục số (nhảy sang trái)", "part": "Cộng, trừ", "week": 10, "alsoWeeks": [17, 30]},
-  {"id": "L1-tim-so-an", "name": "Tìm số bị che trong phép cộng, trừ", "part": "Cộng, trừ", "week": 10, "alsoWeeks": [18, 29]},
+  {"id": "L1-tim-so-an", "name": "Tìm thành phần chưa biết trong phép cộng, trừ", "part": "Cộng, trừ", "week": 10, "alsoWeeks": [18, 29]},
   {"id": "L1-tam-giac-ma-thuat", "name": "Tam giác ma thuật (tổng mỗi cạnh bằng nhau)", "part": "Tư duy logic", "week": 11, "alsoWeeks": [12, 29, 30]},
   {"id": "L1-so-sanh-bieu-thuc", "name": "So sánh biểu thức cộng (>, <, =)", "part": "Cộng, trừ", "week": 12},
   {"id": "L1-khoi-3d", "name": "Khối cầu, trụ, hộp chữ nhật, lập phương; 2D và 3D", "part": "Hình phẳng, hình khối", "week": 13},

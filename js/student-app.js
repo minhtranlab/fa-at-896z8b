@@ -246,6 +246,8 @@
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M4 21c.8-4.2 4-6.4 8-6.4s7.2 2.2 8 6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12.4 12H21M18 12v3.4M21 12v2.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     home: '<svg viewBox="0 0 24 24"><path d="M3.5 11.2 12 4l8.5 7.2M6 9.6V20h4.5v-5.2h3V20H18V9.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6"/><path d="M14.5 20c0-2.6 1.1-4.6 2.7-4.6s3.3 1.4 3.8 4.6"/></svg>',   // #205
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',   // #205
     planet: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="10.5" fill="var(--c-cyan)"/><path d="M13 16.5c3-2 9-2.6 14.5.6" stroke="var(--c-night)" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="18" ry="5.4" fill="none" stroke="var(--c-yel)" stroke-width="2.6" transform="rotate(-16 20 21)"/></svg>'
   };
   /* #61: dải "Đang đợi mạng…" CHỈ hiện khi (a) một lần gửi bị lỗi mạng (câu nằm trong hàng đợi chờ gửi lại) hoặc
@@ -404,6 +406,53 @@
       showMsg("net", showHub);
     });
   }
+  /* ---------- #205 (D110, D112): "Dành cho phụ huynh" – phụ huynh dùng chính tài khoản của con, con xem được. Điểm hiện khi con nộp bài
+     (bài trên lớp: khi buổi kết thúc), báo cáo bản thường (con làm tốt / cần luyện thêm); nhận xét của cô chỉ khi cô đã Gửi. Không Mức / Dễ / Khó. ---------- */
+  var THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  function phSo(x) { return x == null ? "–" : String(Math.round(x * 100) / 100).replace(".", ","); }
+  function phNgay(t) { var d = new Date(t); return THU[d.getDay()] + ", " + d.getDate() + "/" + (d.getMonth() + 1); }
+  function phCard(it) {
+    var nha = it.mode === "home", tag = el("span.ph-mode" + (nha ? ".nha" : ""), nha ? "Bài về nhà" : "Làm trên lớp");
+    var when = nha ? (it.at ? "Giao " + hwDate(it.at) : "") + (it.dueAt ? " · hạn " + hwDate(it.dueAt) : "") : it.at ? phNgay(it.at) : "";
+    var tt = el("div.pc-tt", el("b", String(kidTitle(it.title) || "Bài kiểm tra").replace(/^Toán lớp \d+\s*[–-]\s*/, "")), el("small", when, tag));
+    if (it.chuaLam) return el("article.pc.mo", el("div.pc-h", tt), el("p.pc-empty", "Con chưa làm bài này (đã hết hạn)."));
+    var sao = el("div.pc-st"); for (var i = 1; i <= 3; i++) sao.appendChild(el(i <= it.sao ? "span" : "i", "★"));
+    var card = el("article.pc", el("div.pc-h", tt, el("div.pc-score", el("div.pc-big", phSo(it.score), el("small", "/" + phSo(it.maxScore))), sao)));
+    card.appendChild(el("p.pc-line", it.nDung + " câu đúng / " + it.nQ + " câu" + (it.nMot ? " · " + it.nMot + " câu đúng một phần" : "") + (it.nTrong ? " · " + it.nTrong + " câu chưa làm" : "")));
+    var ulT = el("ul"), ulL = el("ul");
+    if ((it.tot || []).length) it.tot.forEach(function (g) { ulT.appendChild(el("li", el("b", g.ten), " ", el("span.mut", g.d + "/" + g.n + " câu đúng"))); });
+    else if ((it.dung || []).length) ulT.appendChild(el("li", "Con làm đúng câu " + it.dung.slice(0, 6).join(", ") + (it.dung.length > 6 ? "…" : "")));
+    else ulT.appendChild(el("li.mut", "Lần sau con làm tốt hơn nhé."));
+    (it.luyen || []).slice(0, 5).forEach(function (w) { ulL.appendChild(el("li", el("b", "Câu " + w.n), " · " + w.ten, w.c === "p" ? el("span.mut", " (đúng một phần)") : w.c === "x" ? el("span.mut", " (chưa làm)") : null)); });
+    if ((it.luyen || []).length > 5) ulL.appendChild(el("li.mut", "và " + (it.luyen.length - 5) + " câu khác"));
+    if (!(it.luyen || []).length) ulL.appendChild(el("li", "Con làm đúng hết các câu."));
+    card.appendChild(el("div.pc-grid", el("div.pc-box.tot", el("h3", "Con làm tốt"), ulT), el("div.pc-box.luyen", el("h3", "Con cần luyện thêm"), ulL)));
+    if (it.nhanXet && it.nhanXet.text) card.appendChild(el("div.pc-nx", el("h3", "Nhận xét của cô"), el("p", it.nhanXet.text), el("div.by", (it.nhanXet.ten ? it.nhanXet.ten + " gửi" : "Đã gửi") + (it.nhanXet.at ? " ngày " + hwDate(it.nhanXet.at) : ""))));
+    else card.appendChild(el("div.pc-nx.chua", "Cô chưa gửi nhận xét"));
+    return card;
+  }
+  function showParent() {
+    var a = acc();
+    if (!a) return showLogin();
+    var list = el("div.ph-list#ph-list", el("div.joining", el("span.spin"), "…"));
+    var sub = el("p.ph-sub", meIcon("ph-ava"), S.user && S.user.name ? "Kết quả học của " + S.user.name : "");
+    screen("s-ph", el("div.ph-wrap", el("div.ph",
+      el("div.ph-head", el("button.ph-back#ph-back", { type: "button", on: { click: showHub } }, UI.svg(ICO.back, "ph-ico"), "Về trang của con")),
+      el("h1", "Dành cho phụ huynh"), sub, list)));
+    UI.call("listChildReports", a.token).then(function (r) {
+      if (!list.isConnected) return;
+      if (r.classes && r.classes.length) sub.appendChild(document.createTextNode(" · " + r.classes.map(function (c) { return c.name; }).join(", ")));
+      UI.clear(list);
+      (r.items || []).forEach(function (it) { list.appendChild(phCard(it)); });
+      if (!list.firstChild) list.appendChild(el("p.ph-trong", "Con chưa làm bài nào."));
+    }, function (e) {
+      var c = UI.errCode(e);
+      if (c === "BAD_TOKEN" || c === "NOT_ALLOWED") { if (Store.forgetLogin) Store.forgetLogin(); return showLogin(); }
+      if (!list.isConnected) return;
+      UI.clear(list); list.appendChild(el("p.ph-trong", c === "UNKNOWN_FN" ? "Mục này chưa mở. Thầy cô sẽ báo khi dùng được." : "Mạng hơi chậm. Bạn thử lại nhé."));
+      if (c !== "UNKNOWN_FN") list.appendChild(el("button.btn.primary#ph-lai", { type: "button", on: { click: showParent } }, "Thử lại"));
+    });
+  }
   function hwDate(t) { var d = new Date(t); return d.getDate() + "/" + (d.getMonth() + 1); }
   function paintHub(a, h) {
     var digits = "", busy = false;
@@ -472,6 +521,7 @@
     if (!list.firstChild) list.appendChild(el("p.hw-empty", "Chưa có bài nào"));
     var top = el("header.hub-top",
       el("div.hub-me", meIcon("me-ava"), el("b", h.user.name || a.user.name)),
+      typeof Store.listChildReports === "function" ? el("button.ph-btn#ph-btn", { type: "button", on: { click: function () { unbindKeys(); showParent(); } } }, UI.svg(ICO.ph, "ph-ico"), el("span.lbl-dai", "Dành cho phụ huynh"), el("span.lbl-ngan", "Phụ huynh")) : null,   // #205 (D110)
       el("button.text-btn.hub-out#logout", { type: "button", on: { click: logout } }, "Đăng xuất"));
     screen("s-hub", el("div.hub", top, el("div.hub-body", codeSec, el("section.hub-hw", el("h2", "Bài về nhà"), list))));
     if (h.resume && !lastRoom()) codeSec.insertBefore(el("button.btn.primary.big.resume-room#resume-room", { type: "button", on: { click: function () { this.disabled = true; joinCode(h.resume.code, function (e) { UI.toast(UI.errText(e), "warn"); showHub(); }); } } },

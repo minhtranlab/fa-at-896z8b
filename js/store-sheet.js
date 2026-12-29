@@ -610,6 +610,11 @@
       saveReport: function (token, code, studentId, p) { return call("saveReport", [token, code, studentId, p || {}], { tries: 3, timeout: 30000 }); },
       markExported: function (token, code, studentId) { return call("markExported", [token, code, studentId], { tries: 3, timeout: 30000 }); },
 
+      /* #205: Dành cho phụ huynh (tài khoản con) · Ưu tiên dạy gì (cô) · đề theo kỹ năng (mỗi kỹ năng 1 câu). Chỉ đọc / sinh câu → thử lại an toàn. Máy chủ cũ: UNKNOWN_FN. */
+      listChildReports: function (token) { return call("listChildReports", [token], { tries: 3, timeout: 30000 }); },
+      uuTienLop: function (token, classId, n) { return call("uuTienLop", [token, classId, n], { tries: 3, timeout: 45000 }); },
+      deTuKyNang: function (token, p) { return call("deTuKyNang", [token, p || {}], { tries: 3, timeout: 30000 }); },
+
       /* 3.2: làm nóng máy chủ – 1 lần mỗi khoá ({}, {linkKey}, {code}). Chạy nền, lỗi bỏ qua (máy chủ 3.1 chưa có warmUp). */
       warmUp: function (o) {
         var k = JSON.stringify(o || {});

@@ -469,6 +469,14 @@
       if (goiY) { var g = goiY.split("|"), mg = /^[A-D]$/i.test(g[2]) ? "ABCD".indexOf(g[2].toUpperCase()) + 1 : Math.max(1, Math.min(4, +g[2] || 2)), ng = Math.max(SO_CAU_MIN, Math.min(MAX_CAU, +g[3] || SO_CAU_MD));
         S.lop = g[0]; S.hk = hkCua(g[0], g[1]); S.muc = mg;
         return UI.call("deGoiY", ctx.token, { lop: S.lop, hk: S.hk, muc: mg, doKho: "ABCD".charAt(mg - 1), n: ng }).then(function (r) { S.cau = (r.cau || []).slice(0, ng); S.title = "Đề gợi ý · " + tenLop(S.lop) + " · Mức " + mg; }); }
+      if (ctx.tuKn && ctx.tuKn.kn && ctx.tuKn.kn.length) {   // #205: từ "Ưu tiên dạy gì cho lớp này" – mỗi kỹ năng đã tick 1 câu, cô sửa tiếp được
+        var dn = new Date();
+        return UI.call("deTuKyNang", ctx.token, { classId: ctx.tuKn.classId || "", lop: S.lop, skills: ctx.tuKn.kn }).then(function (r) {
+          S.cau = (r.cau || []).slice(0, MAX_CAU); S.title = "Ôn tập " + dn.getDate() + "/" + (dn.getMonth() + 1);
+          if (r.muc) S.muc = r.muc;
+          if ((r.boQua || []).length) UI.toast(r.boQua.length + " kỹ năng chưa tạo được câu", "warn");
+        });
+      }
       try { var d = JSON.parse(localStorage.getItem(nhap) || "null"); if (d && d.cau) { S.title = d.title; S.lop = d.lop; S.cau = d.cau; } } catch (e) {}
     }).then(function () { ve(); }, function (e) { if (chuaBat(e)) baoChuaBat(w); else { UI.clear(w); w.appendChild(el("div.td-off", UI.errText(e))); } });
 
