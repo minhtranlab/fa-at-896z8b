@@ -10,7 +10,10 @@
    BỎ nút ◀ ▶ + "Đã đi" sau Kiểm tra / nộp / xem lại (bấm là đọc ra đáp số). Thay bằng hình động MINH HOẠ: xe chạy MƯỢT, lặp lại, không gắn với giờ
    (không dừng ở mốc giờ, không vệt theo giờ, không đồng hồ): một xe → chạy từ chỗ xuất phát tới đầu trục (cuối trục luôn khác đáp số – #187);
    hai xe → mỗi xe chỉ chạy một đoạn ngắn (≤ 30 % khoảng cách) về phía nhau rồi lặp, không bao giờ gặp nhau (chỗ gặp = đáp số). Máy giảm chuyển động: xe đứng yên.
-   play.chay === true vẫn mở chế độ bước (để dành luyện tập). */
+   play.chay === true vẫn mở chế độ bước (để dành luyện tập).
+   #210 (Minh duyệt lại 29/12 20:15 K52-L5-b): HAI XE NGƯỢC CHIỀU (bài gặp nhau) – bỏ số km ở hai đầu trục (0 và 255), chỉ ghi "255 km" ở GIỮA đường (độ dài quãng đường);
+   hình động: xe nhanh chạy nhanh hơn – mỗi xe đi quãng tỉ lệ với vận tốc của nó (cùng thời gian), tổng hai quãng ≤ 60 % đường nên hai xe không bao giờ gặp nhau (không lộ đáp số).
+   Hai xe cùng chiều cũng chạy theo tỉ lệ vận tốc. Một xe: như cũ. */
 (function () {
   "use strict";
   var CSS = ".play-l5-truc-cd .cd-ink{fill:var(--p-ink)} .play-l5-truc-cd .cd-line{stroke:var(--p-ink)}" +
@@ -28,7 +31,10 @@
       /* #180 (RA-HOC-SINH-179 #16): chữ trên trục to hơn (số 15 → 24, nhãn 16 → 22) – trước ~7 px trên trang duyệt iPad, ~8 px ở đt */
       var FS = 24, FN = 22;
       var g = K.el("g", {}, svg), m = '<line class="cd-line" x1="' + x0 + '" y1="170" x2="' + x1 + '" y2="170" stroke-width="5"/>';
-      for (var v = 0; v <= L + 1e-9; v += +P.buoc) m += '<line class="cd-line" x1="' + (x0 + v * k).toFixed(1) + '" y1="160" x2="' + (x0 + v * k).toFixed(1) + '" y2="180" stroke-width="3"/><text class="cd-ink" font-size="' + FS + '" font-weight="800" text-anchor="middle" x="' + (x0 + v * k).toFixed(1) + '" y="206">' + v + "</text>";
+      var GAP2 = xe.length === 2 && xe[0].v * xe[1].v < 0;   /* #210: bài gặp nhau – vạch hai đầu, không số; "L km" giữa đường */
+      if (GAP2) { [x0, x1].forEach(function (xx) { m += '<line class="cd-line" x1="' + xx + '" y1="160" x2="' + xx + '" y2="180" stroke-width="3"/>'; });
+        m += '<text class="cd-ink cd-dai" font-size="' + FS + '" font-weight="800" text-anchor="middle" x="' + ((x0 + x1) / 2) + '" y="206">' + String(P.dai).replace(/\B(?=(\d{3})+(?!\d))/g, function () { return String(P.dai).length > 4 ? " " : ""; }) + " km</text>"; }
+      else for (var v = 0; v <= L + 1e-9; v += +P.buoc) m += '<line class="cd-line" x1="' + (x0 + v * k).toFixed(1) + '" y1="160" x2="' + (x0 + v * k).toFixed(1) + '" y2="180" stroke-width="3"/><text class="cd-ink" font-size="' + FS + '" font-weight="800" text-anchor="middle" x="' + (x0 + v * k).toFixed(1) + '" y="206">' + v + "</text>";
       (P.nhan || []).forEach(function (n) { var nw = String(n[1]).length * FN * 0.27 + 4, nx = Math.max(nw, Math.min(600 - nw, x0 + n[0] * k));   /* #187 (duyệt 26/12 K52-L5-c): nhãn dài ("7 giờ 55 phút") ở đầu trục bị cắt chữ đầu → dời vào trong khung */
         m += '<text class="cd-ink" font-size="' + FN + '" font-weight="800" text-anchor="middle" x="' + nx.toFixed(1) + '" y="236">' + n[1] + "</text>"; });
       g.innerHTML = m;
@@ -61,8 +67,9 @@
       an(true);
       /* #195: hình động minh hoạ (không lộ đáp số) – xem chú thích đầu tệp */
       var dich = xe.map(function (x) {
-        if (xe.length === 2 && xe[0].v * xe[1].v < 0) { var gap = Math.abs(xe[1].tu - xe[0].tu); return x.tu + (x.v > 0 ? 1 : -1) * gap * 0.3; }
-        if (xe.length === 2) return Math.max(0, Math.min(L, x.tu + (x.v > 0 ? 1 : -1) * L * 0.25));   // cùng chiều: hai xe chạy cùng một đoạn như nhau
+        var vt = Math.abs(xe[0].v) + (xe[1] ? Math.abs(xe[1].v) : 0), vmax = Math.max.apply(null, xe.map(function (y) { return Math.abs(y.v); }));
+        if (xe.length === 2 && xe[0].v * xe[1].v < 0) { var gap = Math.abs(xe[1].tu - xe[0].tu); return x.tu + (x.v > 0 ? 1 : -1) * gap * 0.6 * Math.abs(x.v) / vt; }   // #210: quãng tỉ lệ vận tốc, tổng 60 %
+        if (xe.length === 2) return Math.max(0, Math.min(L, x.tu + (x.v > 0 ? 1 : -1) * L * 0.25 * Math.abs(x.v) / vmax));   // cùng chiều: #210 tỉ lệ vận tốc
         return x.v > 0 ? L : 0;
       }), tm = 0, CHU = 5200, NGHI = 900;
       function veMH(dt) {
