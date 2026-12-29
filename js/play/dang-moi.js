@@ -387,9 +387,27 @@
       function paint() { cells.forEach(function (n, i) { n.classList.toggle("on", !!on[i]); n.setAttribute("aria-pressed", on[i] ? "true" : "false"); }); }
       if (!opts.readOnly) cells.forEach(function (n, i) {
         n.setAttribute("role", "button"); n.setAttribute("tabindex", "0");
-        n.addEventListener("click", function () { on[i] = !on[i]; paint(); if (opts.onChange) opts.onChange(); });
-        n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); n.dispatchEvent(new MouseEvent("click")); } });
+        n.addEventListener("click", function () { if (Date.now() - quet.t < 500) return; on[i] = !on[i]; paint(); if (opts.onChange) opts.onChange(); });   /* chạm từng ô (và bàn phím) như cũ; vừa quẹt xong thì bỏ click */
+        n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); quet.t = 0; n.dispatchEvent(new MouseEvent("click")); } });
       });
+      /* #209 (Minh 29/12 tối "tô 35% số ô bấm từng ô lâu quá – dí chuột / ngón tay quẹt một cái"): giữ chuột / ngón tay rồi QUẸT qua nhiều ô → tô liền
+         (ô đầu đang trắng → quẹt để tô; ô đầu đã tô → quẹt để bỏ tô). Chạm một ô vẫn bật / tắt ô đó. */
+      var quet = { mode: null, id: null, t: 0, doi: false };
+      function oTai(x, y) { var t = document.elementFromPoint(x, y); return t && t.classList && t.classList.contains("dm-cell") && svg.contains(t) ? +t.getAttribute("data-i") : -1; }
+      if (!opts.readOnly) {
+        svg.style.touchAction = "none";
+        svg.addEventListener("pointerdown", function (e) {
+          if (e.button > 0) return; var i = oTai(e.clientX, e.clientY); if (i < 0) return;
+          e.preventDefault(); quet.mode = !on[i]; quet.id = e.pointerId; quet.doi = false; on[i] = quet.mode; paint(); if (opts.onChange) opts.onChange(); quet.t = Date.now();
+          try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+        });
+        svg.addEventListener("pointermove", function (e) {
+          if (quet.mode === null || e.pointerId !== quet.id) return; var i = oTai(e.clientX, e.clientY);
+          if (i >= 0 && !!on[i] !== quet.mode) { on[i] = quet.mode; quet.doi = true; paint(); if (opts.onChange) opts.onChange(); }
+        });
+        var het = function (e) { if (e.pointerId !== quet.id) return; quet.mode = null; quet.id = null; quet.t = Date.now(); };
+        svg.addEventListener("pointerup", het); svg.addEventListener("pointercancel", het);
+      }
       paint();
       host.appendChild(el("div.dm-shade", svg));
       function val() { return Object.keys(on).filter(function (k) { return on[k]; }).map(Number).sort(function (a, b) { return a - b; }); }

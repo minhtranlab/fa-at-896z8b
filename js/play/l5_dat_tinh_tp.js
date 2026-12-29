@@ -16,6 +16,10 @@
     ".play-l5-dat-tinh-tp .tp-phay{padding:0 .1em} .play-l5-dat-tinh-tp .tp-chia{display:grid;grid-template-columns:auto auto;align-items:start}" +
     ".play-l5-dat-tinh-tp .tp-chia .tp-bi{padding-right:.5em;border-right:4px solid var(--p-ink)} .play-l5-dat-tinh-tp .tp-chia .tp-so{padding:0 .3em .1em .5em;border-bottom:4px solid var(--p-ink)}" +
     ".play-l5-dat-tinh-tp .tp-chia .tp-thuong{grid-column:2;padding:.2em 0 0 .4em;display:flex;align-items:center}" +
+    /* #209 (Minh 29/12 tối K49 "phép chia vẽ chưa chuẩn"): đặt tính chia như SGK Toán VN – vạch DỌC dài từ trên xuống hết phần làm tính dưới số bị chia,
+       vạch NGANG chỉ dưới số chia (ngắn, đúng bề rộng số chia / thương), thương ngay dưới vạch ngang; dưới số bị chia để trống chỗ làm tính. */
+    ".play-l5-dat-tinh-tp .tp-chia.sgk209{grid-template-rows:auto auto}.play-l5-dat-tinh-tp .tp-chia.sgk209 .tp-bi{grid-row:1 / span 2;padding:0 .45em 2.6em 0;align-self:stretch}" +
+    ".play-l5-dat-tinh-tp .tp-chia.sgk209 .tp-so{justify-self:stretch;padding:0 .25em .08em .45em}.play-l5-dat-tinh-tp .tp-chia.sgk209 .tp-thuong{grid-row:2;padding:.25em 0 0 .45em}" +
     ".play-l5-dat-tinh-tp .tp-luoi{display:grid;grid-template-columns:1.1em calc(var(--wn) + .3em + 6px) .3em calc(var(--wt) + .3em + 6px);align-items:center;column-gap:.08em;row-gap:.1em;font-family:'Nunito',monospace;font-variant-numeric:tabular-nums}" +
     ".play-l5-dat-tinh-tp .tp-luoi .tp-n{text-align:right;padding-right:calc(.15em + 3px)}.play-l5-dat-tinh-tp .tp-luoi .tp-t{text-align:left;padding-left:calc(.15em + 3px)}.play-l5-dat-tinh-tp .tp-luoi .tp-phay{padding:0;text-align:center}" +
     ".play-l5-dat-tinh-tp .tp-luoi .tp-vach2{grid-column:1 / -1;border-top:4px solid var(--p-ink);margin:.1em 0 .15em}" +
@@ -34,7 +38,7 @@
       }
       var ketQua = el("span.tp-kq");
       if (P.op === ":") {
-        var g = el("div.tp-chia"); g.appendChild(el("div.tp-bi", so(A))); g.appendChild(el("div.tp-so", so(B))); g.appendChild(el("div")); var th = el("div.tp-thuong"); g.appendChild(th); bang.appendChild(g);
+        var g = el("div.tp-chia.sgk209"); g.appendChild(el("div.tp-bi", so(A))); g.appendChild(el("div.tp-so", so(B))); var th = el("div.tp-thuong"); g.appendChild(th); bang.appendChild(g);
         wN = Math.max(1, A.n.length); wT = 3; ketQua = th;
       } else if (P.op !== "×") {   // + −: lưới thẳng cột theo dấu phẩy
         wN = Math.max(A.n.length, B.n.length) + (P.op === "+" ? 1 : 0); wT = tMax;

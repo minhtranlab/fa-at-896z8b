@@ -88,7 +88,7 @@
       function aimAt(n) {
         if (n == null) { aim.setAttribute("opacity", 0); aimB.setAttribute("opacity", 0); return; }
         aim.setAttribute("cx", X(n)); aim.setAttribute("opacity", 0.55);
-        aimT.textContent = String(n); aimB.setAttribute("transform", "translate(" + Math.max(46, Math.min(W - 46, X(n))) + " " + (Y - 34) + ")"); aimB.setAttribute("opacity", 1); K.top(aimB);
+        /* #209 (Minh 29/12 tối K06 "lúc kéo thẻ lên thì không được hiện số phía trên tia số"): bỏ bong bóng số trên trục – chỉ vạch sắp treo sáng lên, thẻ đi theo tay */
       }
       function spot(n) { return { x: X(n), y: Y + (n % 2 ? 24 : 92) + 10 }; }
       function place(t, at, now) {

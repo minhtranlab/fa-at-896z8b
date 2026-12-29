@@ -115,34 +115,67 @@
     WW = WW || 640;
     var H = P.hang || [], loai = loaiHinh(P), k = P.hinh.vat || "que", m = "", y;
     var tenOf = function (h) { return String(h.ten).replace(/:\s*$/, ""); };
-    if (loai === "th") {   /* tổng – hiệu: dòng chữ "Tất cả: T" + chú thích "▢ = 1 l"; dưới là TẤT CẢ đồ vật theo chục, phần hơn trong khung vàng (như Công cụ FA) */
-      var lon = Math.max(H[0].dai, H[1].dai), be = Math.min(H[0].dai, H[1].dai), T = lon + be, D = lon - be, c = 17, dv = TEN_DV[k], du = dv ? " " + dv[1] : "";
-      y = oy + 4;
-      m += '<text x="20" y="' + (y + 18) + '" font-size="18" font-weight="800" fill="' + INK + '">Tất cả: ' + T + du + "</text>";
-      if (dv) m += vat(k, WW - 80, y + 11, 24) + '<text x="' + (WW - 62) + '" y="' + (y + 18) + '" font-size="17" font-weight="800" fill="' + INK + '">= 1 ' + dv[1] + "</text>";
-      var nhanH = "Phần hơn: " + D + du, kh = khoi(k, T - D, c), kd = khoi(k, D, c);
-      var lhW = 0, lhH = 0; kd.forEach(function (e) { lhW += e.w + 8; lhH = Math.max(lhH, e.h); }); lhW = Math.max(lhW + 8, nhanH.length * 8.6 + 16);
-      kh.push({ w: lhW, h: lhH + 42, ve: function (x, yy) {   // phần hơn: khung vàng nhạt, nhãn trên (huy hiệu "10" không đè nhãn)
-        var s = '<rect x="' + x + '" y="' + (yy + 22) + '" width="' + r1(lhW) + '" height="' + (lhH + 20) + '" rx="9" fill="#FCE9B8" stroke="' + VANG + '" stroke-width="3"/>';
-        s += '<text x="' + (x + 6) + '" y="' + (yy + 16) + '" font-size="15" font-weight="800" fill="' + INK + '">' + esc(nhanH) + "</text>";
-        var xx = x + 8; kd.forEach(function (e) { s += e.ve(xx, yy + 36); xx += e.w + 8; }); return s; } });
-      var L = xep(kh, 20, WW - 18, 10); y += 40;
-      L.dong.forEach(function (d, i) { var hd = L.cao[i]; d.forEach(function (e) { m += e.k.ve(e.x, y + (hd - e.k.h)); }); y += hd + 10; });
-      return { m: m, cao: y - oy + 2 };
-    }
+    if (loai === "th") return minhHoaTH(P, oy, WW, k);   /* #209 (Minh 29/12 tối K44-L4-b "hình confusing quá, vẽ minh hoạ thôi") */
     /* trung bình cộng */
-    var c2 = 13, wt2 = 0; H.forEach(function (h) { if (h.net !== "dut") wt2 = Math.max(wt2, wTen(tenOf(h))); });
-    var x0 = 10 + wt2 + 12, wtb = wTen("Trung bình"); y = oy + 6;
-    H.forEach(function (h, i) {
-      var tb = h.net === "dut", ten = tenOf(h) === "TB" ? "Trung bình" : tenOf(h);
-      if (tb) { y += 4; m += '<line x1="16" y1="' + (y - 6) + '" x2="' + (WW - 16) + '" y2="' + (y - 6) + '" stroke="#B7AEC2" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>'; m += the(10, y + 4, ten, wtb) + hoi(Math.max(x0, 10 + wtb + 12), y + 3); y += 48; return; }
-      var L = xep(khoi(k, h.dai, c2), x0, WW - 48, 8), y1 = y, hang = 0; L.cao.forEach(function (a) { hang += a + 8; }); hang = Math.max(hang, 42);
-      m += the(10, y + (hang - 34) / 2 - 2, ten, wt2);
-      var yy = y, xl = x0; L.dong.forEach(function (d, j) { d.forEach(function (e) { m += e.k.ve(e.x, yy + 6); xl = e.x + e.k.w; }); yy += L.cao[j] + 8; });
-      /* #203: bỏ số ghi cuối hàng (21, 57, 36) – lời đề đã cho, hình chỉ vẽ đồ vật */
-      y = y1 + hang + 6;
+    return veTB(P, oy, WW, tbDau(P));
+  }
+  /* #209 (Minh 29/12 tối K44-L4-a "có thể kéo các nhóm 10 hạt hoặc 1 hạt qua lại nhau – just for explore, có nút refresh"):
+     trạng thái mỗi hàng {f: số vỉ 10, l: số hạt lẻ}; vẽ mỗi hàng CAO CỐ ĐỊNH (đủ chỗ FCAP khung) để kéo qua lại không xô cảnh.
+     Vỉ 10 (khung liền) kéo sang hàng khác = 10 quả; khung lẻ (nét đứt) kéo = 1 quả; chạm vỉ 10 → tách thành 10 quả lẻ. Không số đếm, không chấm. */
+  function tbDau(P) { return (P.hang || []).filter(function (h) { return h.net !== "dut"; }).map(function (h) { return { f: Math.floor(h.dai / 10), l: h.dai % 10 }; }); }
+  function soKhung(r) { return r.f + Math.ceil(r.l / 10); }
+  function tbHinhHoc(P, WW) {
+    var H = P.hang || [], tenOf = function (h) { return String(h.ten).replace(/:\s*$/, ""); }, c2 = 13, wt2 = 0;
+    H.forEach(function (h) { if (h.net !== "dut") wt2 = Math.max(wt2, wTen(tenOf(h))); });
+    var x0 = 10 + wt2 + 12, fw = 5 * c2 + 10, fh = 2 * c2 + 10, perLine = Math.max(1, Math.floor((WW - 48 - x0 + 8) / (fw + 8)));
+    var fmax = Math.max.apply(null, tbDau(P).map(soKhung).concat([1])), FCAP = Math.max(fmax, perLine), lines = Math.ceil(FCAP / perLine);
+    return { c2: c2, wt2: wt2, x0: x0, fw: fw, fh: fh, perLine: perLine, FCAP: FCAP, hang: Math.max(lines * (fh + 8), 42), tenOf: tenOf };
+  }
+  function veTB(P, oy, WW, st) {
+    var H = P.hang || [], k = P.hinh.vat || "que", G = tbHinhHoc(P, WW), m = "", y = oy + 6, r = 0, rows = [];
+    var wtb = wTen("Trung bình");
+    H.forEach(function (h) {
+      var tb = h.net === "dut", ten = G.tenOf(h) === "TB" ? "Trung bình" : G.tenOf(h);
+      if (tb) { y += 4; m += '<line x1="16" y1="' + (y - 6) + '" x2="' + (WW - 16) + '" y2="' + (y - 6) + '" stroke="#B7AEC2" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>'; m += the(10, y + 4, ten, wtb) + hoi(Math.max(G.x0, 10 + wtb + 12), y + 3); y += 48; return; }
+      var s = st[r] || { f: 0, l: 0 }, ks = [], j;
+      for (j = 0; j < s.f; j++) ks.push({ t: 10, n: 10 });
+      for (var L = s.l; L > 0; L -= 10) ks.push({ t: 1, n: Math.min(10, L) });
+      m += the(10, y + (G.hang - 34) / 2 - 2, ten, G.wt2);
+      rows.push({ y0: y, y1: y + G.hang + 6 });
+      ks.forEach(function (e, idx) {
+        var x = G.x0 + (idx % G.perLine) * (G.fw + 8), yy = y + 6 + Math.floor(idx / G.perLine) * (G.fh + 8), q = "";
+        q += '<rect x="' + x + '" y="' + yy + '" width="' + G.fw + '" height="' + G.fh + '" rx="7" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"' + (e.t === 10 ? "" : ' stroke-dasharray="5 4"') + "/>";
+        for (var u = 0; u < e.n; u++) q += vat(k, r1(x + 5 + G.c2 / 2 + (u % 5) * G.c2), r1(yy + 5 + G.c2 / 2 + Math.floor(u / 5) * G.c2), G.c2);
+        m += '<g class="' + (e.t === 10 ? "tb-vi" : "tb-le") + '" data-r="' + r + '" data-x="' + x + '" data-y="' + yy + '" style="cursor:grab">' + q + "</g>";
+      });
+      y += G.hang + 6; r++;
     });
-    return { m: m, cao: y - oy + 4 };
+    return { m: m, cao: y - oy + 4, rows: rows, G: G };
+  }
+  /* #209: tổng – hiệu chỉ MINH HOẠ tình huống (không bày hết đồ vật, không tách phần hơn): hai vật chứa (bao gạo / thùng dầu / giỏ), vật thứ nhất cao hơn,
+     tên dưới mỗi vật, ngoặc chung "Tất cả: T", phần cao hơn tô vàng nhạt + "nhiều hơn D". Không lộ đáp số (mỗi vật ghi "?"). */
+  function minhHoaTH(P, oy, WW, k) {
+    var H = P.hang || [], C = P.cho || [], tenOf = function (h) { return String(h.ten).replace(/:\s*$/, ""); };
+    var tong = String((C.filter(function (c) { return c.kieu === "tong"; })[0] || {}).nhan || ""), hieu = String((C.filter(function (c) { return c.kieu === "hieu"; })[0] || {}).nhan || "");
+    var lon = H[0].dai >= H[1].dai ? 0 : 1, cx = [WW * 0.33, WW * 0.67], w = Math.min(150, WW * 0.28), day = oy + 196, hMax = 150, hMin = Math.max(70, Math.round(hMax * Math.min(H[0].dai, H[1].dai) / Math.max(H[0].dai, H[1].dai)));
+    hMin = Math.min(hMin, hMax - 34);   // phần hơn luôn thấy rõ
+    var m = "", MAU = k === "dau" ? ["#F6C744", "#F6C744"] : k === "gao" ? ["#F3E3C3", "#F3E3C3"] : ["#F7C948", "#F7C948"];
+    function vatChua(x, h, mau) {
+      var t = day - h;
+      if (k === "dau") return '<rect x="' + r1(x - w / 2) + '" y="' + t + '" width="' + w + '" height="' + h + '" rx="14" fill="' + mau + '" stroke="' + INK + '" stroke-width="3"/><rect x="' + r1(x - w / 2) + '" y="' + r1(t + h * 0.3) + '" width="' + w + '" height="6" fill="#E0A92E"/><rect x="' + r1(x - w / 2) + '" y="' + r1(t + h * 0.68) + '" width="' + w + '" height="6" fill="#E0A92E"/><rect x="' + r1(x - 14) + '" y="' + (t - 12) + '" width="28" height="14" rx="4" fill="#8a6a4a" stroke="' + INK + '" stroke-width="2.5"/>';
+      return '<path d="M' + r1(x - w / 2 + 6) + " " + day + "Q" + r1(x - w / 2 - 10) + " " + r1(t + h * 0.45) + " " + r1(x - w * 0.3) + " " + r1(t + 16) + "L" + r1(x - w * 0.22) + " " + t + "H" + r1(x + w * 0.22) + "L" + r1(x + w * 0.3) + " " + r1(t + 16) + "Q" + r1(x + w / 2 + 10) + " " + r1(t + h * 0.45) + " " + r1(x + w / 2 - 6) + " " + day + 'Z" fill="' + mau + '" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/><path d="M' + r1(x - w * 0.26) + " " + r1(t + 16) + "H" + r1(x + w * 0.26) + '" stroke="#B5714E" stroke-width="4" stroke-linecap="round"/>';
+    }
+    var hs = [0, 0]; hs[lon] = hMax; hs[1 - lon] = hMin;
+    m += '<line x1="20" y1="' + day + '" x2="' + (WW - 20) + '" y2="' + day + '" stroke="#B7AEC2" stroke-width="3" stroke-linecap="round"/>';
+    [0, 1].forEach(function (i) { m += vatChua(cx[i], hs[i], MAU[i]) + '<text x="' + r1(cx[i]) + '" y="' + r1(day - hs[i] / 2 + 12) + '" text-anchor="middle" font-size="34" font-weight="900" fill="' + INK + '">?</text>'; });
+    m += '<rect x="' + r1(cx[lon] - w / 2 - 8) + '" y="' + (day - hMax - 6) + '" width="' + r1(w + 16) + '" height="' + (hMax - hMin + 6) + '" rx="8" fill="#FCB515" fill-opacity=".3" stroke="' + VANG + '" stroke-width="3" stroke-dasharray="7 5"/>';   // phần hơn: khung vàng trong suốt đè lên phần cao hơn
+    m += '<line x1="' + r1(cx[1 - lon] - w / 2 - 14) + '" y1="' + (day - hMin) + '" x2="' + r1(cx[lon] + w / 2 + 10) + '" y2="' + (day - hMin) + '" stroke="' + INK + '" stroke-width="2" stroke-dasharray="4 5"/>';
+    m += '<text x="' + r1(cx[lon]) + '" y="' + (day - hMax - 16) + '" text-anchor="middle" font-size="22" font-weight="900" fill="' + INK + '">nhiều hơn ' + esc(hieu) + "</text>";
+    [0, 1].forEach(function (i) { var t = tenOf(H[i]), tw = wTen(t); m += the(r1(cx[i] - tw / 2), day + 10, t, tw); });
+    var bx0 = r1(cx[0] - w / 2), bx1 = r1(cx[1] + w / 2), by = day + 56;
+    m += '<path d="M' + bx0 + " " + by + "Q" + bx0 + " " + (by + 12) + " " + (bx0 + 10) + " " + (by + 12) + "H" + r1((bx0 + bx1) / 2 - 10) + "Q" + r1((bx0 + bx1) / 2) + " " + (by + 12) + " " + r1((bx0 + bx1) / 2) + " " + (by + 22) + "Q" + r1((bx0 + bx1) / 2) + " " + (by + 12) + " " + r1((bx0 + bx1) / 2 + 10) + " " + (by + 12) + "H" + (bx1 - 10) + "Q" + bx1 + " " + (by + 12) + " " + bx1 + " " + by + '" fill="none" stroke="' + INK + '" stroke-width="2.5"/>';
+    m += '<text x="' + r1((bx0 + bx1) / 2) + '" y="' + (by + 46) + '" text-anchor="middle" font-size="22" font-weight="900" fill="' + INK + '">Tất cả: ' + esc(tong) + "</text>";
+    return { m: m, cao: by + 54 - oy };
   }
   function kichThuoc(q) {
     var P = q.play || {}, hs = caoSoDo(P), loai = loaiHinh(P);
@@ -156,6 +189,39 @@
     return '<g class="sd-nut" data-che="' + (t === "Hình ảnh" ? "hinh" : "so_do") + '" role="button" aria-pressed="' + on + '" style="cursor:pointer"><rect x="' + x + '" y="6" width="' + w + '" height="34" rx="17" fill="' + (on ? INK : "transparent") + '"/><text x="' + (x + w / 2) + '" y="29" text-anchor="middle" font-size="17" font-weight="800" fill="' + (on ? "#FFFFFF" : INK) + '">' + t + "</text></g>";
   }
 
+  /* #209: K44 trung bình cộng – kéo vỉ 10 / quả lẻ qua lại giữa các hàng (khám phá), nút ↻ về như đầu */
+  function keoTB(K, P, z, g) {
+    K.style("l4_so_do_209", ".play-l4-so-do.tb209 .play-tools{display:flex;left:auto!important;right:4px}.play-l4-so-do .tb-vi,.play-l4-so-do .tb-le{touch-action:none}.play-l4-so-do .tb-keo{opacity:.35}");
+    K.view.classList.add("tb209");
+    var st = tbDau(P), bg = '<rect x="0" y="0" width="' + z.W + '" height="' + z.H + '" fill="#FFFFFF" data-bg="1"/>', R = null, ghost = null;
+    function hangO(y) { for (var i = 0; i < R.rows.length; i++) if (y >= R.rows[i].y0 - 4 && y < R.rows[i].y1 + 2) return i; return -1; }
+    function chuyen(a, b, t) {
+      if (a === b || b < 0) return false;
+      var A = st[a], B = st[b];
+      if (t === 10) { if (A.f < 1) return false; var nb = { f: B.f + 1, l: B.l }; if (soKhung(nb) > R.G.FCAP) return false; A.f--; B.f++; return true; }
+      if (A.l < 1) return false; var nb2 = { f: B.f, l: B.l + 1 }; if (soKhung(nb2) > R.G.FCAP) return false; A.l--; B.l++; return true;
+    }
+    function ve() {
+      R = veTB(P, 4, z.W, st); g.innerHTML = bg + R.m; g.setAttribute("data-che", "hinh");
+      Array.prototype.forEach.call(g.querySelectorAll(".tb-vi, .tb-le"), function (n) {
+        var r = +n.getAttribute("data-r"), t = n.classList.contains("tb-vi") ? 10 : 1, off = null;
+        K.drag(n, {
+          start: function (p0) { ghost = (t === 10 ? n : n.querySelector("circle, ellipse, path")).cloneNode(true); if (t === 1) { var gg = K.el("g", {}, g); gg.appendChild(ghost); ghost = gg; } else g.appendChild(ghost);
+            ghost.setAttribute("pointer-events", "none"); off = p0; if (t === 10) n.classList.add("tb-keo"); },
+          move: function (p) { if (ghost) ghost.setAttribute("transform", "translate(" + r1(p.x - off.x) + " " + r1(p.y - off.y) + ")"); },
+          drop: function (p) { if (ghost) ghost.remove(); ghost = null; n.classList.remove("tb-keo"); if (chuyen(r, hangO(p.y), t)) { ve(); var o = g.querySelectorAll('[data-r="' + hangO(p.y) + '"]'); if (K.pop && o.length) K.pop(o[o.length - 1]); } },
+          cancel: function () { if (ghost) ghost.remove(); ghost = null; n.classList.remove("tb-keo"); },
+          tap: function () { if (t === 10 && st[r].f > 0 && Math.ceil((st[r].l + 10) / 10) + st[r].f - 1 <= R.G.FCAP) { st[r].f--; st[r].l += 10; ve(); } }   /* chạm vỉ 10 → tách thành 10 quả lẻ */
+        });
+      });
+    }
+    ve();
+    return {
+      reset: function (init) { if (init) return; st = tbDau(P); ve(); },
+      trangThai: function () { return (P.cho || []).map(function (c) { return c.nhan; }).concat(["che:hinh"]); },
+      state: function () { return st.map(function (r) { return r.f * 10 + r.l; }); }
+    };
+  }
   Play.register("l4_so_do", {
     size: function (q) { var z = kichThuoc(q); return { W: z.W, H: z.H }; },
     build: function (K) {
@@ -174,6 +240,7 @@
         g.setAttribute("data-che", che);
       }
       ve();
+      if (z.loai === "tb") return keoTB(K, P, z, g);
       return { trangThai: function () { return (P.cho || []).map(function (c) { return c.nhan; }).concat(["che:" + che]); } };
     }
   });
