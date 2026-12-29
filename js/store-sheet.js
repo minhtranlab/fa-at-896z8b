@@ -614,6 +614,7 @@
       listChildReports: function (token) { return call("listChildReports", [token], { tries: 3, timeout: 30000 }); },
       uuTienLop: function (token, classId, n) { return call("uuTienLop", [token, classId, n], { tries: 3, timeout: 45000 }); },
       deTuKyNang: function (token, p) { return call("deTuKyNang", [token, p || {}], { tries: 3, timeout: 30000 }); },
+      danhDauDaGiao: function (token, classId, activityId) { return call("danhDauDaGiao", [token, classId, activityId], { tries: 3, onlyBusy: true, timeout: 30000 }); },   // #206: ghi 1 lần giao – chỉ thử lại khi BUSY (chưa ghi), tránh ghi 2 lần
 
       /* 3.2: làm nóng máy chủ – 1 lần mỗi khoá ({}, {linkKey}, {code}). Chạy nền, lỗi bỏ qua (máy chủ 3.1 chưa có warmUp). */
       warmUp: function (o) {

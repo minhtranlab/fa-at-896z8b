@@ -485,6 +485,12 @@
   /* ---------- #205 (D109, D112, D113): "Ưu tiên dạy gì cho lớp này" – n bài gần nhất có kết quả (cả bài về nhà), 5 kỹ năng nhiều bạn sai.
      Ô tick → "Tạo đề kiểm tra" (mở Tạo đề với đúng các kỹ năng, mỗi kỹ năng 1 câu) / "Giao bài về nhà" (tạo đề như trên rồi giao cả lớp). ---------- */
   var UT_N = "apptest.gv.ut.n";
+  var MF_MO = "apptest.gv.mf.mo", MF = { data: null, loi: null, p: null };   // #206: bảng kỹ năng ↔ Matific (tải 1 lần)
+  function mfTai() {
+    if (!MF.p) MF.p = fetch("data/matific-ky-nang.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) { MF.data = j; return j; }, function (e) { MF.loi = e; MF.p = null; throw e; });
+    return MF.p;
+  }
   function lopCua(c, keys) {   // khối lớp cho đề: cột grade của lớp, không có thì theo mã kỹ năng (L3-… / SK-3A-… / SK-TTH-…)
     var k = khoiLop(c && c.grade); if (k) return k === "0" ? "TTH" : k;
     var m = /^(?:L(\d+)-|SK-(TTH|\d))/.exec((keys || [])[0] || ""); return m ? (m[1] ? (m[1] === "10" ? "TTH" : m[1].charAt(0)) : m[2]) : "";
@@ -492,6 +498,7 @@
   function uuTien(host, cid, c, kids) {
     if (typeof Store.uuTienLop !== "function") return;
     var ST = { n: [2, 3, 5].indexOf(+LS.getItem(UT_N)) >= 0 ? +LS.getItem(UT_N) : 3, chon: {}, mo: {}, vd: {}, giai: {}, ban: false }, D = null, nav0 = NAV;
+    var MS = { mo: LS.getItem(MF_MO) !== "0", the: {}, them: {}, ban: {} };   // #206: mục "Hoạt động Matific gợi ý" (mở / thu gọn nhớ ở máy)
     var sec = el("section.ut#ut"); host.appendChild(sec);
     function tai() {
       UI.clear(sec); sec.appendChild(dau()); sec.appendChild(el("p.loading", "Đang tải…"));
@@ -548,6 +555,69 @@
       } } }, "Tạo đề kiểm tra" + nt);
       var bNha = el("button.gb.ut-nha-b", { type: "button", disabled: n && !ST.ban && canAssign() && c.canAssign !== false ? null : "disabled", on: { click: function () { giaoNha(keys); } } }, ic("home"), ST.ban ? "Đang tạo đề…" : "Giao bài về nhà" + nt);
       sec.appendChild(el("div.ut-tao", el("div.ut-nut", bDe, bNha)));
+      var mf = el("div.mf-host"); sec.appendChild(mf); veMf(mf);   // #206
+    }
+    /* #206 (D118): "Hoạt động Matific gợi ý" dưới 5 kỹ năng – chỉ bài của đúng các kỹ năng lớp đang yếu (data/matific-ky-nang.json, dựng từ Sheet
+       LIST CHÍNH tab Thẻ v2: khớp trước, gần sau). Kỹ năng không có bài → không hiện. Bấm bài → ảnh + "Học sinh làm gì" + link Matific + nút "Đã giao"
+       (máy chủ danhDauDaGiao: mỗi lần bấm = 1 lần giao, ghi ngày giờ). Cô lớp mình, thầy phụ trách / admin mọi lớp (cùng quyền với Ưu tiên). */
+    function mfDs() {   // [{g, ds:[{s, h, a}]}] – bài trùng giữa các kỹ năng chỉ hiện ở kỹ năng đầu
+      var M = MF.data; if (!M) return [];
+      var da = {}, out = [];
+      D.list.forEach(function (g) {
+        var raw = (M.kyNang || {})[g.key] || [];
+        if (!raw.length && g.khung) g.khung.forEach(function (k) { raw = raw.concat((M.khung || {})[k] || []); });
+        var ds = [];
+        raw.forEach(function (x) { var a = M.hoatDong[x.s]; if (a && !da[x.s]) { da[x.s] = 1; ds.push({ s: x.s, h: x.h, a: a }); } });
+        if (ds.length) out.push({ g: g, ds: ds });
+      });
+      return out;
+    }
+    function lanGiao(s) { return ((D.daGiao || {})[s] || []); }
+    function ngayGio(ms) { return ddmm(ms) + " " + hhmm(ms); }
+    function veMf(host) {
+      UI.clear(host);
+      if (!MF.data) { if (!MF.loi) mfTai().then(function () { if (nav0 === NAV && host.isConnected) veMf(host); }, function () {}); return; }
+      var ds = mfDs(); if (!ds.length) return;
+      var nBai = ds.reduce(function (t, x) { return t + x.ds.length; }, 0);
+      var box = el("div.mf" + (MS.mo ? ".on" : ""));
+      box.appendChild(el("button.mf-h", { type: "button", "aria-expanded": String(MS.mo), on: { click: function () { MS.mo = !MS.mo; try { LS.setItem(MF_MO, MS.mo ? "1" : "0"); } catch (e) {} veMf(host); } } },
+        el("span.mf-mui", MS.mo ? "▲" : "▼"), el("span.mf-tit", "Hoạt động Matific gợi ý"), el("small", nBai + " hoạt động · " + ds.length + " kỹ năng")));
+      if (MS.mo) ds.forEach(function (x) {
+        var g = x.g, them = MS.them[g.key], hien = them ? x.ds : x.ds.slice(0, 3);
+        var grid = el("div.mf-grid");
+        hien.forEach(function (it) { grid.appendChild(mfThe(it, g, host)); });
+        box.appendChild(el("div.mf-kn", el("h3", g.ten), grid,
+          x.ds.length > 3 ? el("button.mf-them", { type: "button", on: { click: function () { MS.them[g.key] = !them; veMf(host); } } }, them ? "Thu gọn" : "Xem thêm " + (x.ds.length - 3) + " hoạt động") : null));
+      });
+      host.appendChild(box);
+    }
+    function mfThe(it, g, host) {
+      var a = it.a, s = it.s, mo = !!MS.the[s], ls = lanGiao(s), n = ls.length;
+      var anh = a.anh ? el("img.mf-anh", { src: a.anh, alt: "", loading: "lazy", on: { error: function (e) { e.target.replaceWith(theChu(a)); } } }) : theChu(a);
+      var card = el("article.mf-it" + (mo ? ".mo" : "") + (n ? ".da" : ""), { "data-s": s },
+        el("button.mf-dau", { type: "button", "aria-expanded": String(mo), on: { click: function () { MS.the[s] = !mo; veMf(host); } } },
+          anh, el("span.mf-ten", a.ten), el("span.mf-kn2", g.ten), n ? el("span.mf-pill", "Đã giao " + (n > 1 ? n + " lần" : "") + " · " + ddmm(ls[n - 1].at)) : null));
+      if (mo) {
+        var b = el("button.gb.primary.mf-giao", { type: "button", disabled: MS.ban[s] ? "disabled" : null, on: { click: function () { daGiao(s, host); } } }, MS.ban[s] ? "Đang ghi…" : "Đã giao");
+        card.appendChild(el("div.mf-chi",
+          a.lam ? el("p.mf-lam", a.lam) : null,
+          el("div.mf-nut", el("a.gb.mf-link", { href: a.link, target: "_blank", rel: "noopener" }, "Mở trên Matific ↗"), b),
+          n ? el("ul.mf-ls", ls.map(function (x) { return el("li", "Đã giao lần " + x.lan + " · " + ngayGio(x.at) + (x.ten ? " · " + x.ten : "")); })) : el("p.mf-chua", "Chưa giao lần nào.")));
+      }
+      return card;
+    }
+    function theChu(a) {   // bài không có ảnh: thẻ chữ (tên trò + biểu tượng)
+      return el("span.mf-anh.mf-chu", ic("play"), el("b", String(a.ten || "").split(" – ")[0]));
+    }
+    function daGiao(s, host) {
+      MS.ban[s] = true; veMf(host);
+      apiRaw("danhDauDaGiao", cid, s).then(function (r) {
+        MS.ban[s] = false; D.daGiao = r.daGiao || D.daGiao; if (nav0 !== NAV) return;
+        veMf(host); var l = r.lich || []; UI.toast("Đã ghi: giao lần " + l.length + " · " + ngayGio((l[l.length - 1] || {}).at), "good");
+      }, function (e) {
+        MS.ban[s] = false; if (nav0 !== NAV) return; veMf(host);
+        UI.toast(UI.errCode(e) === "UNKNOWN_FN" ? "Máy chủ chưa có nút Đã giao (#206)" : errText(e), "warn");
+      });
     }
     function giaoNha(keys) {
       ST.ban = true; ve();
