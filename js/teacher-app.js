@@ -567,7 +567,7 @@
         var raw = (M.kyNang || {})[g.key] || [];
         if (!raw.length && g.khung) g.khung.forEach(function (k) { raw = raw.concat((M.khung || {})[k] || []); });
         var ds = [];
-        raw.forEach(function (x) { var a = M.hoatDong[x.s]; if (a && !da[x.s]) { da[x.s] = 1; ds.push({ s: x.s, h: x.h, a: a }); } });
+        raw.forEach(function (x) { var a = M.hoatDong[x.s]; if (a && !da[x.s]) { da[x.s] = 1; ds.push({ s: x.s, h: x.h, a: a, g: x.g || "" }); } });   // #207: g = ghi chú bài gần
         if (ds.length) out.push({ g: g, ds: ds });
       });
       return out;
@@ -596,7 +596,7 @@
       var anh = a.anh ? el("img.mf-anh", { src: a.anh, alt: "", loading: "lazy", on: { error: function (e) { e.target.replaceWith(theChu(a)); } } }) : theChu(a);
       var card = el("article.mf-it" + (mo ? ".mo" : "") + (n ? ".da" : ""), { "data-s": s },
         el("button.mf-dau", { type: "button", "aria-expanded": String(mo), on: { click: function () { MS.the[s] = !mo; veMf(host); } } },
-          anh, el("span.mf-ten", a.ten), el("span.mf-kn2", g.ten), n ? el("span.mf-pill", "Đã giao " + (n > 1 ? n + " lần" : "") + " · " + ddmm(ls[n - 1].at)) : null));
+          anh, el("span.mf-ten", a.ten), el("span.mf-kn2", g.ten), it.g ? el("span.mf-gan", it.g) : null, n ? el("span.mf-pill", "Đã giao " + (n > 1 ? n + " lần" : "") + " · " + ddmm(ls[n - 1].at)) : null));
       if (mo) {
         var b = el("button.gb.primary.mf-giao", { type: "button", disabled: MS.ban[s] ? "disabled" : null, on: { click: function () { daGiao(s, host); } } }, MS.ban[s] ? "Đang ghi…" : "Đã giao");
         card.appendChild(el("div.mf-chi",
