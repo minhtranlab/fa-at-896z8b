@@ -550,10 +550,10 @@
       });
       sec.appendChild(ul);
       var n = chon.length, nt = n ? " (" + n + " câu)" : "", keys = chon.map(function (g) { return g.key; });
-      var bDe = el("button.gb.primary.ut-tao-b", { type: "button", disabled: n && !ST.ban ? null : "disabled", on: { click: function () {
-        go("#/tao-de/moi?kn=" + encodeURIComponent(keys.join(",")) + "&lop=" + encodeURIComponent(lopCua(c, keys)) + "&lop-id=" + encodeURIComponent(cid));
-      } } }, "Tạo đề kiểm tra" + nt);
-      var bNha = el("button.gb.ut-nha-b", { type: "button", disabled: n && !ST.ban && canAssign() && c.canAssign !== false ? null : "disabled", on: { click: function () { giaoNha(keys); } } }, ic("home"), ST.ban ? "Đang tạo đề…" : "Giao bài về nhà" + nt);
+      /* #208 (M207): cả hai nút đều MỞ màn soạn đề (n câu theo các kỹ năng đã tick) – cô xem, đổi mức, thêm / bỏ câu, lưu – rồi mới giao */
+      var soan = function (dich) { go("#/tao-de/moi?kn=" + encodeURIComponent(keys.join(",")) + "&lop=" + encodeURIComponent(lopCua(c, keys)) + "&lop-id=" + encodeURIComponent(cid) + "&dich=" + dich); };
+      var bDe = el("button.gb.primary.ut-tao-b", { type: "button", disabled: n ? null : "disabled", on: { click: function () { soan("kt"); } } }, "Tạo đề kiểm tra" + nt);
+      var bNha = el("button.gb.ut-nha-b", { type: "button", disabled: n && canAssign() && c.canAssign !== false ? null : "disabled", on: { click: function () { soan("nha"); } } }, ic("home"), "Giao bài về nhà" + nt);
       sec.appendChild(el("div.ut-tao", el("div.ut-nut", bDe, bNha)));
       var mf = el("div.mf-host"); sec.appendChild(mf); veMf(mf);   // #206
     }
@@ -591,20 +591,25 @@
       });
       host.appendChild(box);
     }
-    function mfThe(it, g, host) {
-      var a = it.a, s = it.s, mo = !!MS.the[s], ls = lanGiao(s), n = ls.length;
-      var anh = a.anh ? el("img.mf-anh", { src: a.anh, alt: "", loading: "lazy", on: { error: function (e) { e.target.replaceWith(theChu(a)); } } }) : theChu(a);
-      var card = el("article.mf-it" + (mo ? ".mo" : "") + (n ? ".da" : ""), { "data-s": s },
-        el("button.mf-dau", { type: "button", "aria-expanded": String(mo), on: { click: function () { MS.the[s] = !mo; veMf(host); } } },
-          anh, el("span.mf-ten", a.ten), el("span.mf-kn2", g.ten), it.g ? el("span.mf-gan", it.g) : null, n ? el("span.mf-pill", "Đã giao " + (n > 1 ? n + " lần" : "") + " · " + ddmm(ls[n - 1].at)) : null));
-      if (mo) {
-        var b = el("button.gb.primary.mf-giao", { type: "button", disabled: MS.ban[s] ? "disabled" : null, on: { click: function () { daGiao(s, host); } } }, MS.ban[s] ? "Đang ghi…" : "Đã giao");
-        card.appendChild(el("div.mf-chi",
-          a.lam ? el("p.mf-lam", a.lam) : null,
-          el("div.mf-nut", el("a.gb.mf-link", { href: a.link, target: "_blank", rel: "noopener" }, "Mở trên Matific ↗"), b),
-          n ? el("ul.mf-ls", ls.map(function (x) { return el("li", "Đã giao lần " + x.lan + " · " + ngayGio(x.at) + (x.ten ? " · " + x.ten : "")); })) : el("p.mf-chua", "Chưa giao lần nào.")));
-      }
-      return card;
+    function mfThe(it, g, host) {   // #208 (M207): bấm thẻ không phóng to thẻ; chỉ bấm ảnh → ảnh to trên lớp phủ
+      var a = it.a, s = it.s, ls = lanGiao(s), n = ls.length;
+      var anh = a.anh ? el("button.mf-anh-b", { type: "button", "aria-label": "Xem ảnh to", on: { click: function () { mfZoom(a); } } },
+        el("img.mf-anh", { src: a.anh, alt: "", loading: "lazy", on: { error: function (e) { e.target.parentNode.replaceWith(theChu(a)); } } })) : theChu(a);
+      var b = el("button.gb.sm.mf-giao", { type: "button", disabled: MS.ban[s] ? "disabled" : null, on: { click: function () { daGiao(s, host); } } }, MS.ban[s] ? "Đang ghi…" : "Đã giao");
+      return el("article.mf-it" + (n ? ".da" : ""), { "data-s": s },
+        el("div.mf-dau", anh, el("span.mf-ten", a.ten), el("span.mf-kn2", g.ten), it.g ? el("span.mf-gan", it.g) : null,
+          n ? el("span.mf-pill", { title: ls.map(function (x) { return "Lần " + x.lan + " · " + ngayGio(x.at) + (x.ten ? " · " + x.ten : ""); }).join("\n") }, "Đã giao" + (n > 1 ? " " + n + " lần" : "") + " · " + ddmm(ls[n - 1].at)) : null),
+        el("div.mf-nut", el("a.gb.sm.mf-link", { href: a.link, target: "_blank", rel: "noopener" }, "Mở trên Matific ↗"), b));
+    }
+    function mfZoom(a) {   // lớp phủ ảnh to: chạm ra ngoài, ✕ hoặc Esc để đóng
+      var dong = el("button.mf-z-x", { type: "button", "aria-label": "Đóng" }, "✕");
+      var v = el("div.mf-zoom", { role: "dialog", "aria-modal": "true", "aria-label": a.ten },
+        el("figure.mf-z-in", dong, el("img.mf-z-img", { src: a.anh, alt: a.ten }), el("figcaption", el("b", a.ten), a.lam ? el("span", a.lam) : null)));
+      function tat() { v.remove(); document.removeEventListener("keydown", phim); }
+      function phim(e) { if (e.key === "Escape") tat(); }
+      v.addEventListener("click", function (e) { if (e.target === v) tat(); });
+      dong.addEventListener("click", tat); document.addEventListener("keydown", phim);
+      document.body.appendChild(v); dong.focus();
     }
     function theChu(a) {   // bài không có ảnh: thẻ chữ (tên trò + biểu tượng)
       return el("span.mf-anh.mf-chu", ic("play"), el("b", String(a.ten || "").split(" – ")[0]));
@@ -617,19 +622,6 @@
       }, function (e) {
         MS.ban[s] = false; if (nav0 !== NAV) return; veMf(host);
         UI.toast(UI.errCode(e) === "UNKNOWN_FN" ? "Máy chủ chưa có nút Đã giao (#206)" : errText(e), "warn");
-      });
-    }
-    function giaoNha(keys) {
-      ST.ban = true; ve();
-      var lop = lopCua(c, keys), d = new Date();
-      apiRaw("deTuKyNang", { classId: cid, lop: lop, skills: keys }).then(function (r) {
-        return apiRaw("luuDe", { title: "Ôn tập " + d.getDate() + "/" + (d.getMonth() + 1), lop: lop, classId: cid, cau: r.cau.map(function (x) { return x.ref; }) });
-      }).then(function (r) {
-        if (nav0 !== NAV) return;
-        drop("tests:"); go("#/lop/" + cid + "/nha?de=" + encodeURIComponent(r.testId) + "&ban=" + encodeURIComponent(kids.map(function (k) { return k.id; }).join(",")));
-      }, function (e) {
-        ST.ban = false; if (nav0 !== NAV) return; ve();
-        var cde = UI.errCode(e); UI.toast(cde === "UNKNOWN_FN" || cde === "TU_TAO_CHUA_BAT" ? "Tạo đề chưa bật trên máy chủ" : (e && e.message && cde !== "ERROR" ? e.message : errText(e)), "warn");
       });
     }
     tai();
@@ -663,9 +655,18 @@
           el("td", x.status === "ended" || home ? [x.nSubmitted + "/" + x.nStudents, " ", x.status !== "ended" ? el("span.pill.live", "đang mở") : null] : el("span.pill.live", "đang mở"), x.nAlerts ? [" ", el("span.pill.warn", "⚠")] : null),
           el("td.r", el("a.gb.sm", { href: home ? "#/nha/" + x.code : x.status === "ended" || over ? "#/bai/" + x.code : "#/phong/" + x.code }, x.status === "ended" || home || over ? "Xem lại" : "Vào lại"))) });
       });
-      rows.sort(function (a, b) { return b.at - a.at; }).forEach(function (x) { tb.appendChild(x.node); });
+      rows.sort(function (a, b) { return b.at - a.at; });
+      /* #208 (M207): chỉ 5 bài gần nhất, "Xem thêm" mới hiện hết */
+      var BT_N = 5, btHet = false, btNut = el("button.gb.sm.bt-them", { type: "button", on: { click: function () { btHet = !btHet; veBt(); } } });
+      var veBt = function () {
+        UI.clear(tb);
+        (btHet ? rows : rows.slice(0, BT_N)).forEach(function (x) { tb.appendChild(x.node); });
+        btNut.textContent = btHet ? "Thu gọn" : "Xem thêm " + (rows.length - BT_N) + " bài";
+      };
+      veBt();
       if (!rows.length) tb.appendChild(el("tr.empty-row", el("td", { colspan: "4" }, "Chưa có bài nào.")));
       right.appendChild(el("table.t", el("thead", el("tr", el("th", "Ngày"), el("th", "Đề"), el("th", "Đã làm"), el("th"))), tb));
+      if (rows.length > BT_N) right.appendChild(el("div.bt-more", btNut));
       // Học sinh: tóm tắt kỹ năng trên lộ trình (D50, #37-1) – chấm theo tuần (vững / đang lên / cần ôn / chưa kiểm) + số kỹ năng vững / cần ôn
       var paintKids = function (S) {
         UI.clear(left); left.appendChild(el("h2", "Học sinh"));
@@ -754,14 +755,15 @@
     } catch (e) { return null; }
   }
   function chooseSig(c, tests) { return JSON.stringify([c && c.name, c && c.grade == null ? "" : String(c && c.grade), (tests || []).map(function (t) { return [t.id, t.title, t.nQuestions, t.minutes, t.pdfUrl || ""]; })]); }
-  function showChoose(cid) {
+  function showChoose(cid, qs) {
+    var de0 = qs && qs.get("de");   // #208: đề vừa soạn từ "Ưu tiên dạy gì" → chọn sẵn
     var box = el("div", el("p.loading", "Đang tải…"), el("div.skel", { "aria-hidden": "true" }, el("i"), el("i"), el("i")));
     page("t-choose", [header(), el("main.wrap", crumb([["Các lớp", "#/"], ["…", "#/lop/" + cid], ["Làm test trên lớp", ""]]),
       el("div.titlerow", el("h1", "Chọn đề"), el("div.sp"), guideLink()), box)]);
     var mem = chooseMem(cid), drawn = null, touched = false;
     box.addEventListener("click", function () { touched = true; }, true);
     box.addEventListener("input", function () { touched = true; }, true);
-    if (mem) { drawn = chooseSig(mem.c, mem.tests); draw(mem.c, mem.tests); }
+    if (mem && !de0) { drawn = chooseSig(mem.c, mem.tests); draw(mem.c, mem.tests); }
     Promise.all([classInfo(cid), testsFor(cid)]).then(function (r) {
       chooseMem(cid, { c: r[0], tests: r[1] });
       if (drawn !== null && (drawn === chooseSig(r[0], r[1]) || touched)) return;   // đã vẽ từ bản nhớ, giống nhau (hoặc cô đang chọn) → giữ
@@ -770,8 +772,10 @@
     var xemHet = false;
     function draw(c, all) {
       if (!document.body.classList.contains("t-choose") || !box.isConnected) return;   // #61: đã rời trang Chọn đề → không vẽ
+      if (de0 && !touched && all.some(function (t) { return t.id === de0; }) && !locDe(c, all, xemHet).ds.some(function (t) { return t.id === de0; })) xemHet = true;
       var L = locDe(c, all, xemHet), tests = L.ds, bar = locBar(L, xemHet, function (v) { xemHet = v; touched = true; draw(c, all); });   // #177 (#162)
-      var cur = tests[0] && tests[0].id, minutes = (tests[0] && tests[0].minutes) || 40;
+      var t0 = (de0 && !touched && tests.filter(function (t) { return t.id === de0; })[0]) || tests[0];
+      var cur = t0 && t0.id, minutes = (t0 && t0.minutes) || 40;
       var a = app.querySelectorAll(".crumb a"); if (a[1]) a[1].textContent = c.name; app.querySelector("h1").textContent = "Chọn đề cho " + c.name;
       if (!tests.length) { UI.clear(box); box.appendChild(el("p.mut", L.k && all.length ? "Chưa có đề " + tenKhoi(L.k) + "." : "Chưa có đề cho lớp này.")); if (bar) box.appendChild(bar); return; }
       var listBox = el("div"), frame = el("iframe", { title: "Bản giấy của đề" }), name = el("b"), sug = el("span.mut"), nopdf = el("p.nopdf.hidden", "Đề này chưa có bản giấy.");
@@ -803,7 +807,7 @@
       UI.clear(box);
       if (bar) box.appendChild(bar);
       box.appendChild(el("div.pick", listBox, el("div.pdfwrap", el("div.pdfbar", el("b", "Bản giấy"), el("div.sp"), open, dl, key), frame, nopdf)));
-      box.appendChild(el("div.choosebar", el("span", name, el("span.mut", " · " + (tests[0].nQuestions || 20) + " câu")), el("div.sp"),
+      box.appendChild(el("div.choosebar", el("span", name, el("span.mut", " · " + (t0.nQuestions || 20) + " câu")), el("div.sp"),
         el("span.lbl", "Thời gian làm bài"), st, sug, el("a.gb", { href: "#/lop/" + cid }, "Huỷ"),
         el("button.gb", { type: "button", on: { click: function () { tryTest(cur); } } }, ic("play"), "Làm thử"), choose));
       pick(cur);
@@ -1479,6 +1483,7 @@
       function veBar() { UI.clear(barBox); var b = locBar(L, xemHet, function (v) { xemHet = v; L = locDe(c, all, v); tests = L.ds; if (!tests.some(function (t) { return t.id === cur; })) cur = tests[0] && tests[0].id; veBar(); if (cur) pick(cur); else { UI.clear(listBox); listBox.appendChild(el("p.mut", "Chưa có đề " + tenKhoi(L.k) + ".")); } }); if (b) barBox.appendChild(b); }
       app.querySelectorAll(".crumb a")[1].textContent = c.name;
       var pre = (qs.get("ban") || "").split(",").filter(Boolean), chosen = {}; pre.forEach(function (id) { chosen[id] = 1; });
+      if (qs.get("ca-lop") === "1") kids.forEach(function (k) { chosen[k.id] = 1; });   // #208: từ màn soạn đề "Giao bài về nhà" → tick sẵn cả lớp
       var listBox = el("div"), kidBox = el("div.kidpick");
       function pick(id) { cur = id; UI.clear(listBox); listBox.appendChild(testList(tests, cur, pick)); var t = tests.filter(function (x) { return x.id === id; })[0]; if (t) st._set(t.minutes || 40); }
       // D44f: chọn nhiều bạn một lần – ô chọn + "Mọi bạn vắng" (bài trên lớp gần nhất) / "Cả lớp" / "Bỏ chọn"
@@ -1899,7 +1904,8 @@
     if (qi >= 0) h = h.slice(0, qi);
     var p = h.split("/").filter(Boolean).map(decodeURIComponent);
     window.scrollTo(0, 0);
-    if (p[0] === "lop" && p[1] && p[2] === "de") return showChoose(p[1]);
+    if (p[0] === "lop" && p[1] && (p[2] === "de" || p[2] === "nha") && qs.get("de")) drop("tests:");   // #208: đề vừa lưu ở màn soạn đề → tải lại danh sách đề
+    if (p[0] === "lop" && p[1] && p[2] === "de") return showChoose(p[1], qs);
     if (p[0] === "lop" && p[1] && p[2] === "nha") return showHomework(p[1], qs);
     if (p[0] === "lop" && p[1]) return showClass(p[1]);
     if (p[0] === "phong" && p[1]) return showRoom(p[1]);
@@ -1912,7 +1918,7 @@
     if (p[0] === "ban" && p[1] && p[2]) return showProfile(p[1], p[2]);
     if (p[0] === "bao-cao" && p[1] && p[2]) return showReport(p[1], p[2]);   // #88
     if (p[0] === "de-cua-toi") return showTuTao("de");   // #171
-    if (p[0] === "tao-de") return showTuTao("tao", p[1], qs.get("goi-y"), qs.get("kn") ? { kn: qs.get("kn").split(",").filter(Boolean), lop: qs.get("lop") || "", classId: qs.get("lop-id") || "" } : null);   // #205: kn = kỹ năng từ "Ưu tiên dạy gì"
+    if (p[0] === "tao-de") return showTuTao("tao", p[1], qs.get("goi-y"), qs.get("kn") || qs.get("lop-id") ? { kn: (qs.get("kn") || "").split(",").filter(Boolean), lop: qs.get("lop") || "", classId: qs.get("lop-id") || "", dich: qs.get("dich") || "" } : null);   // #208: + dich (nha / kt), giữ cả khi đã lưu (#/tao-de/ID?lop-id=&dich=)   // #205: kn = kỹ năng từ "Ưu tiên dạy gì"
     if (p[0] === "de-gv") return showTuTao("gv");
     if (p[0] === "giao-an") return showGiaoAn();   // #182
     return showHome();

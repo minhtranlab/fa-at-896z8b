@@ -423,12 +423,14 @@
       if (!r.quyen.tuTao) { moi.disabled = true; moi.title = "Thầy phụ trách đang tắt quyền tạo đề"; }
       moi.addEventListener("click", function () { if (!boss && r.tuanNay >= han) return UI.toast(tuanMsg(han), "warn"); chonCachTao(ctx); }); g.appendChild(moi);
       r.de.forEach(function (d) {
-        var c = el("div.td-card", el("b", d.title), el("span.td-muted", tenLop(d.lop) + " · " + d.nCau + " câu" + (d.shared ? " · đã chia sẻ" : "")), el("span.td-muted", new Date(d.updatedAt).toLocaleDateString("vi-VN")));
+        var c = el("div.td-card", el("b", d.title), el("span.td-muted", tenLop(d.lop) + " · " + d.nCau + " câu" + (d.daGiao ? " · đã giao" : "") + (d.shared ? " · đã chia sẻ" : "")), el("span.td-muted", new Date(d.updatedAt).toLocaleDateString("vi-VN")));
+        var sua = el("button.td-btn.td-sua", { type: "button" }, "Sửa");   /* #208 (M207): nút Sửa → mở lại trình tạo đề với đề này */
+        sua.addEventListener("click", function (e) { e.stopPropagation(); ctx.go("#/tao-de/" + encodeURIComponent(d.id)); });
         var xoa = el("button.td-btn.ph", { type: "button" }, "Xoá"), inB = el("button.td-btn.ph.td-in", { type: "button" }, "In");
         if (!r.quyen.inPdf) { inB.disabled = true; inB.title = "Thầy phụ trách đang tắt quyền in PDF"; }
         inB.addEventListener("click", function (e) { e.stopPropagation(); var w0 = inDe(d.title, d.lop, []); if (!w0) return; UI.call("moDe", ctx.token, d.id).then(function (x) { ghiIn(w0, x.de.title, x.de.lop, x.de.cau.map(function (c) { return c.q; })); }, function (er) { w0.close(); loi(er); }); });
         xoa.addEventListener("click", function (e) { e.stopPropagation(); if (!confirm("Xoá đề \"" + d.title + "\" khỏi Đề của tôi?")) return; UI.call("xoaDe", ctx.token, d.id).then(function () { deCuaToi(host, ctx); }, loi); });
-        c.appendChild(el("div.td-row", inB, xoa)); c.addEventListener("click", function () { ctx.go("#/tao-de/" + encodeURIComponent(d.id)); }); g.appendChild(c);
+        c.appendChild(el("div.td-row", sua, inB, xoa)); c.addEventListener("click", function () { ctx.go("#/tao-de/" + encodeURIComponent(d.id)); }); g.appendChild(c);
       });
     }, function (e) { if (chuaBat(e)) baoChuaBat(w); else { UI.clear(w); w.appendChild(el("div.td-off", UI.errText(e))); } });
   }
@@ -464,8 +466,10 @@
     css(); UI.clear(host); var w = el("div.td-wrap"); host.appendChild(w); w.appendChild(el("div.td-off", "Đang tải…"));
     var S = { id: id || null, title: "Đề mới", lop: ctx.lop || "2", hk: "HK1", cau: [], sua: -1, kn: null, muc: 1, mau: null, mo: {} };
     var nhap = "apptest.tutao.nhap." + (id || "moi");
+    var dich = ctx.tuKn && ctx.tuKn.classId && /^(nha|kt)$/.test(ctx.tuKn.dich || "") ? ctx.tuKn.dich : "";   // #208: đích sau khi soạn (nha = bài về nhà, kt = test trên lớp)
+    function duoi() { return dich ? "?lop-id=" + encodeURIComponent(ctx.tuKn.classId) + "&dich=" + dich : ""; }
     kyNang(ctx).then(function () {
-      if (id) return UI.call("moDe", ctx.token, id).then(function (r) { S.title = r.de.title; S.lop = r.de.lop || S.lop; S.cau = r.de.cau; });
+      if (id) return UI.call("moDe", ctx.token, id).then(function (r) { S.title = r.de.title; S.lop = r.de.lop || S.lop; S.cau = r.de.cau; S.daGiao = +r.de.daGiao || 0; });
       if (goiY) { var g = goiY.split("|"), mg = /^[A-D]$/i.test(g[2]) ? "ABCD".indexOf(g[2].toUpperCase()) + 1 : Math.max(1, Math.min(4, +g[2] || 2)), ng = Math.max(SO_CAU_MIN, Math.min(MAX_CAU, +g[3] || SO_CAU_MD));
         S.lop = g[0]; S.hk = hkCua(g[0], g[1]); S.muc = mg;
         return UI.call("deGoiY", ctx.token, { lop: S.lop, hk: S.hk, muc: mg, doKho: "ABCD".charAt(mg - 1), n: ng }).then(function (r) { S.cau = (r.cau || []).slice(0, ng); S.title = "Đề gợi ý · " + tenLop(S.lop) + " · Mức " + mg; }); }
@@ -485,10 +489,18 @@
     function ve() {
       UI.clear(w);
       ten = el("input", { type: "text", value: S.title, "aria-label": "Tên đề", maxlength: "120" }); ten.addEventListener("input", function () { S.title = ten.value; luuNhap(); });
-      nCau = el("span.td-pill"); var xem = el("button.td-btn.ph", { type: "button" }, "Xem như học sinh"), inPdf = el("button.td-btn.ph", { type: "button", title: "In đề cho học sinh (khổ A4, không có đáp án)" }, "In PDF"), luu = el("button.td-btn", { type: "button" }, "Lưu đề");
+      nCau = el("span.td-pill"); var xem = el("button.td-btn.ph", { type: "button" }, "Xem như học sinh"), inPdf = el("button.td-btn.ph", { type: "button", title: "In đề cho học sinh (khổ A4, không có đáp án)" }, "In PDF"), luu = el("button.td-btn" + (dich ? ".ph" : ""), { type: "button" }, S.daGiao ? "Lưu thành đề mới" : "Lưu đề");
       var ve1 = el("a", { href: "#/de-cua-toi" }, "‹ Đề của tôi");
-      xem.addEventListener("click", xemHs); inPdf.addEventListener("click", function () { if (!S.cau.length) return UI.toast("Đề chưa có câu", "warn"); inDe((S.title || "").trim() || "Đề giáo viên tạo", S.lop, S.cau.map(function (c) { return c.q; })); }); luu.addEventListener("click", luuDe);
-      w.appendChild(el("div.td-top", ve1, ten, nCau, xem, inPdf, luu));
+      /* #208 (M207): mở từ "Ưu tiên dạy gì" → cô xem, sửa đề ở đây rồi mới giao bài về nhà / làm test trên lớp (lưu trước rồi sang màn giao) */
+      var diB = dich ? el("button.td-btn.td-dich", { type: "button" }, dich === "nha" ? "Giao bài về nhà" : "Làm test trên lớp") : null;
+      if (diB) diB.addEventListener("click", function () {
+        if (!S.cau.length) return UI.toast("Đề chưa có câu", "warn");
+        diB.disabled = true; luuDe(true).then(function (r) {
+          ctx.go("#/lop/" + encodeURIComponent(ctx.tuKn.classId) + (dich === "nha" ? "/nha?de=" + encodeURIComponent(r.testId) + "&ca-lop=1" : "/de?de=" + encodeURIComponent(r.testId)));
+        }, function () { diB.disabled = false; });
+      });
+      xem.addEventListener("click", xemHs); inPdf.addEventListener("click", function () { if (!S.cau.length) return UI.toast("Đề chưa có câu", "warn"); inDe((S.title || "").trim() || "Đề giáo viên tạo", S.lop, S.cau.map(function (c) { return c.q; })); }); luu.addEventListener("click", function () { luuDe(false); });
+      w.appendChild(el("div.td-top", ve1, ten, nCau, xem, inPdf, luu, diB));
       L = el("div.td-box"); R = el("div.td-box"); w.appendChild(el("div.td-two", L, R));
       veTrai(); vePhai();
     }
@@ -611,10 +623,18 @@
       function show() { so.textContent = "Câu " + (i + 1) + "/" + S.cau.length; if (S.cau[i].nangCao) so.appendChild(ncTag()); veCau(S.cau[i].q, st); truoc.disabled = i === 0; sau.disabled = i === S.cau.length - 1; }
       truoc.addEventListener("click", function () { i--; show(); }); sau.addEventListener("click", function () { i++; show(); }); dong.addEventListener("click", function () { v.remove(); }); show();
     }
-    function luuDe() {
-      if (!S.cau.length) return UI.toast("Đề chưa có câu", "warn");
+    function luuDe(diTiep) {   // → Promise(r). #208: đề đã giao → máy chủ lưu thành đề mới (r.banMoi), đề cũ giữ nguyên cho bài đã làm
+      if (!S.cau.length) { UI.toast("Đề chưa có câu", "warn"); return Promise.reject(new Error("TRONG")); }
       var de = { id: S.id, title: (S.title || "").trim() || "Đề giáo viên tạo", lop: S.lop, cau: S.cau.map(function (c) { return c.ref ? c.ref : { tu: c.tu }; }) };
-      UI.call("luuDe", ctx.token, de).then(function (r) { try { localStorage.removeItem(nhap); } catch (e) {} UI.toast("Đã lưu đề · " + r.nCau + " câu", "ok"); if (!S.id) { S.id = r.id; ctx.go("#/tao-de/" + encodeURIComponent(r.id)); } }, function (e) { if (chuaBat(e)) UI.toast("Tạo đề chưa bật trên máy chủ", "warn"); else loi(e); });
+      if (dich) de.classId = ctx.tuKn.classId;
+      return UI.call("luuDe", ctx.token, de).then(function (r) {
+        try { localStorage.removeItem(nhap); } catch (e) {}
+        UI.toast(r.banMoi ? "Đề đã giao nên lưu thành đề mới · " + r.nCau + " câu" : "Đã lưu đề · " + r.nCau + " câu", "ok");
+        var moi = !S.id || r.banMoi; S.id = r.id;
+        if (r.banMoi) S.daGiao = 0;
+        if (moi && !diTiep) ctx.go("#/tao-de/" + encodeURIComponent(r.id) + duoi());
+        return r;
+      }, function (e) { if (chuaBat(e)) UI.toast("Tạo đề chưa bật trên máy chủ", "warn"); else loi(e); throw e; });
     }
   }
 
