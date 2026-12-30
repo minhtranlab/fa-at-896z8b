@@ -19,6 +19,8 @@
     ".td-two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:14px}@media (max-width:860px){.td-two{grid-template-columns:1fr}}" +
     ".td-box{background:#fff;border:2px solid #DCD8F0;border-radius:16px;padding:12px}.td-box h2{font-size:16px;margin:0 0 8px}.td-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}" +
     ".td-chip{border:2px solid #361D46;border-radius:999px;background:#fff;padding:5px 12px;font:800 14px Nunito,Arial,sans-serif;color:#361D46;cursor:pointer}.td-chip[aria-pressed=true]{background:#361D46;color:#fff}.td-chip:disabled{opacity:.4;cursor:default}" +
+    /* #211 (D119): chọn cách hỏi – thẻ có ảnh nhỏ */
+    ".td-cach{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.td-cach .td-chip{display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:14px;padding:5px 8px;max-width:132px;text-align:center;line-height:1.15}.td-cach img{width:116px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #DCD8F0;background:#F4F2FB;display:block}.td-cach .td-tron{justify-content:center;min-height:72px}" +
     ".td-cd{border-top:1px solid #eee;padding:6px 0}.td-cd>button{background:none;border:0;font:800 15px Nunito,Arial,sans-serif;color:#361D46;cursor:pointer;padding:4px 0;width:100%;text-align:left}" +
     ".td-kn{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:#F7F5FC;border:2px solid transparent;border-radius:10px;padding:6px 10px;margin:4px 0;font:700 14px Nunito,Arial,sans-serif;cursor:pointer}.td-kn[aria-pressed=true]{border-color:#3B82C4;background:#E3F1FB}" +
     /* #176 (CON-MO #171B "câu mẫu cột trái chữ to – chỉnh theo mau-co-tu-tao-de.html"): thẻ câu mẫu nền xanh đêm như màn con, lời đề ≈ 19px, không bàn phím, "Đáp án" nằm trong thẻ */
@@ -523,7 +525,7 @@
         box.appendChild(h);
         if (mo) { var kns = el("div.td-kns"); box.appendChild(kns); cds[cd].forEach(function (k) {
           var b = el("button.td-kn", { type: "button", "aria-pressed": String(S.kn === k.id) }, el("span", k.ten), el("span.td-muted", dung[k.id] ? dung[k.id] + " câu" : ""));
-          b.addEventListener("click", function () { if (S.kn === k.id && S.sua < 0) { S.kn = null; S.mau = null; veTrai(); return; } S.kn = k.id; S.mau = null; S.phep = ""; S.soCau = 1; veTrai(); layMau(); });
+          b.addEventListener("click", function () { if (S.kn === k.id && S.sua < 0) { S.kn = null; S.mau = null; veTrai(); return; } S.kn = k.id; S.mau = null; S.phep = ""; S.cach = ""; S.soCau = 1; veTrai(); layMau(); });
           kns.appendChild(b); if (S.kn === k.id) kns.appendChild(pnlKn());   /* ô chọn mức hiện NGAY DƯỚI tên kỹ năng */
         }); }
         L.appendChild(box);
@@ -538,17 +540,23 @@
       var kMenu = (knOf(S.kn) || {}).menu, rp = null, rs = null;
       if (kMenu && kMenu.phep) { rp = el("div.td-row", el("span.td-muted", "Phép:")); [["", "Cả hai"]].concat(kMenu.phep.map(function (x) { return [x.id, x.ten]; })).forEach(function (x) { var b = el("button.td-chip", { type: "button", "aria-pressed": String((S.phep || "") === x[0]) }, x[1]); b.addEventListener("click", function () { S.phep = x[0]; S.mau = null; veTrai(); layMau(); }); rp.appendChild(b); }); }
       if (kMenu && kMenu.soCau) { rs = el("div.td-row", el("span.td-muted", "Số câu:")); kMenu.soCau.forEach(function (n) { var b = el("button.td-chip", { type: "button", "aria-pressed": String((S.soCau || 1) === n) }, String(n)); b.addEventListener("click", function () { S.soCau = n; veTrai(); }); rs.appendChild(b); }); }
+      /* #211 (D119): kỹ năng có ≥ 2 cách hỏi → chọn cách hỏi (mặc định "Trộn": mỗi câu máy chọn một cách) */
+      var kCach = (knOf(S.kn) || {}).cach, rc = null;
+      if (kCach && kCach.length > 1) { rc = el("div.td-row", el("span.td-muted", "Cách hỏi:")); var cw = el("div.td-cach"); rc.appendChild(cw);
+        [{ id: "", ten: "Trộn" }].concat(kCach).forEach(function (x) { var b = el("button.td-chip" + (x.id ? "" : ".td-tron"), { type: "button", "aria-pressed": String((S.cach || "") === x.id), "data-cach": x.id || "tron" });
+          if (x.anh) { var im = el("img", { src: x.anh, alt: "", loading: "lazy" }); im.addEventListener("error", function () { im.remove(); }); b.appendChild(im); }
+          b.appendChild(el("span", x.ten)); b.addEventListener("click", function () { S.cach = x.id; S.mau = null; veTrai(); layMau(); }); cw.appendChild(b); }); }
       mauHost = el("div.td-stage.hs"); daHost = el("div.td-da");   /* #196: .hs = bộ màu màn con (chữ số đặt tính, hình… không còn chìm trên nền đêm) */
       var doi = el("button.td-btn.ph", { type: "button" }, "Đổi số"); doi.addEventListener("click", function () { layMau(); });
       var nThem = kMenu && S.sua < 0 ? (S.soCau || 1) : 1;
       btnThem = el("button.td-btn", { type: "button" }, S.sua >= 0 ? "Thay câu " + (S.sua + 1) : nThem > 1 ? "Thêm " + nThem + " câu vào đề" : "Thêm vào đề"); btnThem.addEventListener("click", themMau);
-      p.appendChild(rm); if (rp) p.appendChild(rp); if (rs) p.appendChild(rs); p.appendChild(mauHost); p.appendChild(daHost); p.appendChild(el("div.td-row", doi, btnThem));
+      p.appendChild(rm); if (rc) p.appendChild(rc); if (rp) p.appendChild(rp); if (rs) p.appendChild(rs); p.appendChild(mauHost); p.appendChild(daHost); p.appendChild(el("div.td-row", doi, btnThem));
       if (S.mau) setTimeout(hienMau, 0); else mauHost.appendChild(el("div.td-muted", "Đang sinh câu…"));
       return p;
     }
     function layMau() {
       if (!S.kn) return; if (mauHost) { UI.clear(mauHost); mauHost.appendChild(el("div.td-muted", "Đang sinh câu…")); }
-      UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, phep: S.phep || "", trong: S.cau.filter(function (c) { return c.ref; }).map(function (c) { return c.ref; }) }).then(function (r) { S.mau = r; hienMau(); }, loi);
+      UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, phep: S.phep || "", cach: S.cach || "tron", trong: S.cau.filter(function (c) { return c.ref; }).map(function (c) { return c.ref; }) }).then(function (r) { S.mau = r; hienMau(); }, loi);
     }
     function hienMau() { if (!mauHost || !S.mau) return; veCau(S.mau.q, mauHost); if (S.mau.nangCao) mauHost.insertBefore(ncTag(), mauHost.firstChild);   /* #179: dòng riêng trên câu (không đè lời đề ở 390 px) */ mauHost.appendChild(el("div.td-da-in", "Đáp án: ", el("b", daTxt(S.mau)))); daHost.textContent = ""; }   /* #176: đáp án trong thẻ (mẫu) */
     function themMau() {
@@ -558,7 +566,7 @@
       S.mau = null; luuNhap(); veTrai(); vePhai();
       (function them(k) {
         if (k <= 0) { layMau(); return; }
-        UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, phep: S.phep || "", trong: S.cau.filter(function (x) { return x.ref; }).map(function (x) { return x.ref; }) })
+        UI.call("cauMau", ctx.token, { kn: S.kn, muc: S.muc, phep: S.phep || "", cach: S.cach || "tron", trong: S.cau.filter(function (x) { return x.ref; }).map(function (x) { return x.ref; }) })
           .then(function (r) { var c2 = { ref: r.ref, q: r.q, dapAn: r.dapAn }; if (r.nangCao) c2.nangCao = true; S.cau.push(c2); luuNhap(); vePhai(); them(k - 1); }, loi);
       })(con);
     }
