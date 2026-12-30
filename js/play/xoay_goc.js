@@ -21,16 +21,32 @@
       for (var d = 0; d <= 180; d += 5) {
         var l = d % 10 === 0 ? 16 : 9, p1 = pt(RR, d), p2 = pt(RR - l, d);
         el("line", { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: "#5B4A7A", "stroke-width": d % 10 === 0 ? 2.2 : 1.4, "data-bg": 1 }, svg);
-        if (d % 10 === 0) { var pl = pt(RR - 30, d); K.text(svg, pl[0], pl[1] + 5, String(d), { "font-size": 13, fill: "#5B4A7A", "font-weight": 700, "data-bg": 1 }); }
+        if (d % 10 === 0) { var pl = pt(d === 0 || d === 180 ? RR - 22 : RR - 30, d); K.text(svg, pl[0], pl[1] + (d === 0 || d === 180 ? -6 : 5),   /* #214: số 0, 180 nằm trên mặt đất (trước bị vạch đất gạch ngang) */ String(d), { "font-size": 13, fill: "#5B4A7A", "font-weight": 700, "data-bg": 1 }); }
       }
       el("circle", { cx: OX, cy: OY, r: 5, fill: "#5B4A7A", "data-bg": 1 }, svg);
       /* ống phóng (xoay quanh gốc) */
+      /* #214 (Minh 30/12): ống HẸP, đầu ống dừng TRƯỚC vòng số của thước (không che 0, 180, số nào) – vạch chỉ góc nối tiếp ở vòng vạch chia, chừa chỗ cho số. */
+      var TIP = RR - 46;
+      function veOng(g, mau, hep) {
+        var w = hep ? 12 : 20;
+        el("rect", { x: -6, y: -w / 2, width: TIP - 4, height: w, rx: w / 2, fill: mau, stroke: "#8A4A16", "stroke-width": hep ? 2 : 2.6 }, g);
+        el("rect", { x: TIP - 14, y: -w / 2 - 3, width: 14, height: w + 6, rx: 4, fill: "#FCB515", stroke: "#8A4A16", "stroke-width": hep ? 2 : 2.6 }, g);
+        el("line", { x1: 0, y1: 0, x2: TIP + 4, y2: 0, stroke: "#361D46", "stroke-width": 1.8, "stroke-dasharray": "6 4" }, g);
+        el("line", { x1: RR - 18, y1: 0, x2: RR + 8, y2: 0, stroke: "#E5484D", "stroke-width": 2.6, "stroke-linecap": "round" }, g);
+      }
+      if (P.__in && Array.isArray(P.lc) && P.lc.length) {   /* #214: BẢN IN = chọn đáp án – 4 ống vẽ sẵn ở 4 góc, mỗi ống một chữ A–D ngoài thước */
+        P.lc.forEach(function (gg, i) {
+          var g = el("g", { transform: "translate(" + OX + " " + OY + ") rotate(" + (-gg) + ")" }, svg); veOng(g, "#F28C38", true);
+          var pc = pt(RR + 24, gg); el("circle", { cx: pc[0], cy: pc[1], r: 14, fill: "#FFFFFF", stroke: "#361D46", "stroke-width": 2.4 }, svg);
+          K.text(svg, pc[0], pc[1] + 7, "ABCD".charAt(i), { "font-size": 20, fill: "#361D46", "font-weight": 800 });
+        });
+        el("circle", { cx: OX, cy: OY, r: 11, fill: "#5B4A7A", stroke: "#361D46", "stroke-width": 2.4 }, svg);
+        return { reset: function () {}, getValue: function () { return ""; }, isComplete: function () { return false; } };
+      }
       var ong = el("g", { "data-ov": "ong-phong" }, svg), oi = el("g", {}, ong);
-      el("rect", { x: -6, y: -15, width: RR + 4, height: 30, rx: 12, fill: "#F28C38", stroke: "#8A4A16", "stroke-width": 3 }, oi);
-      el("rect", { x: RR - 18, y: -18, width: 22, height: 36, rx: 6, fill: "#FCB515", stroke: "#8A4A16", "stroke-width": 3 }, oi);
-      el("line", { x1: 0, y1: 0, x2: RR + 4, y2: 0, stroke: "#361D46", "stroke-width": 2, "stroke-dasharray": "6 4" }, oi);
-      el("circle", { cx: 0, cy: 0, r: 16, fill: "#5B4A7A", stroke: "#361D46", "stroke-width": 3 }, ong);
-      el("circle", { cx: RR - 7, cy: 0, r: 34, fill: "transparent", "class": "pl-hit" }, ong);
+      veOng(oi, "#F28C38", false);
+      el("circle", { cx: 0, cy: 0, r: 14, fill: "#5B4A7A", stroke: "#361D46", "stroke-width": 3 }, ong);
+      el("circle", { cx: TIP - 10, cy: 0, r: 30, fill: "transparent", "class": "pl-hit" }, ong);
       function ve() { ong.setAttribute("transform", "translate(" + OX + " " + OY + ") rotate(" + (-goc) + ")"); }
       ve();
       function dat(g) { g = Math.max(0, Math.min(180, Math.round(g / 5) * 5)); if (g === goc && moved) return; goc = g; moved = true; ve(); K.changed(); }

@@ -57,7 +57,14 @@
       });
       K.onPlace(function (id, p) { if (id === "thuoc") { st.x = p.x; st.y = p.y; hit(); place(); } });
       return {
-        reset: function () { st = { x: HOME.x, y: HOME.y, r: 0 }; place(); },
+        reset: function () {
+          st = { x: HOME.x, y: HOME.y, r: 0 };
+          if (P.__in) {   /* #213 (D120): bản in – thước đo góc đặt sẵn: tâm ở O, vạch 0 nằm trên một cạnh, cạnh kia nằm trong nửa vòng thước */
+            var ga = Math.atan2(O[1] - A[1], A[0] - O[0]) / RAD, gb = Math.atan2(O[1] - B[1], B[0] - O[0]) / RAD, d = ((gb - ga) % 360 + 360) % 360;
+            st = { x: O[0], y: O[1], r: Math.round(d <= 180 ? ga : gb) }; num.style.display = "none";
+          }
+          place();
+        },
         thuoc: function () { return { x: st.x, y: st.y, r: st.r, O: O }; }
       };
     }

@@ -392,6 +392,10 @@
             K.cue([rIn]);
           }
           activate(segs[0].cell);
+          if (P.__in) {   /* #213 (D120): giấy không có thước kéo được (hình không đúng cm) → ghi sẵn số đo từng đoạn vào ô, cất thước */
+            act = null; segs.forEach(function (s) { var c = s.cell; c.r.setAttribute("stroke-dasharray", "none"); c.r.setAttribute("stroke", "#4a56b8"); c.r.setAttribute("stroke-width", 3); c.r.setAttribute("fill", "#fff"); var w = 64 * G.box; c.r.setAttribute("x", -w / 2); c.r.setAttribute("width", w); c.t.textContent = s.len + " cm"; c.t.setAttribute("font-size", 19 * G.box); K.blink(c.r, false); });
+            rg.style.display = "none";
+          }
         },
         destroy: function () { unbind(); try { if (own) own.pause(); } catch (e) {} },
         getValue: function () { var o = {}; keys.forEach(function (k) { o[sumId[k]] = sums[k].value; }); o[pickId] = pick || ""; return o; },

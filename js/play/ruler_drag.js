@@ -73,7 +73,7 @@
       K.onPlace(function (id, p) { glide(snapOf(clamp({ x: p.x - 20, y: p.y }))); });
       var first = true;
       return {
-        reset: function () { dragging = false; K.select(null); if (first) { rp = { x: HOME.x, y: HOME.y }; tg = null; place(); first = false; } else glide({ x: HOME.x, y: HOME.y }); },
+        reset: function () { dragging = false; K.select(null); if (first) { rp = P.__in ? { x: PL - 20, y: PY + PH + 4 } : { x: HOME.x, y: HOME.y }; tg = null; place(); first = false; }   /* #213 (D120): bản in – thước nằm sẵn dưới vật, vạch 0 thẳng đầu trái */ else glide({ x: HOME.x, y: HOME.y }); },
         state: function () {
           var at = tg || rp;   // chỗ thước sẽ nằm (sau khi trượt xong)
           return { x: at.x, y: at.y, zeroAt: at.x + 20, pencilLeft: PL, snapped: at.y === PY + PH + 4, moving: !!tg, u: u, home: HOME };

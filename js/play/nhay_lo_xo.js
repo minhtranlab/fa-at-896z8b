@@ -23,24 +23,28 @@
         K.text(svg, X(v), Y0 + 30, String(v), { "font-size": N > 10 ? 17 : 22, "data-bg": 1 });
       }
       /* ô đặt lò xo dưới bóng (khung nét đứt) – cao hơn khay */
-      var sx = X(A), slot = el("rect", { x: sx - 34, y: SLOT.y - 22, width: 68, height: 44, rx: 10, fill: "#FFFFFF", stroke: "#9C95C6", "stroke-width": 3, "stroke-dasharray": "7 5", "data-ov": "o-lo-xo" }, svg);
-      el("line", { x1: sx, y1: Y0 + 40, x2: sx, y2: SLOT.y - 22, stroke: "#9C95C6", "stroke-width": 2, "stroke-dasharray": "3 4", "data-bg": 1 }, svg);
+      var bx = X(A), HAI0 = !!P.hai || CH.some(function (c) { return buoc(c.text).length > 1; }), SW = HAI0 ? 134 : 68, sx = Math.max(SW / 2 + 6, Math.min(W - SW / 2 - 6, bx)), slot = el("rect", { x: sx - SW / 2, y: SLOT.y - 22, width: SW, height: 44, rx: 10, fill: "#FFFFFF", stroke: "#9C95C6", "stroke-width": 3, "stroke-dasharray": "7 5", "data-ov": "o-lo-xo" }, svg);
+      el("line", { x1: bx, y1: Y0 + 40, x2: sx, y2: SLOT.y - 22, stroke: "#9C95C6", "stroke-width": 2, "stroke-dasharray": "3 4", "data-bg": 1 }, svg);
       /* quả bóng */
       var ball = el("g", { "data-ov": "bong" }, svg);
       el("circle", { r: 15, fill: "#F2545B", stroke: "#361D46", "stroke-width": 3 }, ball);
       el("path", { d: "M-15 0 Q0 -8 15 0 M-15 0 Q0 8 15 0", fill: "none", stroke: "#FFFFFF", "stroke-width": 2.2, opacity: 0.8 }, ball);
       el("circle", { cx: -5, cy: -6, r: 3.5, fill: "#FFFFFF", opacity: 0.8 }, ball);
-      var bp = { x: sx, y: Y0 - 17 }, hops = [], ht = 0;
+      var bp = { x: bx, y: Y0 - 17 }, hops = [], ht = 0;
       function veBong() { ball.setAttribute("transform", "translate(" + bp.x.toFixed(1) + " " + bp.y.toFixed(1) + ")"); }
       veBong();
       /* lò xo (thẻ) */
-      var gap = Math.min(128, 520 / CH.length), sel = null;
+      /* #214 (Minh 30/12, K14B Mức 4): play.hai → mỗi thẻ là HAI lò xo nối tiếp ("→ 7  ← 4"): bóng nảy lò xo đầu rồi nảy tiếp lò xo sau. Thẻ rộng hơn. */
+      var HAI = !!P.hai || CH.some(function (c) { return buoc(c.text).length > 1; }), CW = HAI ? 128 : 96;
+      var gap = Math.min(HAI ? 140 : 128, 560 / CH.length), sel = null;
       var cards = CH.map(function (c, i) {
         var hx = W / 2 + (i - (CH.length - 1) / 2) * gap, g = el("g", { "data-ov": "lo-xo", "data-id": c.id }, svg), gi = el("g", {}, g);   /* gi: nhóm trong (rung nhẹ L1 – không đè transform của g) */
-        el("rect", { x: -48, y: -22, width: 96, height: 44, rx: 12, fill: "#FFF6D8", stroke: "#E0A100", "stroke-width": 3 }, gi);
-        el("path", { d: "M-42 0 l3 -9 l5 18 l5 -18 l5 18 l3 -9", fill: "none", stroke: "#C9A24A", "stroke-width": 2.4, "stroke-linejoin": "round" }, gi);
-        K.text(gi, 12, 9, String(c.text), { "font-size": 24, fill: "#361D46" });
-        el("rect", { x: -50, y: -24, width: 100, height: 48, fill: "transparent", "class": "pl-hit" }, g);
+        el("rect", { x: -CW / 2, y: -22, width: CW, height: 44, rx: 12, fill: "#FFF6D8", stroke: "#E0A100", "stroke-width": 3 }, gi);
+        if (HAI) { var bs = buoc(c.text); bs.forEach(function (b0, j) { var cx = (j - 0.5) * CW / 2; el("path", { d: "M" + (cx - 26) + " 13 l3 -5 l4 10 l4 -10 l4 10 l3 -5", fill: "none", stroke: "#C9A24A", "stroke-width": 2, "stroke-linejoin": "round" }, gi); K.text(gi, cx, 4, (b0 > 0 ? "→ " : "← ") + Math.abs(b0), { "font-size": 21, fill: "#361D46" }); });
+          el("line", { x1: 0, y1: -16, x2: 0, y2: 16, stroke: "#E0A100", "stroke-width": 2, "stroke-dasharray": "3 3" }, gi); }
+        else { el("path", { d: "M-42 0 l3 -9 l5 18 l5 -18 l5 18 l3 -9", fill: "none", stroke: "#C9A24A", "stroke-width": 2.4, "stroke-linejoin": "round" }, gi);
+        K.text(gi, 12, 9, String(c.text), { "font-size": 24, fill: "#361D46" }); }
+        el("rect", { x: -CW / 2 - 2, y: -24, width: CW + 4, height: 48, fill: "transparent", "class": "pl-hit" }, g);
         var o = { id: c.id, g: g, gi: gi, home: { x: hx, y: TRAY }, m: K.mover(g, hx, TRAY), k: buoc(c.text) };
         K.drag(g, {
           start: function () { o.m.drag = true; K.top(g); },
@@ -50,30 +54,31 @@
         });
         return o;
       });
-      function buoc(t) { var s = String(t), n = +(/\d+/.exec(s) || [0])[0]; return /←/.test(s) ? -n : n; }
+      function buoc(t) { var out = [], re = /([→←])\s*(\d+)/g, m; while ((m = re.exec(String(t)))) out.push(m[1] === "←" ? -m[2] : +m[2]); return out.length ? out : [0]; }   // #214: một hoặc hai lò xo
       function card(id) { return cards.filter(function (o) { return o.id === id; })[0]; }
-      function nay(k) {   // bóng nảy từng bước tới A + k (ra ngoài tia thì dừng ở đầu tia)
-        hops = []; var cur = A, dir = k < 0 ? -1 : 1;
-        for (var i = 0; i < Math.abs(k); i++) { var nx = cur + dir; if (nx < 0 || nx > N) break; hops.push([cur, nx]); cur = nx; }
+      function nay(ks) {   // bóng nảy từng bước theo từng lò xo (ra ngoài tia thì dừng ở đầu tia); #214: lò xo sau nảy tiếp từ chỗ lò xo trước
+        hops = []; var cur = A;
+        [].concat(ks).forEach(function (k, j) { var dir = k < 0 ? -1 : 1; if (j) hops.push([cur, cur, 1]);
+          for (var i = 0; i < Math.abs(k); i++) { var nx = cur + dir; if (nx < 0 || nx > N) break; hops.push([cur, nx]); cur = nx; } });
         ht = 0; if (K.reduced) { bp.x = X(cur); bp.y = Y0 - 17; hops = []; veBong(); }
       }
       function dat(id) {
         if (sel && sel !== id) { var c0 = card(sel); c0.m.to(c0.home.x, c0.home.y); }
         sel = id; var o = card(id); K.top(o.g); o.m.to(sx, SLOT.y); nay(o.k); K.changed();
       }
-      function bo() { if (!sel) return; var o = card(sel); o.m.to(o.home.x, o.home.y); sel = null; hops = []; bp.x = sx; bp.y = Y0 - 17; veBong(); K.changed(); }
+      function bo() { if (!sel) return; var o = card(sel); o.m.to(o.home.x, o.home.y); sel = null; hops = []; bp.x = bx; bp.y = Y0 - 17; veBong(); K.changed(); }
       K.frame(function (dt) {
         if (!hops.length) return;
         ht += dt / 260; var h = hops[0], t = Math.min(1, ht);
-        bp.x = X(h[0]) + (X(h[1]) - X(h[0])) * t; bp.y = Y0 - 17 - Math.sin(Math.PI * t) * 46; veBong();
+        bp.x = X(h[0]) + (X(h[1]) - X(h[0])) * t; bp.y = Y0 - 17 - (h[2] ? 0 : Math.sin(Math.PI * t) * 46); veBong();   // h[2]: nghỉ một nhịp giữa hai lò xo
         if (t >= 1) { hops.shift(); ht = 0; }
       });
       return {
         reset: function (initial) {
-          if (sel) { var o = card(sel); o.m.set(o.home.x, o.home.y); } sel = null; hops = []; bp.x = sx; bp.y = Y0 - 17; veBong();
+          if (sel) { var o = card(sel); o.m.set(o.home.x, o.home.y); } sel = null; hops = []; bp.x = bx; bp.y = Y0 - 17; veBong();
           if (initial) {
             var sv = typeof K.saved === "string" ? K.saved : null;
-            if (sv && card(sv)) { sel = sv; card(sv).m.set(sx, SLOT.y); nay(card(sv).k); hops = []; var end = A; var kk = card(sv).k; end = Math.max(0, Math.min(N, A + kk)); bp.x = X(end); veBong(); }
+            if (sv && card(sv)) { sel = sv; card(sv).m.set(sx, SLOT.y); nay(card(sv).k); hops = []; var end = A; card(sv).k.forEach(function (kk) { end = Math.max(0, Math.min(N, end + kk)); }); bp.x = X(end); veBong(); }
             if (K.goiY) K.goiY(cards.map(function (o) { return o.gi; }));
           } else K.changed();
         },

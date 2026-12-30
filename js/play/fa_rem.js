@@ -60,7 +60,7 @@
         giay.push(o);
       })(i);
       /* rèm: bức màn thấp như sân khấu rối – mép trên lượn, viền vàng, nếp gấp */
-      var NHAC = !!P.nhac, YD = NHAC ? H - 6 : Y0, mo = false, DY = Math.max(100, H - 6 - 178);   /* #210: nhấc cao hơn (mép rèm dừng ở y 178, vẫn che kín đầu + áo bạn cao) – thấy rõ chân các bạn */   /* #187: rèm nhấc – buông tới đất; nhấc lên DY */
+      var NHAC = !!P.nhac && !P.__in,   /* #213 (D120): bản in không nhấc rèm được → vẽ rèm thường: thấy đầu bạn cao + mọi đôi giày */ YD = NHAC ? H - 6 : Y0, mo = false, DY = Math.max(100, H - 6 - 178);   /* #210: nhấc cao hơn (mép rèm dừng ở y 178, vẫn che kín đầu + áo bạn cao) – thấy rõ chân các bạn */   /* #187: rèm nhấc – buông tới đất; nhấc lên DY */
       var remK = el("g", { "class": "fr-remk" + (NHAC ? " nhac" : "") }, svg);
       var rem = el("g", { "class": "fr-rem" }, remK), d = "M8 116", f = 16, fw = (W - 16) / f, k;
       for (k = 0; k < f; k++) d += " q" + fw / 2 + " 10 " + fw + " 0";

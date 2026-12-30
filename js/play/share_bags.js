@@ -13,6 +13,20 @@
     W: 600, H: 360,
     build: function (K) {
       var P = K.play, svg = K.svg, el = K.el;
+      /* #214 (Minh 30/12, K16B): play.ngang → màn ngang (iPad, máy tính, đt ngang): hình TO bên trái, phép chia (+ ô số dư) bên phải, bàn phím dưới cùng;
+         đt dọc: hình trên (hết bề ngang). Đề cũ L3-HK1 câu 11 (không có play.ngang) giữ bố cục cũ. */
+      if (P.ngang && !P.__in) {
+        svg.setAttribute("data-sb214", "1");
+        Play.style("sb214", "@media (orientation: landscape) and (min-height: 501px){" +
+          ".play-doc:has(svg[data-sb214]) .doc-body{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto;column-gap:clamp(10px,2.4vw,32px);row-gap:clamp(6px,1.2vh,14px)}" +
+          ".play-doc:has(svg[data-sb214]) .doc-hold{grid-column:1;grid-row:1;height:100%;min-height:0}" +
+          ".play-doc:has(svg[data-sb214]) .doc-ans{grid-column:2;grid-row:1;padding-right:clamp(6px,2vw,28px);align-self:center}" +
+          ".play-doc:has(svg[data-sb214]) .doc-bottom{grid-column:1 / 3;grid-row:2}}" +
+          "@media (orientation: landscape) and (max-height: 500px){" +   /* đt ngang: bố cục 2 cột chung (hình trái | trả lời + bàn phím phải) – phép chia gọn lại để ô số dư không khuất */
+          ".stage div.play-doc:has(svg[data-sb214]) .doc-ans{gap:4px;font-size:.78em}" +
+          ".stage div.play-doc:has(svg[data-sb214]) .doc-ans .dcell{min-height:0;height:40px;width:40px}" +
+          ".stage div.play-doc:has(svg[data-sb214]) .doc-ans .div-rest{margin-top:0}}");
+      }
       var NF = Math.max(2, Math.min(4, +P.friends || 4)), NB = Math.max(1, Math.min(8, +P.bags || 8)), NL = Math.max(0, Math.min(8, +P.loose || 0));
       var size = String(P.bagSize || 10);
       el("rect", { x: 0, y: 0, width: 600, height: 360, fill: "--p-paper", "data-bg": 1 }, svg);

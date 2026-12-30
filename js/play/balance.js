@@ -141,6 +141,13 @@
         /* ↻: về hình ban đầu – lần đầu đặt ngay; các lần sau quả cân trượt về đất, cân nghiêng về như lúc đầu (mượt) */
         reset: function () {
           ids.forEach(function (k) { loc[k] = "S"; }); drag = null; dp = null; K.select(null);
+          if (first && P.__in) {   /* #213 (D120): bản in – quả cân đặt sẵn lên đĩa sao cho cân THĂNG BẰNG (giấy không kéo được); quả thừa nằm dưới đất */
+            var best = null, n3 = Math.pow(3, ids.length);
+            for (var c = 0; c < n3; c++) { var x = c, L = side0 === "L" ? item.g : 0, R = side0 === "R" ? item.g : 0, dd = {}, dung = 0, cung = 0;
+              ids.forEach(function (k) { var v = x % 3; x = (x - v) / 3; dd[k] = v === 0 ? "S" : v === 1 ? "L" : "R"; if (v) dung++; if (dd[k] === side0) cung++; if (v === 1) L += items[k].m; else if (v === 2) R += items[k].m; });
+              if (L === R && dung && (!best || cung < best.cung || cung === best.cung && dung < best.dung)) best = { d: dd, cung: cung, dung: dung }; }
+            if (best) { ids.forEach(function (k) { loc[k] = best.d[k]; }); ang = 0; step(16, true); first = false; return; }
+          }
           if (first) { ang = -9; step(16, true); first = false; if (K.L1) { svg.style.touchAction = "none"; } if (K.L1) K.cue(ids.map(function (k) { return items[k].g.firstChild; })); }   // #72: lớp 1 – quả cân loé lúc mở câu
         },
         played: function () { if (K.L1 && K.pop) K.pop(pivot); },   // #72: lớp 1 – sau Xong trục cân nảy

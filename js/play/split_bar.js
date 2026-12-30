@@ -86,6 +86,7 @@
       return {
         reset: function () {
           n = 1; taken = -1;
+          if (P.__in) { var m213 = /1\/(\d+)/.exec(K.q.prompt || ""); if (m213) n = Math.max(1, Math.min(MAX, +m213[1])); }   /* #213 (D120): bản in – thỏi vàng chia sẵn n phần */
           if (carry && carry.parentNode) carry.parentNode.removeChild(carry);
           carry = null; pr.style.transform = ""; draw();
         },

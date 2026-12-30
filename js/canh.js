@@ -52,6 +52,9 @@
     };
     self.fit = function (host) {   // vừa khung cha, giữ tỉ lệ W:H; cỡ chữ neo theo tỉ lệ
       var r = host.getBoundingClientRect(); if (!r.width || !r.height) return;
+      /* #213 (Minh 30/12 iPad "hình bé tí" ở thẻ câu mẫu Tạo đề / trang duyệt): khung cha nằm trong vùng thu bằng CSS zoom → rect đã nhân zoom còn cỡ cảnh
+         đặt bằng px chưa nhân → cảnh co hai lần. Đổi rect về px của khung (chia hệ số zoom đo được). Không zoom (màn con) → z = 1, như cũ. */
+      var z213 = host.offsetWidth ? r.width / host.offsetWidth : 1; if (Math.abs(z213 - 1) > 0.02 && z213 > 0) r = { width: r.width / z213, height: r.height / z213 };
       var padL = parseFloat(getComputedStyle(box).paddingLeft) || 0;   // #45A: khung cảnh game ở màn thấp chừa dải trái cho nút ↻ (css/play.css) – cảnh 20-cau: 0
       var w = Math.min(r.width - padL, r.height * W / H), h = w * H / W;
       box.style.width = (w + padL) + "px"; box.style.height = h + "px";

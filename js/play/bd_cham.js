@@ -14,6 +14,9 @@
   Play.register("bd_cham", {
     W: W, H: H,
     build: function (K) {
+      /* #214 (Minh 30/12, L1): con vật CHƯA chạm luôn rung nhẹ (lệch nhịp nhau) để con biết bấm được; chạm rồi thì đứng yên. Máy giảm chuyển động: không rung. */
+      if (K.style) K.style("bd-rung-214", "@keyframes bdRung{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-7deg)}84%{transform:rotate(7deg)}92%{transform:rotate(-3deg)}}" +
+        ".bd-rung{animation:bdRung 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 85%}@media (prefers-reduced-motion: reduce){.bd-rung{animation:none}}");
       var svg = K.svg, el = K.el, P = K.play, LOAI = (P.loai || []).filter(function (k) { return ICO[k]; }).slice(0, 4), VAT = P.vat || [];
       el("rect", { x: 0, y: 0, width: W, height: H, fill: "#FBFAFF", "data-bg": 1 }, svg);
       el("rect", { x: 58, y: 14, width: 280, height: 312, rx: 22, fill: "#E3F4D7", stroke: "#B7DCA2", "stroke-width": 3, "data-bg": 1 }, svg);
@@ -38,6 +41,7 @@
         el("circle", { r: 9, fill: "#58B592", stroke: "#FFFFFF", "stroke-width": 2 }, tick);
         el("path", { d: "M-4 0 l3 3.5 l5 -6", fill: "none", stroke: "#FFFFFF", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, tick);
         el("circle", { r: 26, fill: "transparent", "class": "pl-hit" }, g);
+        if (!P.__in) { im.setAttribute("class", "bd-rung"); im.style.animationDelay = (-((i * 0.37) % 2.6)).toFixed(2) + "s"; }
         var o = { i: i, k: k, g: g, im: im, ring: ring, tick: tick, on: false };
         K.on(g, "pointerdown", function (e) { if (e.button > 0) return; e.preventDefault(); bat(o, !o.on); });
         return o;
@@ -54,12 +58,12 @@
       }
       function bat(o, on) {
         o.on = on; o.ring.setAttribute("opacity", on ? 1 : 0); o.tick.setAttribute("opacity", on ? 1 : 0);
+        if (!P.__in) o.im.setAttribute("class", on ? "" : "bd-rung");
         ve();
       }
       return {
         reset: function (initial) {
-          vats.forEach(function (o) { o.on = false; o.ring.setAttribute("opacity", 0); o.tick.setAttribute("opacity", 0); }); ve();
-          if (initial && vats.length) { if (K.goiY) K.goiY([vats[0].im, vats[Math.floor(vats.length / 2)].im]); }
+          vats.forEach(function (o) { o.on = false; o.ring.setAttribute("opacity", 0); o.tick.setAttribute("opacity", 0); if (!P.__in) o.im.setAttribute("class", "bd-rung"); }); ve();
         },
         state: function () { var s = {}; LOAI.forEach(function (k) { s[k] = vats.filter(function (o) { return o.k === k && o.on; }).length; }); return s; }
       };

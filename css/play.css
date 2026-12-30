@@ -396,3 +396,8 @@
   .stage .order-num { font-size: max(15px, .6em); }
   .stage .pp-pool-label { font-size: max(15px, .7em); }
 }
+
+/* #214 (Minh 30/12, K34B xếp vật theo số đo): thẻ là HÌNH túi / bình / sợi dây có màu + số đo – hình to, dễ nhìn (thẻ khác không đổi) */
+.chip-pic:has(svg[data-vat214]) { width: 3.2em; height: 3.2em; flex: none; }
+.chip:has(svg[data-vat214]) { padding-top: .2em; padding-bottom: .2em; gap: .35em; }
+.order-drop:has(svg[data-vat214]) { min-width: max-content; }
