@@ -1,90 +1,148 @@
 /* 💻 #211 (D119) · kind "nhay_lo_xo" – NHẢY TRÊN TIA SỐ BẰNG LÒ XO (khuôn K14B, lớp 1: cộng, trừ phạm vi 20).
-   Ý Matific "Nhảy trên trục số / Giải cứu trái bóng" (CO-CHE CC01 – bước nhảy trên tia số): chỉ học cơ chế, hình tự vẽ.
-   play: {kind:"nhay_lo_xo", den:20, a:7}   loại câu choice: choices[] = các lò xo ("→ 8" nảy phải 8 bước, "← 3" nảy trái 3 bước); đáp án = id lò xo.
-   · Tia số 0 … den; quả bóng đứng ở số a; ô đặt lò xo (khung nét đứt) ngay dưới bóng. Khay 4 lò xo dưới cùng.
-   · Chạm (hoặc kéo) một lò xo → lò xo bay vào ô dưới bóng (lò xo cũ về khay); bóng nảy từng bước theo lò xo rồi đứng ở chỗ rơi – chỉ là
-     hệ quả lựa chọn của con, KHÔNG có chữ/hiệu ứng báo đúng sai (L2). Chạm lò xo trong ô (hoặc kéo ra) → về khay, bóng về chỗ cũ (L3).
-   · Không lời hướng dẫn thao tác; lò xo rung nhẹ tới cú chạm đầu (L1). ↻ = mọi lò xo về khay. */
+   Ý Matific "Nhảy trên trục số" (HoppingOnTheNumberLine – CO-CHE CC01): chỉ học cơ chế, hình tự vẽ.
+   #215 (Minh duyệt lô 214): VẼ LẠI theo ảnh mẫu Matific – lò xo ĐỨNG trên tia số, đặt DƯỚI quả bóng; bóng nén lò xo rồi bay MỘT vòng cung
+   lên tới số mới (không nảy tưng từng bước). Lò xo vẽ đều (cuộn đẳng cự, như asset-kit lo_xo), nhãn "→ 6" / "← 2" trên thân lò xo.
+   play: {kind:"nhay_lo_xo", den:20, a:7 [, dich:13, dat:1]}
+   · Mức 1–3 (câu choice): khay lò xo dưới cùng; chạm (hoặc kéo) một lò xo → lò xo đứng vào chỗ bóng (số a, khung nét đứt), bóng bay tới a + k.
+     Chạm lò xo trên tia số → về khay, bóng về a. Đáp án = id lò xo.
+   · Mức 4 (play.dat, câu tap): các lò xo RIÊNG – con đặt TỪNG lò xo vào VỊ TRÍ trên tia số: chạm lò xo ở khay → lò xo đứng vào chỗ bóng đang
+     dừng (khung nét đứt), bóng bay tiếp; kéo lò xo thả vào số nào thì đứng ở số đó. Bóng đi từ a: gặp lò xo thì bay tiếp, hết lò xo thì dừng.
+     Đáp số = các lò xo đang đứng trên tia số (máy chủ chấm tập, không theo thứ tự – D108). Đích (số dich) có lá cờ nhỏ (số đã ghi trong lời đề).
+   · Không chữ báo đúng / sai (L2), không lời hướng dẫn thao tác; lò xo ở khay rung nhẹ tới cú chạm đầu (L1). ↻ = mọi lò xo về khay.
+   · Bản in (play.__in): tia số, bóng ở a, cờ đích, khay lò xo (con khoanh lò xo ở phần lựa chọn). */
 (function () {
   "use strict";
-  var W = 600, H = 340, Y0 = 168, XL = 60, XR = 556, SLOT = { y: 244 }, TRAY = 306;
+  var W = 600, H = 360, Y0 = 182, XL = 46, XR = 554, TRAY = 340, SH = 72, SW = 44;
+  var INK = "#361D46";
   Play.register("nhay_lo_xo", {
     W: W, H: H, answer: true,
     build: function (K) {
-      var svg = K.svg, el = K.el, q = K.q, P = K.play, CH = q.choices || [];
+      var svg = K.svg, el = K.el, q = K.q, P = K.play, CH = q.choices || [], DAT = !!P.dat || q.type === "tap";
       var N = Math.max(5, Math.min(20, +P.den || 20)), A = Math.max(0, Math.min(N, +P.a || 0)), step = (XR - XL) / N;
       function X(v) { return XL + v * step; }
+      function buoc(t) { var m = /([→←])\s*(\d+)/.exec(String(t)); return m ? (m[1] === "←" ? -m[2] : +m[2]) : 0; }
+      /* nền + tia số */
       el("rect", { x: 0, y: 0, width: W, height: H, fill: "#F4FBFF", "data-bg": 1 }, svg);
       el("rect", { x: 0, y: Y0 + 2, width: W, height: H - Y0, fill: "#EAF6E4", "data-bg": 1 }, svg);
-      el("line", { x1: XL - 18, y1: Y0, x2: XR + 18, y2: Y0, stroke: "#361D46", "stroke-width": 4, "stroke-linecap": "round", "data-bg": 1 }, svg);
-      el("path", { d: "M" + (XR + 20) + " " + (Y0 - 7) + " L" + (XR + 30) + " " + Y0 + " L" + (XR + 20) + " " + (Y0 + 7) + "Z", fill: "#361D46", "data-bg": 1 }, svg);
+      el("rect", { x: 10, y: TRAY - 100, width: W - 20, height: 114, rx: 18, fill: "#FFF1DC", stroke: "#EBD9BC", "stroke-width": 2.5, "data-bg": 1 }, svg);
+      el("line", { x1: XL - 18, y1: Y0, x2: XR + 18, y2: Y0, stroke: INK, "stroke-width": 4, "stroke-linecap": "round", "data-bg": 1 }, svg);
+      el("path", { d: "M" + (XR + 20) + " " + (Y0 - 7) + " L" + (XR + 30) + " " + Y0 + " L" + (XR + 20) + " " + (Y0 + 7) + "Z", fill: INK, "data-bg": 1 }, svg);
       for (var v = 0; v <= N; v++) {
-        el("line", { x1: X(v), y1: Y0 - 9, x2: X(v), y2: Y0 + 9, stroke: "#361D46", "stroke-width": v % 5 === 0 ? 3.5 : 2.5, "data-bg": 1 }, svg);
+        el("line", { x1: X(v), y1: Y0 - 8, x2: X(v), y2: Y0 + 8, stroke: INK, "stroke-width": v % 5 === 0 ? 3.5 : 2.5, "data-bg": 1 }, svg);
         K.text(svg, X(v), Y0 + 30, String(v), { "font-size": N > 10 ? 17 : 22, "data-bg": 1 });
       }
-      /* ô đặt lò xo dưới bóng (khung nét đứt) – cao hơn khay */
-      var bx = X(A), HAI0 = !!P.hai || CH.some(function (c) { return buoc(c.text).length > 1; }), SW = HAI0 ? 134 : 68, sx = Math.max(SW / 2 + 6, Math.min(W - SW / 2 - 6, bx)), slot = el("rect", { x: sx - SW / 2, y: SLOT.y - 22, width: SW, height: 44, rx: 10, fill: "#FFFFFF", stroke: "#9C95C6", "stroke-width": 3, "stroke-dasharray": "7 5", "data-ov": "o-lo-xo" }, svg);
-      el("line", { x1: bx, y1: Y0 + 40, x2: sx, y2: SLOT.y - 22, stroke: "#9C95C6", "stroke-width": 2, "stroke-dasharray": "3 4", "data-bg": 1 }, svg);
-      /* quả bóng */
-      var ball = el("g", { "data-ov": "bong" }, svg);
-      el("circle", { r: 15, fill: "#F2545B", stroke: "#361D46", "stroke-width": 3 }, ball);
-      el("path", { d: "M-15 0 Q0 -8 15 0 M-15 0 Q0 8 15 0", fill: "none", stroke: "#FFFFFF", "stroke-width": 2.2, opacity: 0.8 }, ball);
-      el("circle", { cx: -5, cy: -6, r: 3.5, fill: "#FFFFFF", opacity: 0.8 }, ball);
-      var bp = { x: bx, y: Y0 - 17 }, hops = [], ht = 0;
-      function veBong() { ball.setAttribute("transform", "translate(" + bp.x.toFixed(1) + " " + bp.y.toFixed(1) + ")"); }
-      veBong();
-      /* lò xo (thẻ) */
-      /* #214 (Minh 30/12, K14B Mức 4): play.hai → mỗi thẻ là HAI lò xo nối tiếp ("→ 7  ← 4"): bóng nảy lò xo đầu rồi nảy tiếp lò xo sau. Thẻ rộng hơn. */
-      var HAI = !!P.hai || CH.some(function (c) { return buoc(c.text).length > 1; }), CW = HAI ? 128 : 96;
-      var gap = Math.min(HAI ? 140 : 128, 560 / CH.length), sel = null;
-      var cards = CH.map(function (c, i) {
-        var hx = W / 2 + (i - (CH.length - 1) / 2) * gap, g = el("g", { "data-ov": "lo-xo", "data-id": c.id }, svg), gi = el("g", {}, g);   /* gi: nhóm trong (rung nhẹ L1 – không đè transform của g) */
-        el("rect", { x: -CW / 2, y: -22, width: CW, height: 44, rx: 12, fill: "#FFF6D8", stroke: "#E0A100", "stroke-width": 3 }, gi);
-        if (HAI) { var bs = buoc(c.text); bs.forEach(function (b0, j) { var cx = (j - 0.5) * CW / 2; el("path", { d: "M" + (cx - 26) + " 13 l3 -5 l4 10 l4 -10 l4 10 l3 -5", fill: "none", stroke: "#C9A24A", "stroke-width": 2, "stroke-linejoin": "round" }, gi); K.text(gi, cx, 4, (b0 > 0 ? "→ " : "← ") + Math.abs(b0), { "font-size": 21, fill: "#361D46" }); });
-          el("line", { x1: 0, y1: -16, x2: 0, y2: 16, stroke: "#E0A100", "stroke-width": 2, "stroke-dasharray": "3 3" }, gi); }
-        else { el("path", { d: "M-42 0 l3 -9 l5 18 l5 -18 l5 18 l3 -9", fill: "none", stroke: "#C9A24A", "stroke-width": 2.4, "stroke-linejoin": "round" }, gi);
-        K.text(gi, 12, 9, String(c.text), { "font-size": 24, fill: "#361D46" }); }
-        el("rect", { x: -CW / 2 - 2, y: -24, width: CW + 4, height: 48, fill: "transparent", "class": "pl-hit" }, g);
-        var o = { id: c.id, g: g, gi: gi, home: { x: hx, y: TRAY }, m: K.mover(g, hx, TRAY), k: buoc(c.text) };
-        K.drag(g, {
-          start: function () { o.m.drag = true; K.top(g); },
-          move: function (p) { o.m.set(p.x, p.y); o.m.drag = true; },
-          drop: function (p) { o.m.drag = false; if (Math.abs(p.x - sx) < 70 && Math.abs(p.y - SLOT.y) < 46) dat(o.id); else if (sel === o.id) bo(); else o.m.to(o.home.x, o.home.y); },
-          tap: function () { if (sel === o.id) bo(); else dat(o.id); }
-        });
+      /* cờ đích (số đã có trong lời đề) */
+      var DICH = P.dich != null ? +P.dich : (function () { var m = /tới (?:đúng )?số (\d+)\??$/.exec(String(q.prompt || "")); return m ? +m[1] : null; })();
+      if (DICH != null && DICH >= 0 && DICH <= N) {
+        var fx = X(DICH), fg = el("g", { "data-ov": "co-dich", "pointer-events": "none" }, svg);
+        el("line", { x1: fx, y1: Y0 - 2, x2: fx, y2: Y0 - 58, stroke: INK, "stroke-width": 3, "stroke-linecap": "round" }, fg);
+        el("path", { d: "M" + fx + " " + (Y0 - 58) + " L" + (fx + 22) + " " + (Y0 - 50) + " L" + fx + " " + (Y0 - 42) + "Z", fill: "#58B592", stroke: INK, "stroke-width": 2.2, "stroke-linejoin": "round" }, fg);
+      }
+      /* lò xo: cuộn đều (5 vòng) giữa đế vàng và mặt nảy cam, nhãn bước nhảy trên thân. Gốc (0,0) = giữa đáy đế. */
+      function veLoXo(g, k, nen) {
+        var inner = el("g", { "class": "lx-than" }, g), x0 = -SW / 2 + 5, x1 = SW / 2 - 5, yb = -7, yt = -SH + 7, n = 6, st = (yb - yt) / n, sau = "", truoc = "";
+        for (var i = 0; i < n; i++) {
+          var y = yb - i * st, xm = (x0 + x1) / 2;
+          truoc += "M" + x0 + " " + (y - st * 0.5).toFixed(1) + "Q" + xm + " " + (y + st * 0.55).toFixed(1) + " " + x1 + " " + (y - st * 0.5).toFixed(1);
+          sau += "M" + x1 + " " + (y - st * 0.5).toFixed(1) + "Q" + xm + " " + (y - st * 1.55).toFixed(1) + " " + x0 + " " + (y - st * 1.5).toFixed(1);
+        }
+        el("path", { d: sau, fill: "none", stroke: "#7D8699", "stroke-width": 2.6, "stroke-linecap": "round" }, inner);
+        el("path", { d: truoc, fill: "none", stroke: INK, "stroke-width": 4.2, "stroke-linecap": "round" }, inner);
+        el("path", { d: truoc, fill: "none", stroke: "#D9DEE8", "stroke-width": 1.6, "stroke-linecap": "round" }, inner);
+        var mat = el("rect", { x: -SW / 2 + 2, y: -SH - 1, width: SW - 4, height: 7, rx: 3, fill: "#FF7A59", stroke: INK, "stroke-width": 2.2 }, g);
+        el("rect", { x: -SW / 2, y: -7, width: SW, height: 7, rx: 3, fill: "#FCB515", stroke: INK, "stroke-width": 2.2 }, g);
+        /* nhãn trên thân lò xo (như nhãn trên lọ lò xo Matific) – không che số dưới tia */
+        el("rect", { x: -24, y: -31, width: 48, height: 21, rx: 6, fill: nen || "#FFFFFF", stroke: INK, "stroke-width": 2 }, g);
+        K.text(g, 0, -14.5, (k > 0 ? "→ " : "← ") + Math.abs(k), { "font-size": 17, fill: INK });
+        return { inner: inner, mat: mat };
+      }
+      /* chỗ đặt lò xo kế tiếp (khung nét đứt ở chỗ bóng đang đứng) */
+      var cho = el("rect", { x: -SW / 2 - 4, y: -SH - 4, width: SW + 8, height: SH + 6, rx: 8, fill: "#FFFFFF", "fill-opacity": 0.6, stroke: "#9C95C6", "stroke-width": 2.5, "stroke-dasharray": "6 4", "data-ov": "o-lo-xo", "pointer-events": "none" }, svg);
+      function veCho(v) { if (v == null || v < 0 || v > N || (!DAT && dat.length)) { cho.setAttribute("opacity", 0); return; } cho.setAttribute("opacity", 1); cho.setAttribute("transform", "translate(" + X(v).toFixed(1) + " " + Y0 + ")"); }
+      /* khay lò xo */
+      var gap = Math.min(132, (W - 60) / Math.max(1, CH.length)), lop = el("g", {}, svg);
+      var lx = CH.map(function (c, i) {
+        var hx = W / 2 + (i - (CH.length - 1) / 2) * gap, g = el("g", { "data-ov": "lo-xo", "data-id": c.id, role: "button", "aria-label": "lò xo " + c.text }, lop), gi = el("g", {}, g);
+        var k = buoc(c.text), ve = veLoXo(gi, k);
+        el("rect", { x: -SW / 2 - 12, y: -SH - 10, width: SW + 24, height: SH + 40, fill: "transparent", "class": "pl-hit" }, g);
+        var o = { id: c.id, k: k, g: g, gi: gi, ve: ve, home: { x: hx, y: TRAY - 12 }, pos: null };
+        o.m = K.mover(g, o.home.x, o.home.y);
         return o;
       });
-      function buoc(t) { var out = [], re = /([→←])\s*(\d+)/g, m; while ((m = re.exec(String(t)))) out.push(m[1] === "←" ? -m[2] : +m[2]); return out.length ? out : [0]; }   // #214: một hoặc hai lò xo
-      function card(id) { return cards.filter(function (o) { return o.id === id; })[0]; }
-      function nay(ks) {   // bóng nảy từng bước theo từng lò xo (ra ngoài tia thì dừng ở đầu tia); #214: lò xo sau nảy tiếp từ chỗ lò xo trước
-        hops = []; var cur = A;
-        [].concat(ks).forEach(function (k, j) { var dir = k < 0 ? -1 : 1; if (j) hops.push([cur, cur, 1]);
-          for (var i = 0; i < Math.abs(k); i++) { var nx = cur + dir; if (nx < 0 || nx > N) break; hops.push([cur, nx]); cur = nx; } });
-        ht = 0; if (K.reduced) { bp.x = X(cur); bp.y = Y0 - 17; hops = []; veBong(); }
+      var dat = [];   // lò xo đang đứng trên tia số (theo thứ tự đặt)
+      function o$(id) { return lx.filter(function (o) { return o.id === id; })[0]; }
+      function tai(v) { return dat.filter(function (o) { return o.pos === v; })[0]; }
+      /* bóng */
+      var ball = el("g", { "data-ov": "bong", "pointer-events": "none" }, svg);
+      el("circle", { r: 15, fill: "#F2545B", stroke: INK, "stroke-width": 3 }, ball);
+      el("path", { d: "M-15 0 Q0 -8 15 0 M-15 0 Q0 8 15 0", fill: "none", stroke: "#FFFFFF", "stroke-width": 2.2, opacity: 0.8 }, ball);
+      el("circle", { cx: -5, cy: -6, r: 3.5, fill: "#FFFFFF", opacity: 0.8 }, ball);
+      var bp = { x: X(A), y: Y0 - 17 }, bay = [], bt = 0, cuoi = A;
+      function yNghi(v) { return tai(v) ? Y0 - SH - 16 : Y0 - 17; }
+      function veBong() { ball.setAttribute("transform", "translate(" + bp.x.toFixed(1) + " " + bp.y.toFixed(1) + ")"); }
+      /* đường bay: từ a, gặp lò xo thì nảy một vòng cung tới v + k (ra ngoài tia thì dừng ở đầu tia); mỗi lò xo dùng một lần */
+      function duong() {
+        var v = A, out = [], dung = {};
+        while (true) {
+          var o = tai(v); if (!o || dung[o.id]) break; dung[o.id] = 1;
+          var t = Math.max(0, Math.min(N, v + o.k)); out.push({ tu: v, toi: t, o: o }); if (t === v) break; v = t;
+        }
+        return { buoc: out, cuoi: v };
       }
-      function dat(id) {
-        if (sel && sel !== id) { var c0 = card(sel); c0.m.to(c0.home.x, c0.home.y); }
-        sel = id; var o = card(id); K.top(o.g); o.m.to(sx, SLOT.y); nay(o.k); K.changed();
+      function chay(ngay) {
+        var d = duong(); cuoi = d.cuoi; bay = d.buoc.slice(); bt = 0;
+        if (ngay || K.reduced || !bay.length) { bay = []; bp.x = X(cuoi); bp.y = yNghi(cuoi); veBong(); }
+        else { bp.x = X(A); bp.y = yNghi(A); veBong(); }
+        veCho(DAT ? cuoi : A);
       }
-      function bo() { if (!sel) return; var o = card(sel); o.m.to(o.home.x, o.home.y); sel = null; hops = []; bp.x = bx; bp.y = Y0 - 17; veBong(); K.changed(); }
+      function veNen(o, len) { o.gi.setAttribute("transform", len ? "translate(0 " + (SH * 0.18).toFixed(1) + ") scale(1 " + 0.82 + ")" : ""); }
       K.frame(function (dt) {
-        if (!hops.length) return;
-        ht += dt / 260; var h = hops[0], t = Math.min(1, ht);
-        bp.x = X(h[0]) + (X(h[1]) - X(h[0])) * t; bp.y = Y0 - 17 - (h[2] ? 0 : Math.sin(Math.PI * t) * 46); veBong();   // h[2]: nghỉ một nhịp giữa hai lò xo
-        if (t >= 1) { hops.shift(); ht = 0; }
+        if (!bay.length) return;
+        var b = bay[0], dur = 420 + 28 * Math.abs(b.toi - b.tu); bt += dt;
+        if (bt < 140) { veNen(b.o, true); bp.y = Y0 - SH - 16 + SH * 0.18 * (bt / 140); veBong(); return; }   // nén lò xo
+        veNen(b.o, false);
+        var t = Math.min(1, (bt - 140) / dur), x0 = X(b.tu), x1 = X(b.toi), y0 = Y0 - SH - 16, y1 = yNghi(b.toi), hh = Math.min(80, 36 + 5 * Math.abs(b.toi - b.tu));
+        bp.x = x0 + (x1 - x0) * t; bp.y = y0 + (y1 - y0) * t - 4 * hh * t * (1 - t); veBong();
+        if (t >= 1) { bay.shift(); bt = 0; }
       });
+      function veDat() { dat.forEach(function (o) { o.m.to(X(o.pos), Y0); }); }
+      function vao(o, v) {   // đặt lò xo o đứng ở số v (choice: chỉ một lò xo, ở số a)
+        if (!DAT) { v = A; dat.slice().forEach(function (x) { if (x !== o) ve(x); }); }
+        if (v < 0 || v > N) { ve(o); return; }
+        var cu = tai(v); if (cu && cu !== o) ve(cu);
+        if (dat.indexOf(o) < 0) dat.push(o); o.pos = v; K.top(o.g); veDat(); chay(false); K.changed();
+      }
+      function ve(o) { var i = dat.indexOf(o); if (i >= 0) dat.splice(i, 1); o.pos = null; o.m.to(o.home.x, o.home.y); veNen(o, false); }
+      function veVe(o) { ve(o); chay(false); K.changed(); }
+      if (!P.__in) lx.forEach(function (o) {
+        K.drag(o.g, {
+          start: function () { o.m.drag = true; K.top(o.g); },
+          move: function (p) { o.m.set(p.x, p.y + 12); o.m.drag = true; },
+          drop: function (p) {
+            o.m.drag = false;
+            var v = Math.round((p.x - XL) / step);
+            if (p.y > Y0 - SH - 70 && p.y < TRAY - 104 && v >= 0 && v <= N) vao(o, DAT ? v : A);
+            else if (o.pos != null) veVe(o); else o.m.to(o.home.x, o.home.y);
+          },
+          tap: function () { if (o.pos != null) veVe(o); else vao(o, DAT ? cuoi : A); }
+        });
+      });
+      chay(true);
+      if (P.__in) return { reset: function () {}, getValue: function () { return DAT ? [] : ""; }, isComplete: function () { return false; } };
+      function gia() { return DAT ? dat.map(function (o) { return o.id; }).sort() : (dat[0] ? dat[0].id : ""); }
       return {
         reset: function (initial) {
-          if (sel) { var o = card(sel); o.m.set(o.home.x, o.home.y); } sel = null; hops = []; bp.x = bx; bp.y = Y0 - 17; veBong();
+          dat.slice().forEach(function (o) { ve(o); o.m.set(o.home.x, o.home.y); });
           if (initial) {
-            var sv = typeof K.saved === "string" ? K.saved : null;
-            if (sv && card(sv)) { sel = sv; card(sv).m.set(sx, SLOT.y); nay(card(sv).k); hops = []; var end = A; card(sv).k.forEach(function (kk) { end = Math.max(0, Math.min(N, end + kk)); }); bp.x = X(end); veBong(); }
-            if (K.goiY) K.goiY(cards.map(function (o) { return o.gi; }));
-          } else K.changed();
+            var sv = DAT ? (Array.isArray(K.saved) ? K.saved : []) : (typeof K.saved === "string" && K.saved ? [K.saved] : []);
+            var v0 = A; sv.forEach(function (id) { var o = o$(id); if (!o || o.pos != null) return; dat.push(o); o.pos = v0; o.m.set(X(v0), Y0); v0 = Math.max(0, Math.min(N, v0 + o.k)); if (!DAT) return; });
+            chay(true);
+            if (K.goiY) K.goiY(lx.map(function (o) { return o.gi; }));
+          } else { chay(true); K.changed(); }
         },
-        getValue: function () { return sel || ""; },
-        isComplete: function () { return !!sel; },
-        state: function () { return { sel: sel, bong: Math.round((bp.x - XL) / step) }; }
+        getValue: function () { return gia(); },
+        isComplete: function () { return dat.length > 0; },
+        state: function () { return { dat: dat.map(function (o) { return [o.id, o.pos]; }), bong: cuoi, bay: bay.length }; }
       };
     }
   });

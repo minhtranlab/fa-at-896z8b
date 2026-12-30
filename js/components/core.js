@@ -66,6 +66,24 @@
 
   /* ---------- Chọn – đặt (kéo thả hoặc chạm–chạm) cho drag_place, order ---------- */
   var REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  /* #215 D122a (Minh): thẻ / chữ kéo vào ô KHÔNG BAO GIỜ tràn ra ngoài ô – mọi khuôn kéo thả (drag_place, order, cảnh l2…).
+     Thẻ rộng hơn ô → cho xuống dòng (tối đa 2 dòng) → vẫn rộng thì thu chữ dần (tới 60 %). Thẻ về khay → bỏ cỡ thu. Gọi lại khi ô đổi cỡ. */
+  function vuaO(slot) {
+    if (!slot || !slot.isConnected) return;
+    Array.prototype.forEach.call(slot.querySelectorAll(".chip, .l2-chip"), function (c) {
+      if (c.closest(".l2-ls-o")) return;   // ô lập số: chữ số cỡ riêng
+      c.classList.remove("vua-o"); c.style.fontSize = "";
+      var sw = slot.clientWidth, sh = slot.clientHeight; if (!sw) return;
+      function tran() { var a = slot.getBoundingClientRect(), b = c.getBoundingClientRect(); return b.width > a.width - 2 || c.scrollWidth > c.clientWidth + 1 || b.left < a.left - 1 || b.right > a.right + 1; }
+      if (!tran()) return;
+      c.classList.add("vua-o");
+      var fs = parseFloat(getComputedStyle(c).fontSize) || 16, f = 1;
+      while (tran() && f > 0.6) { f -= 0.06; c.style.fontSize = (fs * f).toFixed(2) + "px"; }
+      void sh;
+    });
+  }
+  function vuaKhay(pool) { if (pool) Array.prototype.forEach.call(pool.querySelectorAll(".chip.vua-o, .l2-chip.vua-o"), function (c) { c.classList.remove("vua-o"); c.style.fontSize = ""; }); }
+  window.VuaO215 = { o: vuaO, khay: vuaKhay };
   function PickPlace(root, cfg) {
     // cfg: { items:[{id,text,svg}], slots:[{id, node(drop zone), capacity}], pool(node), value:{slotId:[ids]}, readOnly, onChange,
     //        tapFill (#48, D54 – chỉ "order"): CHẠM thẻ ở dưới → bay vào ô trống KẾ TIẾP; chạm thẻ trong ô → về chỗ cũ ở dưới (thẻ khác không dồn);
@@ -76,7 +94,7 @@
     cfg.items.forEach(function (it) {
       var chip = el("button.chip", { type: "button", "data-id": it.id, "aria-label": it.text || it.id });
       if (it.svg) chip.appendChild(UI.svg(it.svg, "chip-pic"));
-      if (it.text) chip.appendChild(el("span.chip-text", it.text));
+      if (it.text && !(it.trong && it.svg)) chip.appendChild(el("span.chip-text", it.text));   // #215 K34B: số đo nằm TRONG hình túi / bình → thẻ chỉ là hình (aria-label giữ số đo)
       self.chips[it.id] = chip; self.where[it.id] = null;
       if (!cfg.readOnly) self.bindChip(chip, it.id);
       cfg.pool.appendChild(chip);
@@ -112,6 +130,7 @@
       return;
     }
     (sid ? this.slotMap[sid].node : this.cfg.pool).appendChild(this.chips[id]);
+    if (sid) vuaO(this.slotMap[sid].node); else vuaKhay(this.cfg.pool);   // #215 D122a
   };
   /* ô trống kế tiếp (theo thứ tự ô 1 → n) */
   PickPlace.prototype.nextEmpty = function () {
@@ -211,6 +230,10 @@
   };
   PickPlace.prototype.refresh = function () {
     var self = this;
+    if (!this._ro215 && window.ResizeObserver) {   /* #215 D122a: ô đổi cỡ (xoay máy, khung co) → đo lại thẻ trong ô */
+      var hen = 0, ro = this._ro215 = new ResizeObserver(function () { if (hen) return; hen = requestAnimationFrame(function () { hen = 0; Object.keys(self.slotMap).forEach(function (sid) { if (self.inSlot(sid).length) vuaO(self.slotMap[sid].node); }); }); });   // đo ở khung hình sau – tránh vòng lặp ResizeObserver
+      Object.keys(this.slotMap).forEach(function (sid) { ro.observe(self.slotMap[sid].node); });
+    }
     var nx = this.cfg.tapFill && !this.cfg.readOnly ? this.nextEmpty() : null;
     Object.keys(this.slotMap).forEach(function (sid) {
       self.slotMap[sid].node.classList.toggle("filled", self.inSlot(sid).length > 0);

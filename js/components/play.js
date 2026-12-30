@@ -300,7 +300,7 @@
       var redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
       redo.addEventListener("click", function () { K.select(null); if (api && api.reset) api.reset(); });
       tools.appendChild(redo);
-      B.box.appendChild(tools);   // trong khung cảnh, góc trên trái (css/play.css .play-tools)
+      hold.appendChild(tools); B.tools = tools;   // #215 D122b: NGOÀI khung cảnh, sát mép trái (hoặc trên) – canh.js Box.fit đặt vị trí
       K.tool = function (markup, label, onClick) {
         var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
         b.addEventListener("click", function () { onClick(b); });
@@ -469,7 +469,7 @@
         function run() {
           raf = 0; if (!node.isConnected || !K.host) return;
           node.style.zoom = "";
-          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = Math.max(node.offsetHeight, node.scrollHeight), cw = Math.max(node.offsetWidth, node.scrollWidth);   /* #174: đo cả phần lòi ra (K39 biểu đồ ở đt 390: thẻ bị co, hình bị cắt) */
+          var csH = getComputedStyle(K.host), hh = K.host.clientHeight, ww = K.host.clientWidth - (parseFloat(csH.paddingLeft) || 0) - (parseFloat(csH.paddingRight) || 0),   /* #215: trừ dải chừa cho nút ↻ */ ch = Math.max(node.offsetHeight, node.scrollHeight), cw = Math.max(node.offsetWidth, node.scrollWidth);   /* #174: đo cả phần lòi ra (K39 biểu đồ ở đt 390: thẻ bị co, hình bị cắt) */
           if (hh < 40 || ww < 40 || !ch || !cw) return;
           var z0 = Math.min(max, (hh - 6) / ch, (ww - 8) / cw); var z = z0 >= min ? z0 : Math.max(0.35, z0);   /* #174: không đè lời đề – thiếu chỗ thì thu dưới `min` (sàn 0,35) */
           if (Math.abs(z - 1) > 0.01) node.style.zoom = z.toFixed(3);
@@ -524,7 +524,7 @@
       if (!html || def.redo) {
         var tools = el("div.play-tools"), redo = el("button.c20-tool.play-redo", { type: "button", "aria-label": "Làm lại" }); redo.innerHTML = REDO;
         redo.addEventListener("click", function () { K.select(null); if (K.uncarry) K.uncarry(); if (api && api.reset) api.reset(false); });
-        tools.appendChild(redo); B.box.appendChild(tools);
+        tools.appendChild(redo); if (!html) { hold.appendChild(tools); B.tools = tools; } else B.box.appendChild(tools);   // #215 D122b: cảnh SVG → nút NGOÀI khung
         K.tool = function (markup, label, onClick) {
           var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
           b.addEventListener("click", function () { onClick(b); }); tools.appendChild(b); return b;
@@ -680,7 +680,7 @@
         function run() {
           raf = 0; if (!node.isConnected || !K.host) return;
           node.style.zoom = "";
-          var hh = K.host.clientHeight, ww = K.host.clientWidth, ch = Math.max(node.offsetHeight, node.scrollHeight), cw = Math.max(node.offsetWidth, node.scrollWidth);   /* #174: đo cả phần lòi ra (K39 biểu đồ ở đt 390: thẻ bị co, hình bị cắt) */
+          var csH = getComputedStyle(K.host), hh = K.host.clientHeight, ww = K.host.clientWidth - (parseFloat(csH.paddingLeft) || 0) - (parseFloat(csH.paddingRight) || 0),   /* #215: trừ dải chừa cho nút ↻ */ ch = Math.max(node.offsetHeight, node.scrollHeight), cw = Math.max(node.offsetWidth, node.scrollWidth);   /* #174: đo cả phần lòi ra (K39 biểu đồ ở đt 390: thẻ bị co, hình bị cắt) */
           if (hh < 30 || ww < 40 || !ch || !cw) return;
           var z0 = Math.min(max, (hh - 4) / ch, (ww - 6) / cw); var z = z0 >= min ? z0 : Math.max(0.35, z0);   /* #174: không đè lời đề – thiếu chỗ thì thu dưới `min` (sàn 0,35) */
           if (Math.abs(z - 1) > 0.01) node.style.zoom = z.toFixed(3);
@@ -735,7 +735,7 @@
             if (K.datTools) K.datTools();
           }
         });
-        tools.appendChild(redo); B.box.appendChild(tools);
+        tools.appendChild(redo); if (!html && !noScene) { hold.appendChild(tools); B.tools = tools; } else B.box.appendChild(tools);   // #215 D122b: cảnh SVG → nút NGOÀI khung
         K.tool = function (markup, label, onClick) {
           var b = el("button.c20-tool.play-tool", { type: "button", "aria-label": label, "aria-pressed": "false" }); b.innerHTML = markup;
           b.addEventListener("click", function () { onClick(b); }); tools.appendChild(b); return b;
@@ -746,7 +746,10 @@
       if (html && tools0) {   /* #156 luật 26: cảnh HTML – nút ↻ đặt đúng GÓC TRÊN TRÁI của khung trắng (thẻ cảnh), tính lại khi khung đổi cỡ / dựng lại */
         var datT = function () { var c = B.box.querySelector(".l2-card, .l2-th, .l2-lb"); if (!c || !c.isConnected) return; var a = c.getBoundingClientRect(), bb = B.box.getBoundingClientRect();
           var tw = tools0.offsetWidth || 44, x = a.left - bb.left - tw - 6, y = a.top - bb.top;   /* sát NGOÀI góc trên trái thẻ – không che vật */
-          if (x < 0) { x = Math.max(0, a.left - bb.left); y = Math.max(0, a.top - bb.top - tw - 6); }
+          if (x < 0) { x = Math.max(0, a.left - bb.left); y = a.top - bb.top - tw - 6;
+            /* #215 D122b: không chỗ bên trái, không chỗ bên trên thẻ → chừa một dải trái cho nút (thẻ co lại một chút), đặt lại ở khung hình sau */
+            if (y < 0 && !B.box.dataset.chua215) { B.box.dataset.chua215 = "1"; B.box.style.paddingLeft = (tw + 10) + "px"; B.box.style.boxSizing = "border-box"; requestAnimationFrame(datT); setTimeout(datT, 250); return; }
+            y = Math.max(0, y); }
           tools0.style.left = x + "px"; tools0.style.top = y + "px"; };
         var lapT = function () { requestAnimationFrame(datT); };
         if (window.ResizeObserver) { var ro2 = new ResizeObserver(lapT); ro2.observe(K.host); ctx.off.push(function () { ro2.disconnect(); }); }
@@ -804,8 +807,11 @@
      Chữ trong khối HTML đang được K.fit thu (zoom < 1) cũng nâng (tính cả zoom) rồi báo K.fit đo lại – hình chiếm phần lớn khối nên chữ vẫn to lên rõ. Lời đề, bàn phím không đụng. */
   function chuToiThieu(ctx, view) {
     var raf = 0, MIN = view.classList.contains("play-l1") ? 16 : 15, CAP = 1.6, lastW = 0, lastH = 0;
+    /* #215 (thẻ "Mẫu" màn Tạo đề trên điện thoại: nhãn a), b) trong hình còn 6–9 px): cả câu nằm trong khung ảo đã thu (zoom của .stage-inner, #213) →
+       tính cả zoom đó; ngưỡng trong thẻ Mẫu 12 px, nâng tối đa ×2 */
+    var mau215 = !!(view.closest && view.closest(".td-stage")); if (mau215) { MIN = 12.3; CAP = 2; }
     function hop(a, b) { return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }
-    function zoomTren(e) { var z = 1; for (var a = e; a && a !== view.parentNode && a.nodeType === 1; a = a.parentElement) if (a.style && a.style.zoom) z *= parseFloat(a.style.zoom) || 1; return z; }
+    function zoomTren(e) { var z = 1; for (var a = e; a && (mau215 || a !== view.parentNode) && a.nodeType === 1; a = a.parentElement) if (a.style && a.style.zoom) z *= parseFloat(a.style.zoom) || 1; return z; }
     function traLai(n) { if (n.getAttribute("data-fs0") !== null) { n.style.fontSize = n.getAttribute("data-fs0"); n.removeAttribute("data-fs0"); } }
     function dat(n, px) { if (n.getAttribute("data-fs0") === null) n.setAttribute("data-fs0", n.style.fontSize || ""); n.style.fontSize = px.toFixed(2) + "px"; }
     function run() {
@@ -814,7 +820,7 @@
       /* 1. chữ SVG */
       var ds = [];
       Array.prototype.forEach.call(view.querySelectorAll("svg text"), function (t) {
-        if (t.closest(".play-ghost, .q-prompt") || !t.getScreenCTM) return;
+        if (t.closest(".play-ghost, .q-prompt") || t.hasAttribute("data-codinh") || !t.getScreenCTM) return;   /* #215: chữ trong nhãn cỡ cố định (K34B số đo trong túi) – phóng là tràn nhãn */
         var m = t.getScreenCTM(); if (!m) return; var sc = Math.sqrt(m.a * m.a + m.b * m.b), fs = parseFloat(getComputedStyle(t).fontSize) || 0;
         if (!sc || !fs || !(t.textContent || "").trim()) return;
         var r0 = t.getBoundingClientRect(); if (!r0.width) return;
@@ -847,7 +853,7 @@
         var cs = getComputedStyle(e), z = zoomTren(e), fs = parseFloat(cs.fontSize) || 0; if (!fs || fs * z >= MIN - 0.3 || z < 0.3) return;
         if (cs.position === "fixed" || /em/.test((e.style.left || "") + (e.style.top || "") + (e.style.right || "") + (e.style.bottom || ""))) return;   // nhãn đặt chỗ theo em của chính nó (số nhiệt kế…) – đổi cỡ là lệch chỗ
         var hop = e.closest(".doc-ans, .doc-bottom"), k = null;
-        if (z < 0.97) { k = e; while (k && !(k.style && k.style.zoom)) k = k.parentElement; if (hop && k && hop.contains(k)) return; }   // khối trả lời do vuaNgang thu → để vuaNgang lo
+        if (z < 0.97) { k = e; while (k && !(k.style && k.style.zoom)) k = k.parentElement; if (hop && k && hop.contains(k) && !mau215) return; }   // khối trả lời do vuaNgang thu → để vuaNgang lo (#215: thẻ Mẫu vẫn nâng; tràn thì trả lại – xem dưới)
         dat(e, Math.min(fs * CAP, MIN / z));
         if (k && khoiZoom.indexOf(k) < 0) khoiZoom.push(k);
         if (hop && hops.indexOf(hop) < 0) hops.push(hop);

@@ -54,7 +54,7 @@
     }
     /* #214 K34B: thẻ có hình vật (túi / bình / dây màu) + số đo – in hình + số đo + chữ A, B, C… */
     if (t === "order" && (q.items || []).some(function (i) { return i.svg; })) {
-      return '<div class="cards">' + (q.items || []).map(function (i, j) { return '<span class="card cv214"><b>' + CHU[j] + ".</b>" + (i.svg ? '<span class="cs">' + String(i.svg).replace(/<script[\s\S]*?<\/script>/gi, "") + "</span>" : "") + e_(i.text) + "</span>"; }).join("") + "</div>" +
+      return '<div class="cards">' + (q.items || []).map(function (i, j) { return '<span class="card cv214"><b>' + CHU[j] + ".</b>" + (i.svg ? '<span class="cs">' + String(i.svg).replace(/<script[\s\S]*?<\/script>/gi, "") + "</span>" : "") + (i.trong ? "" : e_(i.text)) + "</span>"; }).join("") + "</div>" +   /* #215: số đo đã nằm trong hình túi / bình */
         '<div class="orow">' + (q.items || []).map(function () { return O; }).join('<span class="lt">→</span>') + "</div>";
     }
     /* thứ tự / xếp việc có thẻ dài (K33B đong nước, K34B xếp số đo): thẻ đánh chữ A, B, C… – con viết chữ vào ô */
@@ -87,7 +87,7 @@
   }
   var CSS = ".r213{display:flex;align-items:center;gap:8px}.vh213 svg{width:46px;height:46px;display:block}.tn213{font-weight:700;min-width:130px}" +
     ".c213{flex-direction:column;align-items:flex-start}.c213 .card{max-width:560px;text-align:left}.c213 .card b{margin-right:4px}" +
-    ".cv214{display:inline-flex;align-items:center;gap:6px}.cv214 .cs svg{width:46px;height:46px;display:block}" +   /* #214 */
+    ".cv214{display:inline-flex;align-items:center;gap:6px}.cv214 .cs svg{width:46px;height:46px;display:block}.cv214 .cs svg[data-trong215]{width:78px;height:78px}" +   /* #214 · #215 số đo trong hình: in to hơn */
     ".cs213{display:inline-flex;flex-direction:column;align-items:center;gap:2px}.cs213 b{font-size:15px}";
   var CHUP_LAI = { l4_thuoc_goc: 1 }, TO = { l4_thuoc_goc: 340, xoay_goc: 300 };
   window.In213 = { CHUP_LAI: CHUP_LAI, TO: TO, giuNen: giuNen, boNut: boNut, sua: sua, traLoi: traLoi, huongDan: huongDan, loiDe: loiDe, CSS: CSS };

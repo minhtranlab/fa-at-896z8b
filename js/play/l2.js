@@ -222,6 +222,7 @@
     UI.clear(slot); slot.classList.toggle("full", text != null);
     if (text == null) return null;
     var c = chip(text, cls); slot.appendChild(c);
+    if (window.VuaO215) { VuaO215.o(slot); requestAnimationFrame(function () { VuaO215.o(slot); }); }   // #215 D122a: thẻ không tràn ô
     return c;
   }
   function pop(K, n) { if (K.pop) K.pop(n); }
@@ -1159,12 +1160,15 @@
     {
       var P = K.play, m = quay ? (K.saved != null && K.saved !== "" ? (+K.saved || 0) : 0) : P.phut || 0, touched = quay && K.saved != null && K.saved !== "";
       var NS = "http://www.w3.org/2000/svg", card = el("div.l2-card.l2-dh"), box = el("div.l2-dh-box"); card.appendChild(box);
+      /* #215 (K35 "1 giờ rưỡi" kim giờ đứng đúng số 1 – sai): số phút của giờ cần chỉ đọc từ lời đề (đã ghi rõ trong đề: "7 giờ rưỡi", "10 giờ 45 phút", "5 giờ.") */
+      var phutDich = (function () { var t = String(K.q.prompt || ""), x;
+        if ((x = /\d+ giờ rưỡi/.exec(t))) return 30; if ((x = /\d+ giờ (\d+) phút/.exec(t))) return +x[1]; if (/\d+ giờ[.?!]?\s*$/.test(t)) return 0; return null; })();
       function pt(a, r) { var t = (a - 90) * Math.PI / 180; return [(110 + r * Math.cos(t)).toFixed(1), (110 + r * Math.sin(t)).toFixed(1)]; }
       function draw() {
         var s = '<svg viewBox="0 0 220 220" class="l2-dh-svg" role="img" aria-label="đồng hồ"><circle cx="110" cy="110" r="104" fill="#fff" stroke="#361D46" stroke-width="5"/>';
         for (var i = 0; i < 60; i++) { var a = pt(i * 6, 98), b = pt(i * 6, i % 5 ? 93 : 88); s += '<path d="M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1] + '" stroke="#361D46" stroke-width="' + (i % 5 ? 1.2 : 2.6) + '" stroke-linecap="round"/>'; }
         for (var n = 1; n <= 12; n++) { var p = pt(n * 30, 73); s += '<g class="l2-dh-num" data-n="' + n + '" style="cursor:pointer"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="15" fill="#fff" opacity="0"/><text x="' + p[0] + '" y="' + (+p[1] + 8) + '" text-anchor="middle" font-size="22" font-weight="900" fill="#361D46" font-family="Nunito,Arial,sans-serif">' + n + '</text></g>'; }
-        var h = (((P.gio || 0) % 12) + m / 60) * 30, hp = pt(h, 46), mp = pt(m * 6, 80);
+        var h = (((P.gio || 0) % 12) + (quay && phutDich != null ? phutDich : m) / 60) * 30, hp = pt(h, 46), mp = pt(m * 6, 80);   /* #215: quay kim phút → kim giờ đứng sẵn ĐÚNG chỗ của giờ cần chỉ (1 giờ rưỡi: giữa 1 và 2), không nhảy theo kim phút; cả bản in */
         s += '<path d="M110 110L' + hp[0] + ' ' + hp[1] + '" stroke="#361D46" stroke-width="9" stroke-linecap="round"/><path class="l2-dh-kim" d="M110 110L' + mp[0] + ' ' + mp[1] + '" stroke="#E5484D" stroke-width="5.5" stroke-linecap="round"/><circle cx="110" cy="110" r="7" fill="#361D46"/>';
         if (quay) { s += '<circle class="l2-dh-dau" cx="' + mp[0] + '" cy="' + mp[1] + '" r="13" fill="#E5484D" opacity=".18"/>'; }
         box.innerHTML = s + "</svg>";
@@ -2568,6 +2572,8 @@
     }
   });
 
+  /* #215 (Minh duyệt lô 214, K33B): vòi nước ở CAO hẳn lên (gắn tường, miệng vòi chúc xuống, cao hơn bình cao nhất) – bên dưới có chỗ đặt bình hứng nước; hứng → tia nước chảy. */
+  var VOI2_SVG = '<svg class="l2-dn-voisvg" viewBox="0 0 70 40"><g stroke="#361D46" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="4" width="9" height="26" rx="2" fill="#D9CDB8"/><path d="M11 12H48Q56 12 56 20V30H44V24H11Z" fill="#B9C2CF"/><rect x="42" y="30" width="16" height="6" rx="2" fill="#8E99AA"/><path d="M26 12V6M20 6H32" fill="none" stroke-width="3.4"/><circle cx="26" cy="5" r="3.4" fill="#E5484D"/></g></svg>';
   var VOI_SVG = '<svg viewBox="0 0 60 60"><g stroke="#361D46" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 16H44V30H34V40H22V30H4Z" fill="#B9C2CF"/><rect x="18" y="4" width="14" height="12" rx="3" fill="#E5484D"/></g><path d="M28 46q-4 7 0 9q4-2 0-9Z" fill="#3B82C4"/></svg>';
   var VUON_SVG = '<svg viewBox="0 0 80 60"><g stroke="#361D46" stroke-width="2.6" stroke-linejoin="round"><path d="M4 40H76L70 56H10Z" fill="#B07A4E"/><g fill="#58B592"><ellipse cx="18" cy="32" rx="9" ry="10"/><ellipse cx="40" cy="28" rx="10" ry="13"/><ellipse cx="62" cy="32" rx="9" ry="10"/></g></g></svg>';
   Play.register("l2_dong_nuoc", {
@@ -2578,7 +2584,9 @@
          Giá trị = số lít lấy được (dich nếu có bình đúng dich lít, không thì số lít của bình vừa đổi) – chấm theo trạng thái cuối (D108). */
       var ROT = P.dich != null && q.type === "number", rot = false, cuoi = 0;
       var card = el("div.l2-card.l2-dn"), voi = el("button.l2-dn-voi", { type: "button", "data-dn": "voi", "aria-label": "vòi nước" }), vuon = el("button.l2-dn-vuon", { type: "button", "data-dn": "vuon", "aria-label": "vườn rau" });
-      voi.innerHTML = VOI_SVG; vuon.innerHTML = VUON_SVG; voi.appendChild(el("span.l2-dn-ten", "Vòi nước")); vuon.appendChild(el("span.l2-dn-ten", "Vườn rau"));
+      var cao = Math.max.apply(null, BINH) * 1.05;   /* #215: vòi cao hơn bình cao nhất – cột vòi = miệng vòi · tia nước · chỗ đặt bình · tên */
+      voi.innerHTML = VOI2_SVG; voi.appendChild(el("span.l2-dn-tia")); voi.appendChild(el("span.l2-dn-cho")); voi.style.height = (cao + 6.6) + "em"; voi.classList.add("cao");   /* #215 kiểm: khoảng dưới miệng vòi ≥ bình cao nhất + nắp (đặt lọt bình) */
+      vuon.innerHTML = VUON_SVG; voi.appendChild(el("span.l2-dn-ten", "Vòi nước")); vuon.appendChild(el("span.l2-dn-ten", "Vườn rau"));
       var hang = el("div.l2-dn-binhs"), nodes = BINH.map(function (c, i) {
         var b = el("button.l2-dn-binh", { type: "button", "data-dn": "b" + i, "aria-label": "bình " + c + " lít" }), than = el("span.l2-dn-than"), nuoc = el("span.l2-dn-nuoc");
         than.style.height = (c * 1.05) + "em"; than.appendChild(nuoc);
@@ -2588,7 +2596,7 @@
       });
       function paint() { nodes.forEach(function (n, i) { n.nuoc.style.height = (muc[i] / BINH[i] * 100) + "%"; n.b.classList.toggle("chon", sel === i); }); }
       function lam(i, t) {   // bình i → đích t
-        if (t === "voi") muc[i] = BINH[i];
+        if (t === "voi") { muc[i] = BINH[i]; voi.classList.remove("chay"); void voi.offsetWidth; voi.classList.add("chay"); K.later(function () { voi.classList.remove("chay"); }, 900); }
         else if (t === "vuon") muc[i] = 0;
         else { var j = +t.slice(1); if (j === i) return; var r = Math.min(muc[i], BINH[j] - muc[j]); muc[i] -= r; muc[j] += r; cuoi = j; }
         if (t === "voi" || t === "vuon") cuoi = i;
@@ -2669,6 +2677,10 @@
     ".l2-dn{display:flex;align-items:flex-end;gap:1em;padding:.6em 1em .5em}",
     ".l2-dn-voi,.l2-dn-vuon{display:flex;flex-direction:column;align-items:center;border:3px dashed transparent;border-radius:.8em;background:none;padding:.2em;cursor:pointer;font:inherit;color:#361D46}",
     ".l2-dn-voi svg{width:3.4em;height:3.4em}.l2-dn-vuon svg{width:4.6em;height:3.4em}.l2-dn-ten{font-size:.62em;font-weight:900}",
+    ".l2-dn-voi.cao{justify-content:flex-start;padding-top:0}.l2-dn-voi.cao svg.l2-dn-voisvg{width:5em;height:2.86em;flex:none}",
+    ".l2-dn-tia{flex:1 1 auto;width:.5em;position:relative;left:1.07em;background:linear-gradient(#8CC8F0,#BFE2F8);border-radius:.25em;opacity:0;transform-origin:top;transform:scaleY(0)}",
+    ".l2-dn-voi.chay .l2-dn-tia{animation:l2tia .9s ease-out}@keyframes l2tia{0%{opacity:1;transform:scaleY(0)}30%{opacity:1;transform:scaleY(1)}80%{opacity:1;transform:scaleY(1)}100%{opacity:0;transform:scaleY(1)}}",
+    ".l2-dn-cho{flex:none;width:3.6em;height:.55em;position:relative;left:1.07em;margin-bottom:.25em;background:#E6E1F0;border:2.5px solid #361D46;border-radius:.3em;box-sizing:border-box}",
     ".l2-dn-binhs{display:flex;align-items:flex-end;gap:.9em}",
     ".l2-dn-binh{display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:.15em;border-radius:.6em;cursor:grab;font:inherit;color:#361D46;touch-action:none}",
     ".l2-dn-binh.chon{box-shadow:0 0 0 4px #FCB515}.l2-dn-binh.lift{opacity:.35}",

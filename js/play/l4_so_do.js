@@ -191,7 +191,7 @@
 
   /* #209: K44 trung bình cộng – kéo vỉ 10 / quả lẻ qua lại giữa các hàng (khám phá), nút ↻ về như đầu */
   function keoTB(K, P, z, g) {
-    K.style("l4_so_do_209", ".play-l4-so-do.tb209 .play-tools{display:flex;left:auto!important;right:4px}.play-l4-so-do .tb-vi,.play-l4-so-do .tb-le{touch-action:none}.play-l4-so-do .tb-keo{opacity:.35}");
+    K.style("l4_so_do_209", ".play-l4-so-do.tb209 .play-tools{display:flex}.play-l4-so-do .tb-vi,.play-l4-so-do .tb-le{touch-action:none}.play-l4-so-do .tb-keo{opacity:.35}");
     K.view.classList.add("tb209");
     var st = tbDau(P), bg = '<rect x="0" y="0" width="' + z.W + '" height="' + z.H + '" fill="#FFFFFF" data-bg="1"/>', R = null, ghost = null;
     function hangO(y) { for (var i = 0; i < R.rows.length; i++) if (y >= R.rows[i].y0 - 4 && y < R.rows[i].y1 + 2) return i; return -1; }

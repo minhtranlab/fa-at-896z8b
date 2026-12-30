@@ -217,12 +217,13 @@
   }
 
   /* ---------- #214 (Minh 30/12, K42B): CÂN CHƠI ĐƯỢC BẰNG THẺ SỐ – play.the_so = 10 | 20 ----------
-     Quả (khay quả) chỉ đặt lên ĐĨA TRÁI; thẻ số 1…the_so (khay thẻ, dùng lại nhiều lần – luật 8) chỉ đặt lên ĐĨA PHẢI.
-     Chạm quả / thẻ ở khay = đặt lên đĩa của nó (kéo cũng được); chạm vật trên đĩa = cất về khay (bỏ bớt quả, đổi thẻ số).
+     #215 (Minh duyệt lô 214): quả VÀ thẻ số đặt được lên BẤT KỲ đĩa nào (vd trái: 6 + 🍎, phải: 12) – kéo tới gần đĩa nào thì vào đĩa đó
+     (bên trái / phải trục cân); kéo vật trên đĩa sang đĩa kia được. Chạm ở khay = đặt nhanh (quả → đĩa trái, thẻ → đĩa phải) như #214;
+     chạm vật trên đĩa = cất về khay. Mỗi đĩa tối đa 8 vật (đầy → vật về khay). Hai bên bằng nhau → thăng bằng.
      Cân nghiêng CỐ ĐỊNH ±9° về bên nặng hơn, bằng nhau (có vật cả hai bên) → nằm ngang + đòn cân sáng xanh: con tìm được số của mỗi quả.
      Giấy nháp: không lưu, không chấm (D108). Bản in (play.__in) không vẽ cân – chỉ các dòng hình = số. */
   function balanceSo(K, kinds, W8, NMAX) {
-    var el = K.el, svg = K.svg, PV = { x: 300, y: 330 }, HALF = 150, RIM = 92, MAXL = 8, MAXR = 6, GAPX = 36, GAPY = 30;
+    var el = K.el, svg = K.svg, PV = { x: 300, y: 330 }, HALF = 150, RIM = 92, MAXP = 8, GAPX = 40, GAPY = 30;
     var HN = NMAX > 10 ? 2 : 1, HB = 616 + HN * 54 + 8;
     el("rect", { x: 14, y: 266, width: 572, height: HB - 266, rx: 22, fill: "#FFF1DC", stroke: "#EBD9BC", "stroke-width": 2.5, "data-bg": 1 }, svg);
     el("rect", { x: 70, y: 520, width: 460, height: 10, rx: 5, fill: "--p-shelf", "data-bg": 1 }, svg);
@@ -265,24 +266,31 @@
       el("circle", { r: 19, fill: "transparent", "class": "pl-hit" }, g);
       var art;
       if (o.sd === "L") { art = el("g", { transform: "scale(0.56)" }, g); FRUIT[o.k](el, art); } else art = veThe(g, o.v, 0.74);
-      return { o: o, k: o.k, v: o.v, sd: o.sd, g: g, x: o.x, y: o.y, tx: o.x, ty: o.y, drag: false };
+      return { o: o, k: o.k, v: o.v, sd: o.sd, pan: null, g: g, x: o.x, y: o.y, tx: o.x, ty: o.y, drag: false };   // sd = loại (L quả / R thẻ), pan = đĩa đang nằm
     }
     function put(c) { c.g.setAttribute("transform", "translate(" + c.x.toFixed(1) + " " + c.y.toFixed(1) + ")"); }
     function sum(sd) { return on[sd].reduce(function (a, c) { return a + c.v; }, 0); }
     function ganDia(p) { return ["L", "R"].some(function (sd) { return Math.hypot(p.x - PP[sd].x, p.y - (PP[sd].y + RIM - 24)) < 130; }) || p.y < 530; }
+    function sideAt(p) { return p.x < PV.x ? "L" : "R"; }
     function goBack(c) {
-      var i = on[c.sd].indexOf(c); if (i >= 0) on[c.sd].splice(i, 1);
+      var i = c.pan ? on[c.pan].indexOf(c) : -1; if (i >= 0) on[c.pan].splice(i, 1); c.pan = null;
       c.drag = false; c.tx = c.o.x; c.ty = c.o.y; c.g.style.pointerEvents = "none"; fly.push(c);
       K.later(function () { c.g.style.transition = "opacity .2s"; c.g.style.opacity = "0"; }, 300);
       K.later(function () { var j = fly.indexOf(c); if (j >= 0) fly.splice(j, 1); if (c.g.parentNode) c.g.parentNode.removeChild(c.g); }, 520);
     }
-    function len(c) {
-      if (on[c.sd].length >= (c.sd === "L" ? MAXL : MAXR)) { goBack(c); return; }   // đĩa đầy → về khay
-      on[c.sd].push(c); K.pop(c.o.g); K.changed && 0;
+    function vao(c, sd) {   // đặt c vào đĩa sd (đầy → về khay)
+      if (c.pan === sd) return true;
+      if (on[sd].length >= MAXP) { goBack(c); return false; }
+      if (c.pan) on[c.pan].splice(on[c.pan].indexOf(c), 1);
+      on[sd].push(c); c.pan = sd; return true;
+    }
+    function len(c, sd) {
+      if (!vao(c, sd || c.sd)) return;
+      K.pop(c.o.g);
       K.drag(c.g, {
         start: function () { c.drag = true; K.top(c.g); return c.g; },
         move: function (p) { c.x = p.x; c.y = p.y - 6; },
-        drop: function (p) { c.drag = false; if (!ganDia(p)) goBack(c); },
+        drop: function (p) { c.drag = false; if (!ganDia(p)) goBack(c); else vao(c, sideAt(p)); },
         cancel: function () { c.drag = false; },
         tap: function () { goBack(c); }
       });
@@ -292,7 +300,7 @@
       K.drag(o.g, {
         start: function (p0) { ghost = mk(o); ghost.drag = true; ghost.x = p0.x; ghost.y = p0.y - 6; put(ghost); return ghost.g; },
         move: function (p) { if (ghost) { ghost.x = p.x; ghost.y = p.y - 6; } },
-        drop: function (p) { var c = ghost; ghost = null; if (!c) return; c.drag = false; if (ganDia(p)) len(c); else { c.tx = o.x; c.ty = o.y; goBack(c); } },
+        drop: function (p) { var c = ghost; ghost = null; if (!c) return; c.drag = false; if (ganDia(p)) len(c, sideAt(p)); else { c.tx = o.x; c.ty = o.y; goBack(c); } },
         cancel: function () { if (ghost) { var c = ghost; ghost = null; c.drag = false; goBack(c); } },
         tap: function () { len(mk(o)); }
       });
@@ -307,7 +315,7 @@
       PP = { L: { x: PV.x - HALF * Math.cos(a), y: PV.y - HALF * Math.sin(a) }, R: { x: PV.x + HALF * Math.cos(a), y: PV.y + HALF * Math.sin(a) } };
       ["L", "R"].forEach(function (sd) {
         pans[sd].g.setAttribute("transform", "translate(" + PP[sd].x.toFixed(2) + " " + PP[sd].y.toFixed(2) + ")");
-        var list = on[sd].filter(function (c) { return !c.drag; }), per = sd === "L" ? 4 : 3, gx = sd === "L" ? GAPX : 44;
+        var list = on[sd].filter(function (c) { return !c.drag; }), per = 4, gx = GAPX;
         list.forEach(function (c, j) {
           var row = Math.floor(j / per), inRow = Math.min(per, list.length - row * per), col = j % per;
           c.tx = PP[sd].x + (col - (inRow - 1) / 2) * gx; c.ty = PP[sd].y + RIM - 17 - row * GAPY;
@@ -326,11 +334,12 @@
     return {
       cues: hint,
       clear: function (first) {
-        on.L.slice().concat(on.R.slice()).forEach(function (c) { if (first) { on[c.sd] = []; if (c.g.parentNode) c.g.parentNode.removeChild(c.g); } else goBack(c); });
+        on.L.slice().concat(on.R.slice()).forEach(function (c) { if (first) { c.pan = null; if (c.g.parentNode) c.g.parentNode.removeChild(c.g); } else goBack(c); });
+        if (first) on = { L: [], R: [] };
         if (first) { ang = 0; step(16, true); }
       },
       played: function () { K.pop(pivot); },
-      state: function () { return { L: on.L.map(function (c) { return c.k; }), R: on.R.map(function (c) { return c.v; }), sumL: sum("L"), sumR: sum("R"), ang: +ang.toFixed(2), lit: +halo.getAttribute("opacity") > 0,
+      state: function () { return { L: on.L.map(function (c) { return c.k; }), R: on.R.map(function (c) { return c.k; }), sumL: sum("L"), sumR: sum("R"), ang: +ang.toFixed(2), lit: +halo.getAttribute("opacity") > 0,
         src: src.map(function (o) { return { k: o.k, x: o.x, y: o.y }; }), pans: { L: { x: +PP.L.x.toFixed(1), y: +(PP.L.y + RIM - 24).toFixed(1) }, R: { x: +PP.R.x.toFixed(1), y: +(PP.R.y + RIM - 24).toFixed(1) } } }; }
     };
   }

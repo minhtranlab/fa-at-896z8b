@@ -66,15 +66,47 @@
         el("path", { d: b[0] === "trai" ? "M-8 0 L6 -10 L6 10Z" : "M8 0 L-6 -10 L-6 10Z", fill: "#5B4A7A" }, g);
         K.on(g, "pointerdown", function (e) { if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); dat(goc + b[2]); });
       });
+      /* #215 (Minh duyệt lô 214, cân nhắc): nút BẮN (góc dưới trái, xanh lá, hình quả bóng) – bóng bay ra từ đầu ống theo đường cong, nảy trên đất rồi biến.
+         Chỉ cho vui: không đổi số đo góc, không chấm, không lộ đáp án (D108 / L2). Đang bay thì bấm lại không bắn thêm. */
+      var bay = null;
+      var nb = el("g", { "data-nut": "ban", "data-ov": "nut-ban", role: "button", "aria-label": "Bắn bóng", transform: "translate(62 316)" }, svg);
+      el("rect", { x: -32, y: -18, width: 64, height: 36, rx: 12, fill: "#58B592", stroke: "#2F7D5B", "stroke-width": 3 }, nb);
+      el("circle", { cx: 10, cy: 0, r: 9, fill: "#FFFFFF", stroke: "#361D46", "stroke-width": 2.4 }, nb);
+      el("path", { d: "M-20 -6H-6M-24 0H-4M-20 6H-6", stroke: "#FFFFFF", "stroke-width": 3, "stroke-linecap": "round", fill: "none" }, nb);
+      function xongBay() { if (!bay) return; bay.stop = true; if (bay.g.parentNode) bay.g.parentNode.removeChild(bay.g); bay = null; }
+      function ban() {
+        if (bay) return;
+        var t = goc * Math.PI / 180, p0 = pt(TIP + 4, goc), V = 9.5, G = 0.26;
+        var g = el("g", { "data-ov": "bong-bay", "pointer-events": "none" }, svg), vet = el("g", {}, g);
+        var bo = el("circle", { cx: p0[0], cy: p0[1], r: 9, fill: "#FFFFFF", stroke: "#361D46", "stroke-width": 2.4 }, g);
+        bay = { g: g, x: p0[0], y: p0[1], vx: V * Math.cos(t), vy: -V * Math.sin(t), nay: 0, n: 0, stop: false };
+        var b = bay, last = 0;
+        if (K.pop) K.pop(oi);
+        function buoc(ts) {
+          if (b.stop) return;
+          var dt = last ? Math.min(40, ts - last) : 16, f = dt / 16; last = ts;
+          b.x += b.vx * f; b.y += b.vy * f; b.vy += G * f;
+          if (b.y > OY - 9 && b.vy > 0) { b.y = OY - 9; b.vy *= -0.5; b.vx *= 0.75; b.nay++; }
+          bo.setAttribute("cx", b.x.toFixed(1)); bo.setAttribute("cy", b.y.toFixed(1));
+          if (++b.n % 3 === 0) { var c = el("circle", { cx: b.x.toFixed(1), cy: b.y.toFixed(1), r: 3, fill: "#F28C38", opacity: 0.55 }, vet); if (vet.childNodes.length > 40) vet.removeChild(vet.firstChild); void c; }
+          if (b.nay > 2 || b.x < -30 || b.x > W + 30 || Math.abs(b.vx) < 0.3 && b.nay) { K.later ? K.later(xongBay, 350) : setTimeout(xongBay, 350); b.stop = true; return; }
+          requestAnimationFrame(buoc);
+        }
+        if (K.reduced) { K.later ? K.later(xongBay, 400) : setTimeout(xongBay, 400); return; }
+        requestAnimationFrame(buoc);
+      }
+      K.on(nb, "pointerdown", function (e) { if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); ban(); });
       return {
+        destroy: function () { xongBay(); },
         reset: function (initial) {
+          xongBay();
           goc = a0; moved = false;
           if (initial && K.saved != null && K.saved !== "" && !isNaN(+K.saved)) { goc = +K.saved; moved = true; }
           ve(); if (initial) { if (K.goiY) K.goiY([oi]); } else K.changed();
         },
         getValue: function () { return moved ? String(goc) : ""; },
         isComplete: function () { return moved; },
-        state: function () { return { goc: goc }; }
+        state: function () { return { goc: goc, bay: !!bay }; }
       };
     }
   });

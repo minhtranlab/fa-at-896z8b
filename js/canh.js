@@ -55,9 +55,23 @@
       /* #213 (Minh 30/12 iPad "hình bé tí" ở thẻ câu mẫu Tạo đề / trang duyệt): khung cha nằm trong vùng thu bằng CSS zoom → rect đã nhân zoom còn cỡ cảnh
          đặt bằng px chưa nhân → cảnh co hai lần. Đổi rect về px của khung (chia hệ số zoom đo được). Không zoom (màn con) → z = 1, như cũ. */
       var z213 = host.offsetWidth ? r.width / host.offsetWidth : 1; if (Math.abs(z213 - 1) > 0.02 && z213 > 0) r = { width: r.width / z213, height: r.height / z213 };
-      var padL = parseFloat(getComputedStyle(box).paddingLeft) || 0;   // #45A: khung cảnh game ở màn thấp chừa dải trái cho nút ↻ (css/play.css) – cảnh 20-cau: 0
+      var T = self.tools && self.tools.isConnected ? self.tools : null, TW = 52, mode = "", ml = 0, mt = 0;   // #215 D122b: nút ↻ NGOÀI khung cảnh
+      if (T) box.classList.add("tools-ngoai");
+      var padL = T ? 0 : parseFloat(getComputedStyle(box).paddingLeft) || 0;   // #45A: khung cảnh game ở màn thấp chừa dải trái cho nút ↻ (css/play.css) – cảnh 20-cau: 0
       var w = Math.min(r.width - padL, r.height * W / H), h = w * H / W;
+      if (T) {   /* chỗ trống bên trái khung (khung đứng giữa) → nút bên trái; không thì trên khung (đẩy khung xuống); không nữa thì chừa dải trái (khung nhỏ lại chút) */
+        var nT = T.children.length || 1, TH = nT * 44 + (nT - 1) * 6;
+        if (r.width - w >= 2 * TW) mode = "trai";
+        else if (r.height - h >= TW && nT * TW <= w) { mode = "tren"; if (r.height - h < 2 * TW) mt = TW; }
+        else { w = Math.max(40, Math.min(r.width - TW, r.height * W / H)); h = w * H / W; mode = "trai"; ml = TW; }
+        void TH;
+      }
       box.style.width = (w + padL) + "px"; box.style.height = h + "px";
+      if (T) {
+        box.style.marginLeft = ml ? ml + "px" : ""; box.style.marginTop = mt ? mt + "px" : "";
+        T.classList.toggle("tools-tren", mode === "tren");
+        T.style.left = (box.offsetLeft - (mode === "trai" ? TW : 0)) + "px"; T.style.top = (box.offsetTop - (mode === "tren" ? TW : 0)) + "px";
+      }
       box.style.setProperty("--k", (w / W).toFixed(4));
       box.style.fontSize = Math.max(16, Math.min(30, 30 * w / W * 1.15)) + "px";
       /* #36: cảnh nhỏ (điện thoại dọc) mà chữ không nhỏ hơn 16px → ô trả lời / nút neo trong cảnh có thể lòi ra mép: kéo vào trong khung */

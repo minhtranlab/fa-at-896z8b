@@ -18,6 +18,10 @@
 .play-box .play-svg { overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .play-box .pl-txt { font-family: var(--f-kid); pointer-events: none; }
 .play-box > .play-tools { position: absolute; top: 4px; left: 4px; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+/* #215 D122b (Minh): nút ↻ / công cụ NGOÀI khung cảnh, sát mép trái (hoặc hàng ngang sát mép trên) – vị trí do canh.js Box.fit đặt */
+.c20-hold > .play-tools { position: absolute; top: 0; left: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+.c20-hold > .play-tools.tools-tren { flex-direction: row; }
+.play-box.tools-ngoai { padding-left: 0 !important; }
 .play-tools .c20-tool { width: 44px; height: 44px; font-size: 16px; padding: .5em; }
 .play-tools .play-redo { background: var(--c-panel); color: var(--c-white); }
 .play-tools .c20-tool[aria-pressed="true"] { background: var(--c-cyan); color: var(--c-night); box-shadow: 0 0 0 5px var(--glow-cyan), var(--stk-shadow-sm); }
@@ -401,3 +405,11 @@
 .chip-pic:has(svg[data-vat214]) { width: 3.2em; height: 3.2em; flex: none; }
 .chip:has(svg[data-vat214]) { padding-top: .2em; padding-bottom: .2em; gap: .35em; }
 .order-drop:has(svg[data-vat214]) { min-width: max-content; }
+/* #215 (Minh duyệt lô 214, K34B): số đo ghi TRONG túi / bình – con kéo chính cái túi / bình (thẻ trong suốt, không viền), hình to */
+.chip:has(svg[data-trong215]) { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }
+.chip-pic:has(svg[data-trong215]) { width: 4.6em; height: 4.6em; }
+@media (max-width: 520px) { .chip-pic:has(svg[data-trong215]) { width: 5.2em; height: 5.2em; } }
+.chip:has(svg[data-trong215]).sel, .chip:has(svg[data-trong215]):focus-visible { outline: 3px solid var(--c-yel); outline-offset: 2px; border-radius: .6em; }
+
+/* #215 D122a (Minh): thẻ trong ô không tràn – thẻ dài xuống dòng (tối đa 2 dòng), thu chữ do core.js vuaO đặt */
+.chip.vua-o, .l2-chip.vua-o { white-space: normal !important; line-height: 1.1; max-width: 100% !important; box-sizing: border-box; overflow-wrap: anywhere; text-align: center; }
