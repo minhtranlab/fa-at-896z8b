@@ -183,6 +183,9 @@
 .play-doc .doc-empty { display: none; }
 /* ô số: mỗi phần một dòng, chữ to */
 .play-doc .doc-line { display: flex; align-items: center; justify-content: center; gap: .4em; font-weight: 800; font-size: 1.3em; flex-wrap: wrap; }
+/* #218 K05C: ô trả lời A, B, C giãn xa nhau – chữ dính ô của nó, các cụm cách nhau rộng (đt vẫn một hàng nếu đủ chỗ) */
+.play-doc .doc-line.doc-gian { column-gap: clamp(26px, 7vw, 84px); row-gap: .35em; }
+.play-doc .doc-cum { display: inline-flex; align-items: center; gap: .25em; white-space: nowrap; }
 .play-doc .doc-cell { min-height: 1.75em; font-size: 1em; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }   /* #154 luật 13: ô không cao thêm khi điền số */
 /* bàn phím số MỘT hàng ngang dưới cùng (luật 3) */
 .stage .play-doc .doc-bottom .keypad { --key: clamp(40px, min(7vw, 8.2vh), 62px); grid-template-columns: repeat(10, var(--key)) var(--key); grid-template-rows: var(--key); gap: clamp(6px, 1vw, 12px); }
@@ -409,6 +412,10 @@
 .chip:has(svg[data-trong215]) { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }
 .chip-pic:has(svg[data-trong215]) { width: 4.6em; height: 4.6em; }
 @media (max-width: 520px) { .chip-pic:has(svg[data-trong215]) { width: 5.2em; height: 5.2em; } }
+/* #218 K34B: túi / bình có chữ trắng trên thân – cả bộ cùng cỡ; hình rộng hơn (chữ dài) thì thẻ rộng theo, cao giữ nguyên */
+.chip-pic:has(svg[data-v218]) { width: auto; height: 4.6em; }
+.chip-pic svg[data-v218] { height: 100%; width: auto; display: block; }
+@media (max-width: 520px) { .chip-pic:has(svg[data-v218]) { width: auto; height: 5.2em; } }
 .chip:has(svg[data-trong215]).sel, .chip:has(svg[data-trong215]):focus-visible { outline: 3px solid var(--c-yel); outline-offset: 2px; border-radius: .6em; }
 
 /* #215 D122a (Minh): thẻ trong ô không tràn – thẻ dài xuống dòng (tối đa 2 dòng), thu chữ do core.js vuaO đặt */

@@ -552,7 +552,12 @@
     }
     function pnlKn() {
       var p = el("div.td-pnl");
-      var rm = el("div.td-row"); [1, 2, 3, 4].forEach(function (m) { var b = el("button.td-chip", { type: "button", "aria-pressed": String(S.muc === m) }, "Mức " + m); b.addEventListener("click", function () { S.muc = m; S.mau = null; veTrai(); layMau(); }); rm.appendChild(b); });
+      /* #218 (Minh duyệt lô 215, K12C): khuôn có 5 mức → thêm chip "Mức 5" (máy chủ gửi soMuc theo kỹ năng / theo cách hỏi); cách hỏi đang chọn chỉ 4 mức → Mức 5 lùi về 4 */
+      var kk = knOf(S.kn) || {}, soMuc = Math.max(4, +kk.soMuc || 4), dsMuc = [];
+      if (S.cach) { var cc = (kk.cach || []).filter(function (x) { return x.id === S.cach; })[0]; if (cc) soMuc = Math.max(4, +cc.soMuc || 4); }
+      if (S.muc > soMuc) { S.muc = soMuc; S.mau = null; }
+      for (var mm = 1; mm <= soMuc; mm++) dsMuc.push(mm);
+      var rm = el("div.td-row"); dsMuc.forEach(function (m) { var b = el("button.td-chip", { type: "button", "aria-pressed": String(S.muc === m) }, "Mức " + m); b.addEventListener("click", function () { S.muc = m; S.mau = null; veTrai(); layMau(); }); rm.appendChild(b); });
       /* #174 (Minh 24/12 K16): MENU CON của khuôn đặt tính – chọn phép (kỹ năng gộp cộng, trừ) + số câu thêm một lần */
       var kMenu = (knOf(S.kn) || {}).menu, rp = null, rs = null;
       if (kMenu && kMenu.phep) { rp = el("div.td-row", el("span.td-muted", "Phép:")); [["", "Cả hai"]].concat(kMenu.phep.map(function (x) { return [x.id, x.ten]; })).forEach(function (x) { var b = el("button.td-chip", { type: "button", "aria-pressed": String((S.phep || "") === x[0]) }, x[1]); b.addEventListener("click", function () { S.phep = x[0]; S.mau = null; veTrai(); layMau(); }); rp.appendChild(b); }); }

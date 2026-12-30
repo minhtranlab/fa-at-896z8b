@@ -1159,6 +1159,21 @@
   function dongHo(K, quay) {
     {
       var P = K.play, m = quay ? (K.saved != null && K.saved !== "" ? (+K.saved || 0) : 0) : P.phut || 0, touched = quay && K.saved != null && K.saved !== "";
+      /* #218 (Minh duyệt lô 215, K35): (a) giờ ban đầu KHÁC giờ cần chỉ (play.phut0 / play.gio0 do bộ sinh chọn); (b) như đồng hồ THẬT – con chỉ quay
+         kim phút, kim giờ đi LIỀN theo: play.khop = "lop1" → kim giờ chỉ chạy trong khoảng của giờ cần chỉ (4 giờ 30: từ mốc 4 tới mốc 5; kim phút
+         quá vòng thì kim giờ quay lại mốc 4); play.khop = "tudo" (lớp trên) → kim giờ theo tự do (qua vòng là sang giờ khác).
+         tm = tổng số phút tính từ 0 giờ của giờ gio0 (tudo) / số phút 0–59 (lop1). Giá trị: số phút (như cũ); tudo mà kim giờ KHÔNG ở giờ cần chỉ → "X giờ Y phút" (chấm sai, cô đọc được).
+         Bản in (play.__in): kim giờ đứng đúng chỗ của giờ cần chỉ, không kim phút (con tự vẽ) – như #215. Đề cũ không có khop → như #215. */
+      var KHOP = quay && !P.__in && (P.khop === "lop1" || P.khop === "tudo") ? P.khop : "", G0 = (+P.gio0 || +P.gio || 12), tm = 0;
+      if (KHOP) {
+        var sv = K.saved != null && K.saved !== "" ? String(K.saved) : "", mg = /^(\d+) giờ (\d+) phút$/.exec(sv);
+        if (mg) tm = (((+mg[1] - G0) % 12 + 12) % 12) * 60 + (+mg[2]);
+        else if (sv !== "") tm = KHOP === "lop1" ? (+sv || 0) : (((+P.gio - G0) % 12 + 12) % 12) * 60 + (+sv || 0);
+        else tm = KHOP === "lop1" ? (+P.phut0 || 0) : (+P.phut0 || 0);
+        m = ((tm % 60) + 60) % 60;
+      }
+      function gioKim() { if (KHOP === "lop1") return ((+P.gio || 12) % 12) + m / 60; return (G0 % 12) + tm / 60; }   // vị trí kim giờ (đơn vị giờ)
+      function gioNay() { var h = Math.floor(G0 + tm / 60 + 1e-9) % 12; return h === 0 ? 12 : h; }
       var NS = "http://www.w3.org/2000/svg", card = el("div.l2-card.l2-dh"), box = el("div.l2-dh-box"); card.appendChild(box);
       /* #215 (K35 "1 giờ rưỡi" kim giờ đứng đúng số 1 – sai): số phút của giờ cần chỉ đọc từ lời đề (đã ghi rõ trong đề: "7 giờ rưỡi", "10 giờ 45 phút", "5 giờ.") */
       var phutDich = (function () { var t = String(K.q.prompt || ""), x;
@@ -1168,7 +1183,7 @@
         var s = '<svg viewBox="0 0 220 220" class="l2-dh-svg" role="img" aria-label="đồng hồ"><circle cx="110" cy="110" r="104" fill="#fff" stroke="#361D46" stroke-width="5"/>';
         for (var i = 0; i < 60; i++) { var a = pt(i * 6, 98), b = pt(i * 6, i % 5 ? 93 : 88); s += '<path d="M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1] + '" stroke="#361D46" stroke-width="' + (i % 5 ? 1.2 : 2.6) + '" stroke-linecap="round"/>'; }
         for (var n = 1; n <= 12; n++) { var p = pt(n * 30, 73); s += '<g class="l2-dh-num" data-n="' + n + '" style="cursor:pointer"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="15" fill="#fff" opacity="0"/><text x="' + p[0] + '" y="' + (+p[1] + 8) + '" text-anchor="middle" font-size="22" font-weight="900" fill="#361D46" font-family="Nunito,Arial,sans-serif">' + n + '</text></g>'; }
-        var h = (((P.gio || 0) % 12) + (quay && phutDich != null ? phutDich : m) / 60) * 30, hp = pt(h, 46), mp = pt(m * 6, 80);   /* #215: quay kim phút → kim giờ đứng sẵn ĐÚNG chỗ của giờ cần chỉ (1 giờ rưỡi: giữa 1 và 2), không nhảy theo kim phút; cả bản in */
+        var h = KHOP ? gioKim() * 30 : (((P.gio || 0) % 12) + (quay && phutDich != null ? phutDich : m) / 60) * 30, hp = pt(h, 46), mp = pt(m * 6, 80);   /* #215: quay kim phút → kim giờ đứng sẵn ĐÚNG chỗ của giờ cần chỉ (1 giờ rưỡi: giữa 1 và 2), không nhảy theo kim phút; cả bản in */
         s += '<path d="M110 110L' + hp[0] + ' ' + hp[1] + '" stroke="#361D46" stroke-width="9" stroke-linecap="round"/><path class="l2-dh-kim" d="M110 110L' + mp[0] + ' ' + mp[1] + '" stroke="#E5484D" stroke-width="5.5" stroke-linecap="round"/><circle cx="110" cy="110" r="7" fill="#361D46"/>';
         if (quay) { s += '<circle class="l2-dh-dau" cx="' + mp[0] + '" cy="' + mp[1] + '" r="13" fill="#E5484D" opacity=".18"/>'; }
         box.innerHTML = s + "</svg>";
@@ -1177,7 +1192,12 @@
           box.querySelectorAll(".l2-dh-num").forEach(function (g) { g.addEventListener("click", function (e) { e.stopPropagation(); set((+g.dataset.n * 5) % 60); }); });
         }
       }
-      function set(v) { m = ((v % 60) + 60) % 60; touched = true; draw(); K.changed(); }
+      function set(v) {
+        v = ((v % 60) + 60) % 60;
+        if (KHOP === "tudo") { var d = v - m; if (d > 30) d -= 60; if (d < -30) d += 60; tm += d; tm = ((tm % 720) + 720) % 720; }   // kim phút đi đường ngắn nhất; qua số 12 thì sang giờ kế / giờ trước
+        else if (KHOP === "lop1") tm = v;
+        m = v; touched = true; draw(); K.changed();
+      }
       function ang(e) { var svg = box.firstChild, r = svg.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2); return (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360; }
       var down = false;
       if (quay) {
@@ -1188,8 +1208,8 @@
       }
       draw(); K.host.appendChild(card); K.fit(card, { max: 1.5 });
       return quay ? {
-        reset: function (initial) { if (!initial) { m = 0; touched = false; draw(); K.changed(); } },
-        getValue: function () { return String(m); }, isComplete: function () { return touched; }
+        reset: function (initial) { if (!initial) { m = 0; if (KHOP) { tm = +P.phut0 || 0; m = tm % 60; } touched = false; draw(); K.changed(); } },
+        getValue: function () { if (KHOP === "tudo" && gioNay() !== ((+P.gio || 12) % 12 || 12)) return gioNay() + " giờ " + m + " phút"; return String(m); }, isComplete: function () { return touched; }
       } : {};
     }
   }
@@ -2267,13 +2287,26 @@
       K.on(window, "pointermove", function (e) { if (!pan || e.pointerId !== pan.id) return; var d = e.clientX - pan.x; if (Math.abs(d) > 6) pan.moved = true; if (pan.moved) vp.scrollLeft = pan.s - d / zz(vp); });
       K.on(window, "pointerup", function () { if (pan) setTimeout(function () { pan = null; }, 0); });
       wrap.addEventListener("click", function (e) { if ((pan && pan.moved) || e.target === dau || dau.contains(e.target)) return; var r = svg.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * H; if (y < Y - 1.6 || y > Y + 1.4) return; var v = vAt(e.clientX); if (v != null) dat(v, true); });
-      card.appendChild(top); card.appendChild(vp);
-      if (IN) card.classList.add("in202"); else vp.style.width = VIEW + "em";
+      /* #218 (Minh duyệt lô 215, K11-L3 "người dùng chuột, không có touchpad"): nút ◀ ▶ hai bên tia số – bấm là tia trượt nửa khung; tới đầu / cuối tia thì nút mờ */
+      var CHEV = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (d < 0 ? "M15 4 7 12l8 8" : "M9 4l8 8-8 8") + '" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
+      var hang = el("div.l3-t2-hang"), nutT = el("button.l3-t2-nut", { type: "button", "data-cuon": "-1", "aria-label": "cuộn tia số sang trái" }), nutP = el("button.l3-t2-nut", { type: "button", "data-cuon": "1", "aria-label": "cuộn tia số sang phải" });
+      nutT.innerHTML = CHEV(-1); nutP.innerHTML = CHEV(1);
+      function veNut() { var mx = vp.scrollWidth - vp.clientWidth; nutT.disabled = vp.scrollLeft <= 3; nutP.disabled = vp.scrollLeft >= mx - 3; }
+      function cuon(d) { var to = Math.max(0, Math.min(vp.scrollWidth - vp.clientWidth, vp.scrollLeft + d * vp.clientWidth * 0.5)); if (vp.scrollTo && !K.reduced) vp.scrollTo({ left: to, behavior: "smooth" }); else vp.scrollLeft = to; K.later ? K.later(veNut, 450) : setTimeout(veNut, 450); }
+      K.on(nutT, "click", function (e) { e.stopPropagation(); cuon(-1); }); K.on(nutP, "click", function (e) { e.stopPropagation(); cuon(1); });
+      vp.addEventListener("scroll", veNut, { passive: true });
+      hang.appendChild(nutT); hang.appendChild(vp); hang.appendChild(nutP);
+      card.appendChild(top); card.appendChild(IN ? vp : hang);
+      if (IN) card.classList.add("in202"); else { vp.style.width = VIEW + "em"; requestAnimationFrame(veNut); }
       veRo(); K.host.appendChild(card); K.fit(card, { max: 1.5, min: 0.4 });
-      return { reset: function (i) { if (!i) { veRo(); vp.scrollLeft = 0; } }, state: function () { return { at: at }; } };
+      return { reset: function (i) { if (!i) { veRo(); vp.scrollLeft = 0; veNut(); } }, state: function () { return { at: at, cuon: vp.scrollLeft }; } };
     }
   });
   Play.style("l3t202", px([
+    ".l3-t202 .l3-t2-hang{display:flex;align-items:center;gap:.35em}",
+    ".l3-t202 .l3-t2-nut{flex:none;width:2.3em;height:2.3em;margin-top:1.4em;border-radius:50%;border:3px solid #361D46;background:#FCB515;color:#361D46;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 3px 0 #361D46;touch-action:manipulation}",
+    ".l3-t202 .l3-t2-nut svg{width:1.25em;height:1.25em}.l3-t202 .l3-t2-nut:active{transform:translateY(2px);box-shadow:0 1px 0 #361D46}",
+    ".l3-t202 .l3-t2-nut:disabled{opacity:.35;cursor:default;box-shadow:none}",
     ".l3-t202{display:flex;flex-direction:column;align-items:flex-start;gap:.1em;padding:.5em .9em .6em}",
     ".l3-t202 .l3-t2-top{height:3.4em;width:100%;position:relative}",
     ".l3-t202 .l3-t2-ro{position:absolute;left:.5em;top:1.9em;width:3.6em;height:1.2em;border:3px solid #361D46;border-top:0;border-radius:0 0 1.3em 1.3em;background:#FFF4D6}",
@@ -2595,18 +2628,81 @@
         return { b: b, nuoc: nuoc };
       });
       function paint() { nodes.forEach(function (n, i) { n.nuoc.style.height = (muc[i] / BINH[i] * 100) + "%"; n.b.classList.toggle("chon", sel === i); }); }
+      /* #218 (Minh duyệt lô 215, K33B "chuyển động phải như thật"): mọi thao tác là một đoạn phim ngắn, xong mới nhận thao tác tiếp:
+         HỨNG: bình bay tới đặt lên đế dưới vòi → vòi chảy, nước DÂNG DẦN tới đầy → tắt vòi → bình bay về chỗ cũ.
+         RÓT: bình rót bay tới cạnh miệng bình nhận, DỐC NGHIÊNG (miệng chúc xuống miệng bình kia) → tia nước, mực bình rót GIẢM dần ĐỒNG THỜI mực bình nhận TĂNG dần → dựng lại → bay về.
+         ĐỔ: bình bay tới trên vườn rau, dốc nghiêng, nước chảy từ từ xuống vườn, mực giảm dần → dựng lại → bay về.
+         Số lít (giá trị chấm) đổi NGAY khi con ra lệnh (D108: chấm theo trạng thái cuối); hình chỉ chạy theo. Máy giảm chuyển động → đổi ngay, không phim. */
+      var dnGen = 0, dnBan = false, dnTia = el("span.l2-dn-rot");   // tia nước khi rót / đổ: nằm sẵn trong khung (ẩn) – không thêm / bớt nút lúc chạy (K.fit không tính lại cỡ giữa phim)
+      function dnCho(ms) { var g = dnGen; return new Promise(function (ok) { K.later(function () { if (g === dnGen) ok(); }, ms); }); }
+      function dnTat() {   // dừng mọi phim (↻ / mở lại): bình về chỗ, nước theo số lít
+        dnGen++; dnBan = false; card.removeAttribute("data-ban"); dnTia.classList.remove("on"); voi.classList.remove("mo");
+        nodes.forEach(function (n) { n.b.style.transition = n.b.style.transform = n.b.style.transformOrigin = n.b.style.zIndex = ""; n.b.classList.remove("bay"); n.nuoc.style.transition = n.nuoc.style.top = n.nuoc.style.bottom = ""; });
+      }
+      function dnTi() { var r = card.getBoundingClientRect(), s = r.width && card.offsetWidth ? r.width / card.offsetWidth : 1; return { r: r, s: s || 1, w: card.offsetWidth }; }   // tỉ lệ zoom của khung (K.fit) → toạ độ trong khung
+      function dnTd(T, n) { var a = n.getBoundingClientRect(); return { x: (a.left - T.r.left) / T.s, y: (a.top - T.r.top) / T.s, w: a.width / T.s, h: a.height / T.s }; }
+      function dnLit(i, v, ms) { var n = nodes[i].nuoc; n.style.transition = "height " + ms + "ms linear"; n.style.height = (v / BINH[i] * 100) + "%"; }
+      function dnMs(l) { return Math.max(900, Math.min(2400, 360 * l)); }   // nước chảy ~0,36 giây / lít
+      function phim(i, t, truoc, sau) {
+        var g = ++dnGen, n = nodes[i], b = n.b, T = dnTi(), B = dnTd(T, b), mi = dnTd(T, b.querySelector(".l2-dn-nap")), th = dnTd(T, b.querySelector(".l2-dn-than"));
+        var ox = mi.x - B.x + mi.w / 2, oy = mi.y - B.y, hB = th.y + th.h - mi.y;   // gốc quay = MIỆNG bình; hB = miệng → đáy
+        dnBan = true; card.setAttribute("data-ban", "1"); b.classList.add("bay"); b.style.zIndex = "6"; b.style.transformOrigin = ox + "px " + oy + "px";
+        var goc = 0;
+        function dat(x, y, ms) { b.style.transition = "transform " + ms + "ms cubic-bezier(.45,.05,.35,1)"; b.style.transform = "translate(" + (x - B.x - ox) + "px," + (y - B.y - oy) + "px) rotate(" + goc + "deg)"; return dnCho(ms + 30); }   // MIỆNG bình tới (x, y) trong khung
+        function nghieng(x, y, gc, ms) { goc = gc; b.style.transition = "transform " + ms + "ms ease-in-out"; b.style.transform = "translate(" + (x - B.x - ox) + "px," + (y - B.y - oy) + "px) rotate(" + goc + "deg)"; }
+        function tia(x, y1, y2) { dnTia.style.left = (x - 4) + "px"; dnTia.style.top = y1 + "px"; dnTia.style.height = Math.max(4, y2 - y1) + "px"; dnTia.classList.add("on"); }
+        function doc(x, y, huong, yDich, j) {   // miệng bình tới (x, y) → DỐC NGHIÊNG (huong +1: thân sang trái, miệng chúc sang phải) → nước chảy tới yDich → dựng lại
+          return dat(x, y, 700).then(function () {
+            nghieng(x, y, huong * 108, 560);
+            return dnCho(330).then(function () { n.nuoc.style.transition = "none"; n.nuoc.style.bottom = "auto"; n.nuoc.style.top = "0"; return dnCho(260); });   // bình chúc xuống: nước dồn về phía miệng
+          }).then(function () {
+            var ms = dnMs(Math.abs(truoc[i] - sau[i])); tia(x + huong * 3, y + 2, yDich); dnLit(i, sau[i], ms); if (j != null) dnLit(j, sau[j], ms);   // bình rót GIẢM, bình nhận TĂNG – cùng lúc
+            return dnCho(ms + 90);
+          }).then(function () {
+            dnTia.classList.remove("on"); nghieng(x, y, 0, 480);
+            return dnCho(250).then(function () { n.nuoc.style.transition = "none"; n.nuoc.style.top = ""; n.nuoc.style.bottom = ""; return dnCho(260); });
+          });
+        }
+        var p;
+        if (t === "voi") {   // đáy bình đứng trên đế dưới vòi → mở vòi, nước dâng dần tới đầy → tắt vòi
+          var C = dnTd(T, voi.querySelector(".l2-dn-cho"));
+          p = dat(C.x + C.w / 2, C.y - hB, 720).then(function () {
+            voi.classList.add("mo"); var ms = dnMs(sau[i] - truoc[i]); dnLit(i, sau[i], ms); return dnCho(ms + 150);
+          }).then(function () { voi.classList.remove("mo"); return dnCho(280); });
+        } else if (t === "vuon") {   // tới trên vườn rau, dốc nghiêng, nước chảy từ từ xuống luống rau
+          var V = dnTd(T, vuon.querySelector("svg")), hv = V.x + V.w / 2 > B.x + ox ? 1 : -1;
+          p = doc(V.x + V.w / 2 - hv * V.w * 0.12, V.y - 34, hv, V.y + V.h * 0.42, null);
+        } else {   // tới cạnh miệng bình nhận, dốc vào miệng bình kia
+          var j = +t.slice(1), Bj = dnTd(T, nodes[j].b), mj = dnTd(T, nodes[j].b.querySelector(".l2-dn-nap")), hj = Bj.x > B.x ? 1 : -1;
+          var cho = hj > 0 ? mj.x : T.w - (mj.x + mj.w);   // chỗ trống phía thân bình nghiêng
+          if (cho < hB * 0.95) hj = -hj;   // không đủ chỗ → dốc từ phía bên kia
+          nodes[j].b.style.zIndex = "5";
+          p = doc(mj.x + mj.w / 2 - hj * 7, mj.y - 30, hj, mj.y + mj.h, j).then(function () { nodes[j].b.style.zIndex = ""; });
+        }
+        p.then(function () {   // bay về chỗ cũ
+          b.style.transition = "transform 700ms cubic-bezier(.45,.05,.35,1)"; b.style.transform = "translate(0px,0px) rotate(0deg)";
+          return dnCho(730);
+        }).then(function () { b.style.transition = b.style.transform = b.style.transformOrigin = b.style.zIndex = ""; b.classList.remove("bay"); nodes.forEach(function (x) { x.nuoc.style.transition = ""; }); dnBan = false; card.removeAttribute("data-ban"); paint(); });
+      }
       function lam(i, t) {   // bình i → đích t
-        if (t === "voi") { muc[i] = BINH[i]; voi.classList.remove("chay"); void voi.offsetWidth; voi.classList.add("chay"); K.later(function () { voi.classList.remove("chay"); }, 900); }
+        if (dnBan) return;
+        var truoc = muc.slice();
+        if (t === "voi") muc[i] = BINH[i];
         else if (t === "vuon") muc[i] = 0;
         else { var j = +t.slice(1); if (j === i) return; var r = Math.min(muc[i], BINH[j] - muc[j]); muc[i] -= r; muc[j] += r; cuoi = j; }
         if (t === "voi" || t === "vuon") cuoi = i;
-        sel = null; paint(); if (ROT) { rot = true; K.changed(); }
+        sel = null; nodes.forEach(function (n) { n.b.classList.remove("chon"); });
+        if (ROT) { rot = true; K.changed(); }
+        var dongY = truoc.every(function (v, k) { return v === muc[k]; });
+        if (dongY) { paint(); var rb = nodes[i].b; rb.classList.remove("rung"); void rb.offsetWidth; rb.classList.add("rung"); return; }   // không đổi gì (bình đã đầy / đã rỗng / bình nhận đầy) → bình rung nhẹ
+        if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { paint(); return; }
+        phim(i, t, truoc, muc.slice());
       }
       function dich(x, y) { var n = document.elementFromPoint(x, y); n = n && n.closest ? n.closest("[data-dn]") : null; return n && card.contains(n) ? n.dataset.dn : null; }
       nodes.forEach(function (n, i) {
         n.b.style.touchAction = "none";
         K.on(n.b, "pointerdown", function (e) {
-          if (e.button > 0) return; e.preventDefault();
+          if (e.button > 0) return; e.preventDefault(); if (dnBan) return;   // #218: đang chạy phim → chờ xong
           var x0 = e.clientX, y0 = e.clientY, id = e.pointerId, ghost = null;
           function mv(ev) {
             if (ev.pointerId !== id) return;
@@ -2622,16 +2718,16 @@
           window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
         });
       });
-      K.on(voi, "click", function () { if (sel !== null) lam(sel, "voi"); });
+      K.on(voi, "click", function () { if (sel !== null && !dnBan) lam(sel, "voi"); });
       K.on(vuon, "click", function () { if (sel !== null) lam(sel, "vuon"); });
-      card.appendChild(voi); card.appendChild(hang); card.appendChild(vuon); paint();
+      card.appendChild(voi); card.appendChild(hang); card.appendChild(vuon); card.appendChild(dnTia); paint();
       K.host.appendChild(card); K.fit(card, { max: ROT ? 2.6 : 1.8, min: 0.4 });
       if (ROT) {
         var sv = K.saved != null && K.saved !== "" && !isNaN(+K.saved) ? +K.saved : null;
         if (sv != null) { var bi = BINH.findIndex(function (c) { return c >= sv; }); if (bi >= 0) { muc[bi] = sv; cuoi = bi; rot = true; paint(); } }   // mở lại câu: dựng lại bình có số lít đã lấy
         if (K.goiY) K.goiY(nodes.map(function (n) { return n.b; }));   // L1: bình rung nhẹ tới cú chạm đầu
         return {
-          reset: function (init) { if (init) return; muc = muc.map(function () { return 0; }); sel = null; rot = false; paint(); K.changed(); },
+          reset: function (init) { if (init) return; dnTat(); muc = muc.map(function () { return 0; }); sel = null; rot = false; paint(); K.changed(); },
           getValue: function () { if (!rot) return ""; return String(muc.indexOf(+P.dich) >= 0 ? +P.dich : muc[cuoi]); },
           isComplete: function () { return rot; },
           state: function () { return { muc: muc.slice(), sel: sel }; }
@@ -2653,7 +2749,7 @@
       function doi(a, b) { var x = ord[a]; ord[a] = ord[b]; ord[b] = x; chon = null; cham = true; ve(); pop(K, rows[b]); K.changed(); }
       K.ans.appendChild(list); ve();
       return {
-        reset: function (init) { if (init) return; muc = muc.map(function () { return 0; }); sel = null; paint(); },
+        reset: function (init) { if (init) return; dnTat(); muc = muc.map(function () { return 0; }); sel = null; paint(); },
         getValue: function () { return ord.slice(); },
         isComplete: function () { return cham; }
       };
@@ -2674,7 +2770,12 @@
     ".play-doc .l2-card.l2-ktd{position:relative;padding:0;box-sizing:content-box;background:#fff;max-width:none;flex:none}.l2-ktd-v{position:absolute;display:flex;touch-action:none;cursor:grab}.play-doc .l2-ktd-v>.l2-ico{width:100%;height:100%}",
     ".l2-ktd-v.keo{cursor:grabbing;filter:drop-shadow(0 4px 4px rgba(54,29,70,.35));z-index:5}",
     ".l2-dau-vat{display:flex;align-items:center;gap:.5em}.l2-dau-ico{display:inline-flex;width:2.8em;height:2.8em;flex:none}.l2-dau-ico svg{width:100%;height:100%}",
-    ".l2-dn{display:flex;align-items:flex-end;gap:1em;padding:.6em 1em .5em}",
+    ".l2-dn{display:flex;align-items:flex-end;gap:1em;padding:.6em 1em .5em;position:relative}",
+    /* #218 K33B: vòi mở (tia chảy suốt lúc hứng) · bình đang bay (trên mọi thứ, có bóng) · tia nước rót / đổ · bình rung khi không đổi gì */
+    ".l2-dn-voi.mo .l2-dn-tia{opacity:1;transform:scaleY(1);transition:transform .25s ease-out;animation:none}",
+    ".l2-dn-binh.bay .l2-dn-cap{opacity:0;transition:opacity .2s}.l2-dn-binh.bay{position:relative;filter:drop-shadow(0 6px 5px rgba(54,29,70,.28));cursor:default}.l2-dn[data-ban] .l2-dn-binh,.l2-dn[data-ban] .l2-dn-voi,.l2-dn[data-ban] .l2-dn-vuon{cursor:default}",
+    ".l2-dn-rot{position:absolute;z-index:4;width:8px;border-radius:4px;background:linear-gradient(90deg,#6FB6E8,#BFE2F8 60%,#8CC8F0);opacity:0;transform-origin:top;transform:scaleY(0);transition:transform .3s ease-out,opacity .15s;pointer-events:none}",
+    ".l2-dn-rot.on{opacity:1;transform:scaleY(1)}.l2-dn-binh.rung{animation:l2rung .35s}",
     ".l2-dn-voi,.l2-dn-vuon{display:flex;flex-direction:column;align-items:center;border:3px dashed transparent;border-radius:.8em;background:none;padding:.2em;cursor:pointer;font:inherit;color:#361D46}",
     ".l2-dn-voi svg{width:3.4em;height:3.4em}.l2-dn-vuon svg{width:4.6em;height:3.4em}.l2-dn-ten{font-size:.62em;font-weight:900}",
     ".l2-dn-voi.cao{justify-content:flex-start;padding-top:0}.l2-dn-voi.cao svg.l2-dn-voisvg{width:5em;height:2.86em;flex:none}",

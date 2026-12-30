@@ -11,7 +11,7 @@
       for (var i = 0; i < n; i++) {
         var drop = el("span.drop.order-drop", { "aria-label": "Chỗ đặt thẻ " + (i + 1) });
         var cell = el("div.order-cell", drop, el("span.order-num", String(i + 1)));
-        if (i > 0) row.appendChild(el("span.order-arrow", "→"));
+        if (i > 0 && !q.khongMuiTen) row.appendChild(el("span.order-arrow", "→"));   // #218 K34B: câu đã nói rõ thứ tự → không mũi tên
         row.appendChild(cell);
         slots.push({ id: "p" + (i + 1), node: drop, capacity: 1 });
         if (Array.isArray(saved) && saved[i]) value["p" + (i + 1)] = [saved[i]];

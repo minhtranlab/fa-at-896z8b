@@ -706,7 +706,9 @@
         bl.forEach(function (b) {
           var line = b.dong != null ? dongOf[b.dong] : null;
           if (!line) { line = el("div.doc-line"); K.ans.appendChild(line); if (b.dong != null) dongOf[b.dong] = line; }
-          if (b.before) line.appendChild(el("span.doc-txt", b.before)); line.appendChild(D.cell(b.id, b.width || 3, b.cls)); if (b.label) line.appendChild(el("span.doc-txt", b.label));
+          /* #218 (Minh duyệt lô 215, K05C "ô của A sát chữ B"): b.gian → mỗi "chữ + ô" là một cụm, các cụm cách xa nhau (mọi cỡ màn) */
+          var cum = line; if (b.gian) { line.classList.add("doc-gian"); cum = el("span.doc-cum"); line.appendChild(cum); }
+          if (b.before) cum.appendChild(el("span.doc-txt", b.before)); cum.appendChild(D.cell(b.id, b.width || 3, b.cls)); if (b.label) cum.appendChild(el("span.doc-txt", b.label));
         });
         inst = { getValue: function () { if (q.type === "number") return D.value(bl[0].id); var o = {}; bl.forEach(function (b) { o[b.id] = D.value(b.id); }); return o; },
           isComplete: function () { return bl.every(function (b) { return D.value(b.id) !== ""; }); } };

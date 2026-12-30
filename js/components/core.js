@@ -74,7 +74,8 @@
       if (c.closest(".l2-ls-o")) return;   // ô lập số: chữ số cỡ riêng
       c.classList.remove("vua-o"); c.style.fontSize = "";
       var sw = slot.clientWidth, sh = slot.clientHeight; if (!sw) return;
-      function tran() { var a = slot.getBoundingClientRect(), b = c.getBoundingClientRect(); return b.width > a.width - 2 || c.scrollWidth > c.clientWidth + 1 || b.left < a.left - 1 || b.right > a.right + 1; }
+      /* #218 (K34B "cỡ chữ không đều"): đo bằng cỡ BỐ CỤC (offsetWidth), không dùng getBoundingClientRect – thẻ vừa đặt còn đang bay (transform) bị đo là tràn → thu nhỏ oan */
+      function tran() { var cs = getComputedStyle(slot), wO = slot.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0); return c.offsetWidth > wO + 1 || c.scrollWidth > c.clientWidth + 1; }
       if (!tran()) return;
       c.classList.add("vua-o");
       var fs = parseFloat(getComputedStyle(c).fontSize) || 16, f = 1;
