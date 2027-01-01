@@ -559,5 +559,5 @@
       el("button.gb.big", { type: "button", on: { click: function () { overview(X).then(function (ov) { var c = ov.classes.filter(function (x) { return x.id === cid; })[0]; if (c) classForm(X, c); }, function (e) { UI.toast(msg(e), "warn"); }); } } }, X.ic("pen"), "Sửa lớp")];
   }
 
-  window.QuanLy = { home: home, homeButtons: homeButtons, classPanel: classPanel, classButtons: classButtons, drop: drop, isBoss: function (u) { return !!u && (u.role === "admin" || u.role === "supervisor"); } };
+  window.QuanLy = { truoc: function (X) { overview(X).then(null, function () {}); } /* #216 (6c): hỏi tổng quan SONG SONG với danh sách lớp (trước: nối tiếp) */, home: home, homeButtons: homeButtons, classPanel: classPanel, classButtons: classButtons, drop: drop, isBoss: function (u) { return !!u && (u.role === "admin" || u.role === "supervisor"); } };
 })();

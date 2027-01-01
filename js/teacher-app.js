@@ -40,6 +40,7 @@
   "use strict";
   var el = UI.el, app = document.getElementById("app"), LS = window.localStorage;
   var G = { token: null, user: null };
+  if (window.NhatKy) NhatKy.dat(function () { return G.token; });   /* #216 D123: nhật ký hoạt động gửi theo phiên đang dùng */
   var timers = [], keyOff = [];
   var ROLE_TAG = { teacher: ["Giáo viên", ""], supervisor: ["Giáo viên phụ trách", "thay"], admin: ["Admin", "adm"] };
   var APP_NAME = APP_CONFIG.appName || "Trạm Kiểm Tra Không Gian";
@@ -350,6 +351,8 @@
      Chỗ lưu chưa có bản 4 (store-mock 3.x) → giữ phiên riêng "apptest.gv" như cũ. */
   var V4 = typeof Store.savedLogin === "function";
   function logout() {
+    if (window.NhatKy && G.token) { try { NhatKy.ghi("dang_xuat"); NhatKy.chotGio(); NhatKy.guiNgay(); } catch (e) {} }   /* #216 D123 */
+    try { Object.keys(LS).forEach(function (k) { if (k.indexOf("apptest.home.cls.") === 0) LS.removeItem(k); }); } catch (e) {}   /* #216: danh sách lớp nhớ */
     var t = G.token; LS.removeItem("apptest.gv"); G.token = null; G.user = null; C = {};
     try { if (window.GiaoAn && typeof GiaoAn.xoaKho === "function") GiaoAn.xoaKho(); } catch (e) {}   // #193: đăng xuất → xoá giáo án đã lưu trên máy
     if (V4) { try { if (typeof Store.logout === "function") Store.logout(t); else Store.forgetLogin(); } catch (e) {} }
@@ -412,15 +415,23 @@
     var body = el("div", el("p.loading", "Đang tải…")), chips = el("div.chips");
     var sel = QL ? "" : LS.getItem("apptest.gv.teacher") || "";
     page("t-home", [header(), el("main.wrap", el("div.titlerow", el("h1", boss ? "Tất cả các lớp" : "Lớp của tôi"), QL ? [el("div.sp"), QL.homeButtons(X)] : null), boss && !QL ? chips : null, body)]);
+    /* #216 (6c): nhớ danh sách lớp lần trước trên máy (tên lớp, sĩ số – không có bài làm) → trang chủ hiện NGAY, rồi làm mới từ máy chủ.
+       Bản nhớ không vẽ dải "Phòng đang mở" (có thể đã cũ). Đăng xuất → xoá. */
+    var HK = "apptest.home.cls." + ((G.user && G.user.id) || "") + "." + sel, veNho = false;
+    function nhoLop(list) { try { LS.setItem(HK, JSON.stringify(list.map(function (c) { return { id: c.id, name: c.name, grade: c.grade, nStudents: c.nStudents, teacherName: c.teacherName }; }))); } catch (e) {} }
+    if (!QL) { try { var sn = JSON.parse(LS.getItem(HK) || "null"); if (sn && sn.length) { veNho = true; flat(sn, true); } } catch (e) {} }
     function paint() {
+      if (QL && QL.truoc) QL.truoc(X);
       myClasses(sel).then(function (list) {
+        nhoLop(list);
         if (QL) return QL.home(X, body, list).then(function () { list.forEach(function (c) { testsFor(c.id).catch(function () {}); }); },
           function (e) { if (UI.errCode(e) === "BAD_TOKEN") throw e; flat(list); });   // máy chủ chưa 4.3 → bảng cũ
         flat(list);
-      }).then(null, onFail(body));
+      }).then(null, veNho ? function (e) { if (UI.errCode(e) === "BAD_TOKEN") return logout(); toastErr(e); } : onFail(body));
     }
-    function flat(list) {
+    function flat(list, nho) {
         UI.clear(body);
+        if (nho) body.setAttribute("data-nho", "1"); else body.removeAttribute("data-nho");
         list.filter(function (c) { return c.openRoom; }).forEach(function (c) { body.appendChild(rejoinBand(c)); });
         var g = el("div.ctiles");   // #62 (M26): ô lớp – bấm ô là vào lớp (bỏ nút "Mở lớp")
         list.forEach(function (c) { g.appendChild(classTile(c, boss)); });
@@ -784,10 +795,10 @@
       var choose = el("button.gb.primary.big", { type: "button", on: { click: function () {
         choose.disabled = true; choose.textContent = "Đang mở phòng…";
         api("openRoom", { classId: cid, testId: cur, minutes: minutes }).then(function (res) {
-          drop("cls:"); drop("rooms:" + cid); go("#/phong/" + res.roomCode);
+          drop("cls:"); drop("rooms:" + cid); if (window.NhatKy) NhatKy.ghi("mo_phong", { lop: cid, de: cur, phong: res.roomCode, phut: minutes }); go("#/phong/" + res.roomCode);
         }, function (e) {
           if (UI.errCode(e) === "ROOM_OPEN" && e.detail && e.detail.code) { UI.toast("Lớp đang có phòng mở – vào lại phòng đó.", "warn"); return go("#/phong/" + e.detail.code); }
-          choose.disabled = false; choose.textContent = "Host"; toastErr(e);
+          choose.disabled = false; choose.textContent = "Host"; UI.bao({ loai: "loi", tieuDe: "Chưa mở được phòng", chu: errText(e) === UI.errText(e) ? UI.loiLuu(e) : errText(e), nut: [{ ten: "Làm lại", chinh: true, fn: function () { choose.click(); } }] });   /* #216 */
         });
       } } }, "Host", ic("chev"));
       function pick(id) {
@@ -1527,7 +1538,8 @@
           UI.clear(result); result.appendChild(el("div.sentok", el("div", el("b", "Đã giao cho " + (names.length === kids.length && kids.length > 3 ? "cả lớp (" + names.length + " bạn)" : names.join(", "))),
             el("p.mut", (isFinite(due) ? "Hạn bắt đầu làm " + ddmm(due) + " · " + hhmm(due) + " · " : "") + minutes + " phút")), el("a.gb", { href: "#/nha/" + res.code }, "Xem kết quả")));
           make.disabled = false;
-        }, function (e) { make.disabled = false; toastErr(e); });
+          if (window.NhatKy) NhatKy.ghi("giao_bai", { lop: cid, de: cur, soHs: ids.length, phut: minutes, ma: res.code });   /* #216 D123 */
+        }, function (e) { make.disabled = false; UI.bao({ loai: "loi", tieuDe: "Chưa giao được bài", chu: errText(e) === UI.errText(e) ? UI.loiLuu(e) : errText(e), nut: [{ ten: "Làm lại", chinh: true, fn: function () { make.click(); } }] }); });   /* #216 */
       } } }, "Giao bài");
       UI.clear(box);
       box.appendChild(el("div.form2",
@@ -1892,8 +1904,34 @@
 
   /* ---------- điều hướng ---------- */
   /* #49 (D55): đồ dùng chung cho js/quan-ly.js (admin + thầy phụ trách) */
-  var X = { ic: ic, sheet: sheet, api: apiRaw /* #61: quan-ly.js tự giữ promise trong bộ nhớ của nó → không chặn */, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
+  /* #216 D123: việc quản lý (lưu / xoá / khoá lớp, thầy cô, học sinh) thành công → nhật ký "quan_ly" (không ghi mật khẩu, tên học sinh) */
+  function apiQl(name, p) {
+    var r = apiRaw.apply(null, arguments);
+    if (window.NhatKy && /^(save|delete|set|reset|move|import)/i.test(String(name))) Promise.resolve(r).then(function () {
+      var o = p && typeof p === "object" ? p : {}, ct = { ham: name };
+      if (o.id) ct.id = String(o.id).slice(0, 40); if (o.classId) ct.lop = o.classId; if (o.locked != null) ct.khoa = !!o.locked;
+      if (Array.isArray(o.students)) ct.soHs = o.students.length;
+      NhatKy.ghi("quan_ly", ct);
+    }, function () {});
+    return r;
+  }
+  var X = { ic: ic, sheet: sheet, api: apiQl /* #61: quan-ly.js tự giữ promise trong bộ nhớ của nó → không chặn */, drop: drop, route: function () { route(); }, roomsOf: function (c) { return roomsOf(c); }, rejoinBand: rejoinBand,
     shortTitle: shortTitle, ddmm: ddmm, avatar: avatar, classTile: classTile /* #62: ô lớp */ };
+  /* #216 (D123): nhật ký – xem kết quả / báo cáo / lớp / giáo án / quản lý (mỗi trang ghi 1 lần mỗi lượt mở) */
+  var NK_LAST = "";
+  function nkTrang(p) {
+    if (!window.NhatKy) return;
+    var k = p.join("/"); if (k === NK_LAST) return; NK_LAST = k;
+    var v = null, ct = {};
+    if (p[0] === "lop" && p[1]) { v = "xem_lop"; ct.lop = p[1]; if (p[2]) ct.muc = p[2]; }
+    else if ((p[0] === "bai" || p[0] === "nha" || p[0] === "chua" || p[0] === "tongket") && p[1]) { v = "xem_ket_qua"; ct.phong = p[1]; ct.loai = p[0]; if (p[2]) ct.hs = p[2]; }
+    else if (p[0] === "ban" && p[1]) { v = "xem_ket_qua"; ct.loai = "ho-so"; ct.lop = p[1]; ct.hs = p[2] || ""; }
+    else if (p[0] === "bao-cao" && p[1]) { v = "xem_bao_cao"; ct.phong = p[1]; ct.hs = p[2] || ""; }
+    else if (p[0] === "phong" && p[1]) { v = "xem_trang"; ct.trang = "phong"; ct.phong = p[1]; }
+    else if (p[0] === "giao-an" || p[0] === "de-cua-toi" || p[0] === "de-gv") { v = "xem_trang"; ct.trang = p[0]; }
+    else if (p[0] === "quan-ly" || p[0] === "ql") { v = "quan_ly"; ct.trang = p.join("/"); }
+    if (v) NhatKy.ghi(v, ct);
+  }
   function route() {
     if (LEAVE && location.hash !== LASTH && !LEAVE()) { history.replaceState(null, "", LASTH || "#/"); return; }   // #88: nhận xét chưa lưu → hỏi trước khi rời
     LEAVE = null; LASTH = location.hash;
@@ -1904,6 +1942,7 @@
     if (qi >= 0) h = h.slice(0, qi);
     var p = h.split("/").filter(Boolean).map(decodeURIComponent);
     window.scrollTo(0, 0);
+    nkTrang(p);   /* #216 D123 */
     if (p[0] === "lop" && p[1] && (p[2] === "de" || p[2] === "nha") && qs.get("de")) drop("tests:");   // #208: đề vừa lưu ở màn soạn đề → tải lại danh sách đề
     if (p[0] === "lop" && p[1] && p[2] === "de") return showChoose(p[1], qs);
     if (p[0] === "lop" && p[1] && p[2] === "nha") return showHomework(p[1], qs);

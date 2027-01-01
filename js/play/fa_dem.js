@@ -8,9 +8,48 @@
   var DIA = { 1: [[0, 0]], 2: [[-30, 2], [30, 2]], 3: [[-38, 10], [0, -14], [38, 10]], 4: [[-58, 6], [-20, -8], [20, 10], [58, -4]], 5: [[-58, 4], [-30, -20], [0, 12], [30, -20], [58, 4]] };
   /* màn rộng: cảnh trải hết bề ngang, bàn phím xuống dưới → vật to, dễ chạm; điện thoại dọc: cảnh hẹp hơn */
   function doc() { return !!(window.matchMedia && matchMedia("(orientation: portrait) and (max-width: 700px)").matches); }
+  /* #219 (Minh 30/12, khuôn K01 Mức 5): ĐẾM CHỚP NHOÁNG. play: {khung:"nap", mo:2, giay:2.5, nhom:[{vat, n}], roi:[[x,y]…] (−1..1 trong đĩa)}
+     Đĩa có nắp (vung) đậy. Chạm nắp → nắp nhấc lên ~2,5 s rồi đậy lại; mở được tối đa `mo` lần (lần cuối xong nắp mờ, không mở nữa).
+     Đồ vật xếp lộn xộn (bộ sinh). Không chạm đánh dấu vật (để đếm nhanh bằng mắt). Bản in (__in): không có nắp – như đếm thường. */
+  function napDia(K, P, o) {
+    var svg = K.svg, el = K.el, W = K.W, H = K.H, IN = !!P.__in, MO = Math.max(1, +P.mo || 2), GIAY = Math.max(1, +P.giay || 2.5), V = [];
+    var cx = W / 2, cy = 238, rx = 236, ry = 104;
+    el("rect", { x: 0, y: 0, width: W, height: H, fill: "--p-paper", "data-bg": 1 }, svg);
+    el("rect", { x: 0, y: 214, width: W, height: H - 214, fill: "#F3DDBB", "data-bg": 1 }, svg);
+    el("rect", { x: 0, y: 214, width: W, height: 8, fill: "#DDBE8E", "data-bg": 1 }, svg);
+    el("ellipse", { cx: cx, cy: cy + 10, rx: rx, ry: ry, fill: "#C9B79A" }, svg);
+    el("ellipse", { cx: cx, cy: cy, rx: rx, ry: ry, fill: "#fff", stroke: "#B9B2D6", "stroke-width": 4, "class": "fd-dia" }, svg);
+    el("ellipse", { cx: cx, cy: cy, rx: rx - 26, ry: ry - 20, fill: "#F6F4FC", stroke: "#DCD8F0", "stroke-width": 3 }, svg);
+    var roi = P.roi || [];
+    for (var i = 0; i < o.n; i++) { var p = roi[i] || [((i % 5) - 2) * 0.4, i < 5 ? -0.3 : 0.3];
+      var g = el("g", { transform: "translate(" + (cx + p[0] * 200).toFixed(1) + " " + (cy - 4 + p[1] * 86).toFixed(1) + ")", "class": "fd-vat" }, svg);
+      V.push({ g: g, art: FAVat.ve(K, g, o.vat, { s: 0.62 }) }); }
+    if (IN) return { reset: function () {}, state: function () { return { vat: V.length, nap: false }; } };
+    /* nắp: vòm bạc + núm, phủ kín đĩa */
+    var nap = el("g", { "data-ov": "nap", "class": "fd-nap" }, svg), ni = el("g", {}, nap);
+    el("path", { d: "M" + (cx - rx - 10) + " " + (cy + 8) + " C" + (cx - rx + 4) + " " + (cy - 196) + " " + (cx + rx - 4) + " " + (cy - 196) + " " + (cx + rx + 10) + " " + (cy + 8) + " A" + (rx + 10) + " " + (ry + 6) + " 0 0 1 " + (cx - rx - 10) + " " + (cy + 8) + "Z", fill: "#C7D3E3", stroke: "#6C7E99", "stroke-width": 5, "stroke-linejoin": "round" }, ni);
+    el("path", { d: "M" + (cx - 150) + " " + (cy - 80) + " Q" + (cx - 90) + " " + (cy - 128) + " " + (cx - 10) + " " + (cy - 136), fill: "none", stroke: "#EEF3FA", "stroke-width": 10, "stroke-linecap": "round" }, ni);
+    var num = el("ellipse", { cx: cx, cy: cy - 150, rx: 30, ry: 15, fill: "#FCB515", stroke: "#B97A00", "stroke-width": 4 }, ni);
+    el("rect", { x: cx - rx - 12, y: cy - 190, width: 2 * rx + 24, height: 310, fill: "transparent", "class": "pl-hit" }, ni);
+    var daMo = 0, dang = false, t0 = 0, y = 0;
+    K.on(nap, "pointerdown", function (e) { if (e.button > 0) return; e.preventDefault(); if (dang || daMo >= MO) return; daMo++; dang = true; t0 = 0; });
+    K.frame(function (dt) {
+      if (!dang) return; t0 += dt;
+      var len = 350, giu = GIAY * 1000, tg = t0 < len ? t0 / len : t0 < len + giu ? 1 : Math.max(0, 1 - (t0 - len - giu) / len);
+      if (K.reduced) tg = t0 < len + giu ? 1 : 0;
+      y = -300 * tg; nap.setAttribute("transform", "translate(0 " + y.toFixed(1) + ")");
+      if (t0 >= 2 * len + giu) { dang = false; nap.setAttribute("transform", ""); if (daMo >= MO) { num.setAttribute("fill", "#C9C9C9"); num.setAttribute("stroke", "#8A8A8A"); ni.setAttribute("opacity", 0.92); } }
+    });
+    K.cue([ni]);
+    return {
+      reset: function () {},   /* ↻ không mở thêm lượt (đếm chớp nhoáng) */
+      played: function () { V.forEach(function (v, i) { setTimeout(function () { K.pop(v.art); }, i * 70); }); },
+      state: function () { return { vat: V.length, daMo: daMo, dang: dang }; }
+    };
+  }
   Play.register("fa_dem", {
     /* #180 (RA-HOC-SINH-179 #18): điện thoại dọc, khung "dia": các đĩa XẾP CHỒNG (mỗi đĩa một hàng), vật to và thưa hơn → vùng chạm mỗi vật ≥ 40 px (trước 27 px) */
-    size: function (q) { var P = q.play || {}; return P.khung === "co" ? (doc() ? { W: 640, H: 360 } : { W: 900, H: 320 }) : doc() ? { W: 360, H: 40 + (P.nhom || [1]).length * 190 } : { W: 600, H: 330 }; },
+    size: function (q) { var P = q.play || {}; if (P.khung === "nap") return { W: 600, H: 380 }; return P.khung === "co" ? (doc() ? { W: 640, H: 360 } : { W: 900, H: 320 }) : doc() ? { W: 360, H: 40 + (P.nhom || [1]).length * 190 } : { W: 600, H: 330 }; },
     build: function (K) {
       var P = K.play, svg = K.svg, el = K.el, W = K.W, H = K.H, V = [], nh = P.nhom || [];
       if (!nh.length || !window.FAVat) throw new Error("fa_dem: thiếu nhom");
@@ -21,6 +60,7 @@
         K.drag(g, { tap: function () { o.on = !o.on; o.dot.setAttribute("opacity", o.on ? 1 : 0); if (o.on) K.pop(o.dot); } });
         V.push(o);
       }
+      if (P.khung === "nap") return napDia(K, P, nh[0]);   /* #219: Mức 5 đếm chớp nhoáng – đĩa có nắp */
       if (P.khung === "co") {
         K.style("fa_dem", ".fd-vat{cursor:pointer}");
         el("rect", { x: 0, y: 0, width: W, height: H, fill: "#DFF3FD", "data-bg": 1 }, svg);

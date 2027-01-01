@@ -2172,7 +2172,7 @@
       var HH = 9;   // em, cố định
       if (P.don_vi) card.appendChild(el("div.l3-cot-dv", P.don_vi));
       plot.style.height = HH + "em";
-      var nhan = P.nhan_moi || (MAX / B > 10 ? 2 : 1);   // số ghi trên trục mỗi `nhan` vạch · #187 (duyệt 26/12 K39-L3 "các số trên trục đứng dính nhau"): hơn 10 vạch → ghi số cách một vạch
+      var nhan = P.nhan_moi || (MAX / B > 10 || (P.__in && MAX / B >= 10) ? 2 : 1);   /* #216: bản in (PDF / In) ≥ 10 vạch → ghi số cách một vạch (chữ số in to hơn, không chồng nhau); vạch kẻ vẫn đủ */   // số ghi trên trục mỗi `nhan` vạch · #187 (duyệt 26/12 K39-L3 "các số trên trục đứng dính nhau"): hơn 10 vạch → ghi số cách một vạch
       for (i = 0; i <= MAX; i += B) {
         var ln = el("div.l3-cot-ln"); ln.style.bottom = (i / MAX * HH) + "em"; plot.appendChild(ln);
         if ((i / B) % nhan === 0) { var nb = el("div.l3-cot-so", String(i)), nw = el("div.l3-cot-sow"); nw.style.cssText = "position:absolute;left:0;width:0;height:0;bottom:" + (i / MAX * HH) + "em"; nb.style.bottom = "0"; nw.appendChild(nb); plot.appendChild(nw); /* #198: khung 0 px đặt chỗ theo em của KHUNG (như vạch) – số đúng vạch dù cỡ số đổi */ }   /* #187 (rà lỗi lặp K38 → K39): số trục có font-size .75em → em của số nhỏ hơn em vạch; chia .75 để số đứng ĐÚNG vạch (trước số 10 nằm ở vạch ~7,5) */

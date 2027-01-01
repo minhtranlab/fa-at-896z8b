@@ -32,6 +32,8 @@
   function dai(items) { return (items || []).some(function (i) { return String(i.text || "").length > 12; }); }
   function traLoi(q, coHinh, h) {
     var P = q.play || {}, t = q.type, e_ = h.e_, O = h.O;
+    /* #219: tam giác tổng (viết số vào vòng tròn trống trên hình), robot (viết mũi tên vào hàng ô vẽ sẵn), tangram (ghi số mảnh / tô màu trên hình) – không cần ô trả lời riêng */
+    if (P.kind === "tam_giac_tong" || P.kind === "robot_lenh" || P.kind === "tangram") return "";
     /* K05B (truc_so_the có "tags", không nhãn ô): giấy → nối thẻ với vạch, không cần ô số (đáp án ô = chính số trên thẻ) */
     if (P.kind === "truc_so_the" && P.tags && (q.blanks || []).every(function (b) { return !b.label && !b.before; })) return "";
     /* K28B (l2_dau có hình đồ vật trong dòng): mỗi dòng = hình nhỏ + tên đồ vật + ô; thẻ = tên các khối (không phải chắc chắn / có thể) */
@@ -72,6 +74,9 @@
   function huongDan(q) {
     var P = q.play || {}, t = q.type;
     if (P.kind === "truc_so_the" && P.tags) return "Nối mỗi thẻ số với đúng vạch trên trục số.";
+    if (P.kind === "tam_giac_tong") return "Viết số vào các vòng tròn trống (chọn trong các thẻ số bên cạnh).";   /* #219 */
+    if (P.kind === "robot_lenh") return "Viết các mũi tên ↑ ↓ ← → vào hàng ô dưới lưới: mỗi mũi tên robot đi một ô.";
+    if (P.kind === "tangram") return "Ghi số của mảnh ghép (hoặc tô cùng màu) vào đúng chỗ trong hình.";
     if (P.kind === "xoay_goc" && Array.isArray(P.lc) && P.lc.length) return "Ống phóng nào đặt đúng? Khoanh vào chữ của ống đó.";   /* #214: bản in chọn đáp án */
     if (P.kind === "xoay_goc") return "Vẽ ống phóng theo đúng góc trên thước đo góc, rồi viết số đo góc vào ô trống.";
     if (P.kind === "ruler_drag") return "Đọc số đo trên thước, rồi viết vào ô trống.";

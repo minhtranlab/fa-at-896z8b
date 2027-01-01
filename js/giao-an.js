@@ -3,11 +3,15 @@
    #188 (D111, máy chủ 4.19): bỏ tab "Đề kiểm tra" (đề làm trên app, có trong bộ đề). Giáo án lấy từ THƯ MỤC Drive máy tự quét – admin / thầy phụ trách thấy
    hộp "Thư mục Drive" (lần quét gần nhất, file chưa nhận + lý do, nút Quét lại). Không có trang nạp nữa.
    KHÔNG có giáo án nào trong web: file PDF chỉ đến từ máy chủ (Code.gs getGiaoAn) sau khi đăng nhập; máy chủ kiểm chặng (cô lớp 3A không lấy được file 1A
-   dù sửa mã trong trình duyệt). Trình xem: pdf.js (vendor/pdfjs, tải khi mở lần đầu) vẽ từng trang; nút Tải về / In (mở bản gốc). Không lưu PDF trên máy
+   dù sửa mã trong trình duyệt). (#182 cũ: trình xem pdf.js – #216 đã bỏ, xem dòng dưới); nút Tải về / In (mở bản gốc). Không lưu PDF trên máy
    (chỉ giữ trong bộ nhớ của trang, đóng trang là hết).
    #193: nhớ lâu trên máy (IndexedDB, khoá id + md5) + tải trước ngầm cùng tuần / tuần kế; đăng xuất hoặc đổi người → xoá kho (GiaoAn.xoaKho).
    #197 (D114): lớp theo Bộ GD (grade 1–5, máy chủ trả bo) → 2 tab "Giáo án Bộ GD" · "Giáo án FA" (FA = các chặng tương ứng, chọn chặng trong tab);
    lớp theo chặng → chỉ giáo án FA chặng đó. Bỏ dòng phụ / dòng giải thích nhỏ.
+   #216 (góp ý Nguyên – Minh chốt 30/12, mô phỏng ② thiet-ke/mo-phong-giao-an): xếp theo BÀI – mỗi dòng "Tuần N · tên bài" + 5 nút icon (Giáo án, Tóm tắt,
+   Slide, Phiếu in, Đáp án) + "Tải cả bài" (.zip đủ tài liệu của bài). Bấm icon → MỞ TAB MỚI bằng trình xem PDF của máy (tab mở NGAY trong cú bấm – iPad
+   không chặn – rồi mới gán file: tài khoản giáo viên → Blob → tab). Bỏ 5 thẻ theo loại, "Tải cả tab", nút "Tải" từng dòng, khung xem tự làm (pdf.js).
+   Vào màn là tải trước ngay tài liệu TUẦN ĐANG DẠY + TUẦN KẾ (kho IndexedDB, lần sau mở tức thì). Tài liệu vẫn KHÔNG công khai (chỉ qua getGiaoAn).
    Dùng: GiaoAn.man(host, {token, user}) – teacher-app.js gọi ở route #/giao-an. */
 (function () {
   "use strict";
@@ -23,7 +27,6 @@
     { k: "PhieuIn", ten: "Phiếu in", tep: "PhieuIn" },
     { k: "DapAn", ten: "Đáp án phiếu", tep: "DapAnPhieu" }];   // #188: bỏ tab "Đề kiểm tra" (Minh 27/12) · #197: bỏ dòng giải thích dưới tab
   var NHO = "apptest.giaoan.chon";   // lớp / chặng chọn lần trước (không chứa nội dung giáo án)
-  var PDFJS = "vendor/pdfjs/";
   var boNho = {};                     // id → {md5, u8} – trong trang; #193: có IndexedDB thì chỉ giữ file vừa mở, không có thì giữ như cũ
   /* #193: KHO TRÊN MÁY (IndexedDB "apptest-giaoan"): tep {id, md5, ab, fileName} + meta {id, md5, bytes, luc}. Mở file: md5 khớp danh sách → hiện ngay,
      không gọi máy chủ; lệch → tải lại, ghi đè. Kho > ~150 MB → bỏ file lâu không mở. Lỗi IndexedDB (Safari riêng tư…) → lùi về boNho như cũ. */
@@ -118,7 +121,11 @@
     var id = u && (u.id || u.username) ? String(u.id || u.username) : "";
     try { var cu = localStorage.getItem(CHU); if (cu && id && cu !== id) xoaKho(); if (id) localStorage.setItem(CHU, id); } catch (e) {}
   }
-  function xoaKho() { TT.luot++; boNho = {}; try { localStorage.removeItem(CHU); } catch (e) {} return Kho.xoa(); }
+  function xoaKho() { TT.luot++; boNho = {}; try { localStorage.removeItem(CHU); localStorage.removeItem(DSN); } catch (e) {} return Kho.xoa(); }
+  /* #216 (mục 6c): nhớ danh sách lần trước (chỉ tên bài / mã file – không nội dung) → vào Giáo án hiện NGAY, rồi làm mới từ máy chủ. Đăng xuất / đổi người → xoá. */
+  var DSN = "apptest.giaoan.ds";
+  function dsDoc(k) { try { var v = JSON.parse(localStorage.getItem(DSN) || "null"); return v && v.k === k ? v.r : null; } catch (e) { return null; } }   // k = khoá lựa chọn (chuỗi)
+  function dsGhi(k, r) { try { var o = Object.assign({}, r); delete o.now; localStorage.setItem(DSN, JSON.stringify({ k: k, r: o })); } catch (e) {} }
   /* #193: tải trước ngầm – cô mở 1 file → lần lượt (một file một lúc) các file còn lại CÙNG TUẦN (mọi loại) rồi tuần kế tiếp, bỏ file đã có trên máy.
      Nhường file cô bấm; dừng khi rời trang Giáo án / đổi lớp; không tải khi máy bật Tiết kiệm dữ liệu; chỉ chạy khi có IndexedDB. */
   function taiTruoc(token, g, ds, conSong) {
@@ -140,15 +147,40 @@
       })();
     }, function () {});
   }
+  /* #216 (mục 6a): VÀO MÀN là tải trước ngay mọi tài liệu của TUẦN ĐANG DẠY rồi TUẦN KẾ (chưa cần cô bấm) – lần lượt từng file, bỏ file đã có trong kho,
+     nhường file cô bấm, dừng khi đổi lớp / rời màn; máy bật Tiết kiệm dữ liệu → không tải. Không có IndexedDB (Safari riêng tư) → không tải trước. */
+  function taiTruocTuan(token, ds, tuans, conSong) {
+    var luot = ++TT.luot;
+    if (!ds || !ds.length) return Promise.resolve(0);
+    try { if (navigator.connection && navigator.connection.saveData) return Promise.resolve(0); } catch (e) {}
+    var thu = TAB.map(function (x) { return x.k; });
+    function xep(a, b) { return (thu.indexOf(a.loai) + 1 || 99) - (thu.indexOf(b.loai) + 1 || 99); }
+    var hang = []; tuans.forEach(function (t) { hang = hang.concat(ds.filter(function (x) { return Number(x.tuan) === Number(t) && x.chang !== "CHUNG"; }).sort(xep)); });
+    return Kho.moDb().then(function () { return Kho.coSan(); }).then(function (co) {
+      hang = hang.filter(function (x) { return co[x.id] !== x.md5; });
+      var i = 0, n = 0;
+      return new Promise(function (xong) {
+        (function buoc() {
+          if (luot !== TT.luot || !conSong()) return xong(n);
+          if (dangBam > 0) { setTimeout(buoc, 400); return; }   // cô đang chờ file khác → nhường
+          if (i >= hang.length) return xong(n);
+          tai(token, hang[i++], true).then(function () { n++; setTimeout(buoc, 120); }, function () { xong(n); });   // lỗi (mạng, hết phiên…) → dừng, không gọi dồn
+        })();
+      });
+    }, function () { return 0; });
+  }
   function danhDau(id) {
     var ls = document.querySelectorAll(".ga-dong");
     for (var i = 0; i < ls.length; i++) if (ls[i].getAttribute("data-id") === id) { var s = ls[i].querySelector(".ga-san"); if (s) s.hidden = false; }
+    var ns = document.querySelectorAll(".ga-ic[data-id]"); for (var j = 0; j < ns.length; j++) if (ns[j].getAttribute("data-id") === id) ns[j].classList.add("san");   // #216
   }
   function danhDauSan(goc) {
     if (!Kho.co() && !goc) return;
     Kho.coSan().then(function (co) {
       var ls = (goc || document).querySelectorAll(".ga-dong");
       for (var i = 0; i < ls.length; i++) { var id = ls[i].getAttribute("data-id"), s = ls[i].querySelector(".ga-san"); if (s && co[id] && co[id] === ls[i].getAttribute("data-md5")) s.hidden = false; }
+      var ns = (goc || document).querySelectorAll(".ga-ic[data-id]");   // #216: icon có chấm xanh = đã có trên máy (mở tức thì)
+      for (var j = 0; j < ns.length; j++) { var k = ns[j].getAttribute("data-id"); if (co[k] && co[k] === ns[j].getAttribute("data-md5")) ns[j].classList.add("san"); }
     });
   }
 
@@ -222,13 +254,19 @@
         chonBox.appendChild(el("div.ga-nhan", "Bộ GD")); chonBox.appendChild(h3);
       }
     }
-    function mo(chon) {
+    function mo(chon, im, khiLoi) {   // #216: im = đang hiện danh sách nhớ (không xoá màn) · khiLoi = lần đầu theo lựa chọn nhớ mà lỗi → cách cũ
       var cu = nho(); if (cu && cu.tab && !chon.tab) chon.tab = cu.tab;   // #184: giữ tab đang xem khi đổi lớp
       if (cu && cu.nhom && !chon.nhom) chon.nhom = cu.nhom;              // #197: giữ tab Bộ GD / FA
       S.chon = chon; nho(chon); veChon(); TT.luot++;   // #193: đổi lớp → dừng tải trước
-      than.textContent = ""; than.appendChild(el("p.loading", "Đang tải danh sách…"));
-      return goi("listGiaoAn", [token, chon]).then(function (r) { if (S.chon !== chon) return; ve(r); }, function (e) {
+      var k0 = JSON.stringify({ classId: chon.classId, chang: chon.chang, bo: chon.bo });
+      if (!im) { var sn = dsDoc(k0); than.textContent = ""; if (sn) ve(sn); else than.appendChild(el("p.loading", "Đang tải danh sách…")); }
+      return goi("listGiaoAn", [token, chon]).then(function (r) {
         if (S.chon !== chon) return;
+        if (r.boss != null) S.boss = !!r.boss; if (r.lop) S.lop = r.lop; dsGhi(k0, r);
+        veChon(); ve(r); if (!S.tm) { S.tm = 1; taiTM(); }
+      }, function (e) {
+        if (S.chon !== chon) return;
+        if (khiLoi) return khiLoi(e);
         than.textContent = ""; than.appendChild(el("div.ga-trong", el("b", loiChu(e)), el("button.gb", { type: "button", on: { click: function () { mo(chon); } } }, "Thử lại")));
       });
     }
@@ -251,7 +289,7 @@
       var lop2 = S.lop.filter(function (c) { return c.id === r.lopChon; })[0];
       than.appendChild(el("div.ga-dau", el("h2", r.bo ? (lop2 ? lop2.name : "Lớp " + r.bo) : tenChang(r.chang)), lop2 && !r.bo ? el("span", "Lớp " + lop2.name) : null,
         S.boss && lop2 ? el("button.lnk.ga-doi", { type: "button", on: { click: function () { this.replaceWith(ganChang(lop2)); } } }, r.bo ? "Gắn chặng cho lớp" : "Đổi chặng của lớp") : null));
-      if (!r.bo) { veLoai(than, r.ds || [], r.chang, chung); return; }
+      if (!r.bo) { veBai(than, r.ds || [], r.chang, chung, r); return; }
       /* #197 (D114): lớp Bộ GD → hai tab "Giáo án Bộ GD" · "Giáo án FA" (FA = chặng tương ứng, chọn chặng ngay trong tab) */
       var boDs = r.boDs || [], faChang = r.faChang || BO_FA[r.bo] || [], faDem = r.faDem || {};
       var tongFa = faChang.reduce(function (s, k) { return s + (faDem[k] || 0); }, 0);
@@ -269,7 +307,7 @@
         if (k === "bo") {
           S.ds = boDs;
           if (!boDs.length) noiNhom.appendChild(el("p.ga-nhac.ga-botrong", "Chưa có giáo án Bộ GD cho lớp này"));
-          else veLoai(noiNhom, boDs, "BO" + r.bo, []);
+          else veBai(noiNhom, boDs, "BO" + r.bo, [], r);
           return;
         }
         S.ds = r.ds || [];
@@ -279,69 +317,70 @@
           return el("button.gchip" + (on ? ".on" : ""), { type: "button", "aria-pressed": on ? "true" : "false", on: { click: function () { if (!on) mo(Object.assign({}, goc, { chang: ch, nhom: "fa" })); } } },
             ch, el("small", TEN[ch]));
         })));
-        veLoai(noiNhom, r.ds || [], r.chang, chung);
+        veBai(noiNhom, r.ds || [], r.chang, chung, r);
       }
       chonNhom(nhom);
     }
-    /* danh sách theo loại file (5 tab) của một chặng / một lớp Bộ GD – #197: tách ra để dùng cho cả hai bộ */
-    function veLoai(host2, dsAll, chang, chung) {
-      var theoLoai = {}; dsAll.forEach(function (g) { (theoLoai[g.loai] = theoLoai[g.loai] || []).push(g); });
-      Object.keys(theoLoai).forEach(function (k) { theoLoai[k].sort(function (a, b) { return a.tuan - b.tuan; }); });
-      var c0 = nho() || {}, tab = TAB.some(function (t) { return t.k === c0.tab; }) ? c0.tab : "DayDu";
-      var hang = el("div.ga-tabs", { role: "tablist", "aria-label": "Loại file" }), noi = el("div.ga-tabnoi", { role: "tabpanel" });
-      var nut = {};
-      TAB.forEach(function (t) {
-        var n = (theoLoai[t.k] || []).length;
-        nut[t.k] = el("button.ga-tab", { type: "button", role: "tab", "data-tab": t.k, "aria-selected": "false", on: { click: function () { chon(t.k); } } },
-          t.ten, n != null ? el("small", String(n)) : null);
-        hang.appendChild(nut[t.k]);
+    /* #216 (mô phỏng ② Minh duyệt): danh sách theo BÀI của một chặng / một lớp Bộ GD – mỗi dòng = Tuần + tên bài + 5 nút icon + "Tải cả bài".
+       Tuần đang dạy (máy chủ: cột currentWeek của lớp; chưa ghi → tuần cô mở gần nhất trên máy này; chưa có → tuần đầu) có nhãn "Đang dạy",
+       tự cuộn tới, và cùng TUẦN KẾ được tải trước ngay khi vào màn. */
+    function veBai(host2, dsAll, chang, chung, r) {
+      var theoTuan = {}, tuans = [];
+      dsAll.forEach(function (g) { var t = Number(g.tuan) || 0; if (!theoTuan[t]) { theoTuan[t] = {}; tuans.push(t); } theoTuan[t][g.loai] = g; });
+      tuans.sort(function (a, b) { return a - b; });
+      if (!tuans.length) { host2.appendChild(el("p.ga-nhac", "Chưa có giáo án.")); if (chung.length) host2.appendChild(el("div.ga-nhom", el("h2", "Dùng chung"), el("ul.ga-ds", chung))); return; }
+      var khoaNho = "apptest.giaoan.tuan." + (r.lopChon || chang), tNho = 0; try { tNho = +localStorage.getItem(khoaNho) || 0; } catch (e) {}
+      var tDay = Number(r.tuanLop) || 0;
+      if (!theoTuan[tDay]) tDay = theoTuan[tNho] ? tNho : tuans[0];
+      var ul = el("ul.ga-ds.ga-bais"), dongDay = null;
+      tuans.forEach(function (t) {
+        var f = theoTuan[t], g0 = f.DayDu || f.TomTat || f.Slide || f.PhieuIn || f.DapAn, ten = (g0 && g0.ten) || "";
+        var cac = TAB.map(function (x) { return f[x.k]; }).filter(Boolean);
+        var nut = TAB.map(function (x) { return nutLoai(f[x.k], x, t, ten, khoaNho); });
+        var zipB = el("button.ga-ic.ga-zip", { type: "button", disabled: cac.length ? null : true, title: "Tải 1 file .zip gồm đủ " + cac.length + " tài liệu của bài (" + kb(cac.reduce(function (s0, g) { return s0 + (g.bytes || 0); }, 0)) + ")",
+          "aria-label": "Tải cả bài Tuần " + t + " (.zip)", on: { click: function () { taiCaBai(this, cac, chang, t); } } }, el("b", { "aria-hidden": "true" }, "🗜️"), el("span", "Tải cả bài"));
+        var li = el("li.ga-dong.ga-bai" + (t === tDay ? ".ga-day" : ""), { "data-tuan": String(t) },
+          el("div.ga-ten", el("span.ga-tuan", "Tuần " + t), el("b", ten), t === tDay ? el("span.ga-daytag", "Đang dạy") : null),
+          el("div.ga-ics", nut, zipB));
+        if (t === tDay) dongDay = li;
+        ul.appendChild(li);
       });
-      host2.appendChild(hang); host2.appendChild(noi);
-      function chon(k) {
-        tab = k; var c = nho() || {}; c.tab = k; nho(c);
-        TAB.forEach(function (t) { var on = t.k === k; nut[t.k].classList.toggle("on", on); nut[t.k].setAttribute("aria-selected", on ? "true" : "false"); });
-        try { var bt = nut[k], hl = bt.parentNode; if (bt.offsetLeft < hl.scrollLeft || bt.offsetLeft + bt.offsetWidth > hl.scrollLeft + hl.clientWidth) hl.scrollLeft = bt.offsetLeft - 8; } catch (e) {}   // tab đang chọn luôn thấy (điện thoại)
-        noi.textContent = "";
-        var ds = theoLoai[k] || [], t0 = TAB.filter(function (t) { return t.k === k; })[0];
-        var dau = el("div.ga-tabdau", el("span", ds.length ? ds.length + " tuần" : ""));   // #197: bỏ dòng giải thích
-        if (ds.length > 1) dau.appendChild(taiCaTab(ds, chang, t0));
-        if (ds.length) noi.appendChild(dau);
-        if (!ds.length) { noi.appendChild(el("p.ga-nhac", "Chưa có " + t0.ten.toLowerCase() + ".")); }
-        else noi.appendChild(el("ul.ga-ds", ds.map(function (g) { return dongFile(g); })));
-        if (k === "DayDu" && chung.length) noi.appendChild(el("div.ga-nhom", el("h2", "Dùng chung"), el("ul.ga-ds", chung)));
-        danhDauSan(noi);   // #193: dấu "có sẵn trên máy"
-      }
-      chon(tab);
+      host2.appendChild(ul);
+      if (chung.length) host2.appendChild(el("div.ga-nhom", el("h2", "Dùng chung"), el("ul.ga-ds", chung)));
+      danhDauSan(host2);
+      if (dongDay && tuans.length > 3) setTimeout(function () { try { var y = dongDay.getBoundingClientRect().top; if (y > window.innerHeight * 0.7) window.scrollBy({ top: y - 140, behavior: "smooth" }); } catch (e) {} }, 60);
+      /* (6a) tải trước tuần đang dạy + tuần kế ngay */
+      var c0 = S.chon, sau = tuans[tuans.indexOf(tDay) + 1];
+      taiTruocTuan(token, dsAll, sau != null ? [tDay, sau] : [tDay], function () { return document.body.contains(wrap) && S.chon === c0; }).then(function (n) { if (n) danhDauSan(host2); });
     }
-    /* một dòng = một file: "Tuần N · tên buổi" → Xem (PDF mở trong trang; Tải về / In trong trình xem) + Tải */
+    var EMO = { DayDu: "📘", TomTat: "📝", Slide: "🖥️", PhieuIn: "📄", DapAn: "✅" }, NGAN = { DayDu: "Giáo án", TomTat: "Tóm tắt", Slide: "Slide", PhieuIn: "Phiếu in", DapAn: "Đáp án" };
+    function nutLoai(g, x, t, ten, khoaNho) {
+      if (!g) return el("button.ga-ic.trong", { type: "button", disabled: true, title: "Bài này chưa có " + x.ten.toLowerCase() }, el("b", { "aria-hidden": "true" }, EMO[x.k]), el("span", NGAN[x.k]));
+      var nhan = (LOAI[g.loai] || x.ten) + " – Tuần " + t + (ten ? " – " + ten : "");
+      return el("button.ga-ic", { type: "button", "data-id": g.id, "data-md5": g.md5 || "", title: "Mở " + (LOAI[g.loai] || x.ten).toLowerCase() + " ở tab mới (" + (g.trang ? g.trang + " trang · " : "") + kb(g.bytes) + ")", "aria-label": "Mở " + nhan + " ở tab mới",
+        on: { click: function () { try { localStorage.setItem(khoaNho, String(t)); } catch (e) {} moTab(token, g, this); } } }, el("b", { "aria-hidden": "true" }, EMO[x.k]), el("span", NGAN[x.k]));
+    }
+    /* "Dùng chung" (hướng dẫn chung…): một dòng một file, một nút mở tab mới */
     function dongFile(g) {
-      var nhan = g.chang === "CHUNG" ? "" : "Tuần " + g.tuan;
-      var nhanDoc = (LOAI[g.loai] || g.loai) + " – " + (nhan ? nhan + " – " : "") + (g.ten || "");
-      return el("li.ga-dong", { "data-id": g.id, "data-md5": g.md5 || "" }, el("div.ga-ten", nhan ? el("span.ga-tuan", nhan) : null, el("b", g.ten || LOAI[g.loai]),
-          el("span.ga-san", { hidden: true, title: "Đã lưu trên máy này – bấm Xem là mở ngay" }, "✓ có sẵn")),   // #193
-        el("div.ga-nut",
-          el("button.gb.primary", { type: "button", "data-id": g.id, "aria-label": "Xem " + nhanDoc, on: { click: function () { xem(token, g); var c0 = S.chon; taiTruoc(token, g, S.ds, function () { return document.body.contains(wrap) && S.chon === c0; }); } } },   // #193: mở xong thì tải trước cùng tuần
-            "Xem", el("small", (g.trang ? g.trang + " tr · " : "") + kb(g.bytes))),
-          el("button.gb.ga-tai1", { type: "button", "aria-label": "Tải về " + nhanDoc, on: { click: function () { var b = this; b.disabled = true;
-            tai(token, g).then(function (c) { luuFile(new Blob([c.u8], { type: "application/pdf" }), c.fileName); b.disabled = false; }, function (e) { b.disabled = false; UIbao(loiChu(e)); }); } } }, "Tải")));
+      return el("li.ga-dong", { "data-id": g.id, "data-md5": g.md5 || "" }, el("div.ga-ten", el("b", g.ten || LOAI[g.loai])),
+        el("div.ga-ics", el("button.ga-ic", { type: "button", "data-id": g.id, "data-md5": g.md5 || "", "aria-label": "Mở " + (g.ten || LOAI[g.loai]) + " ở tab mới", on: { click: function () { moTab(token, g, this); } } },
+          el("b", { "aria-hidden": "true" }, "📘"), el("span", "Mở"))));
     }
-    /* "Tải cả tab": lấy lần lượt từng file (máy chủ kiểm quyền từng file như khi mở) → gói .zip ngay trên máy (không nén, không qua máy chủ) */
-    function taiCaTab(ds, chang, t0) {
-      var tong = ds.reduce(function (s, g) { return s + (g.bytes || 0); }, 0);
-      var b = el("button.gb.ga-taitab", { type: "button", on: { click: function () {
-        if (b.disabled) return; b.disabled = true; var i = 0, tep = [];
-        function buoc() {
-          if (i >= ds.length) {
-            var ten = (laBo(chang) ? "BoGD-Lop" + chang.slice(2) : "FA-" + chang) + "-" + t0.tep + ".zip";   // #197
-            luuFile(zip(tep), ten); b.disabled = false; b.firstChild.nodeValue = "Tải cả tab"; return;
-          }
-          b.firstChild.nodeValue = "Đang tải " + (i + 1) + "/" + ds.length + "…";
-          var g = ds[i];
-          return tai(token, g).then(function (c) { tep.push({ ten: c.fileName, u8: c.u8 }); i++; return buoc(); });
+    /* "Tải cả bài": lấy lần lượt từng file của bài (máy chủ kiểm quyền từng file như khi mở; có trong kho thì lấy kho) → gói .zip ngay trên máy */
+    function taiCaBai(b, ds, chang, t) {
+      if (b.disabled) return; b.disabled = true; var i = 0, tep = [], chu = b.querySelector("span");
+      function buoc() {
+        if (i >= ds.length) {
+          var ten = (laBo(chang) ? "BoGD-Lop" + chang.slice(2) : "FA-" + chang) + "-Tuan" + (t < 10 ? "0" : "") + t + ".zip";
+          luuFile(zip(tep), ten); b.disabled = false; chu.textContent = "Tải cả bài";
+          if (window.NhatKy) NhatKy.ghi("tai_ca_bai", { chang: chang, tuan: t, soFile: tep.length });
+          return;
         }
-        Promise.resolve().then(buoc).catch(function (e) { b.disabled = false; b.firstChild.nodeValue = "Tải cả tab"; UIbao(loiChu(e)); });
-      } } }, "Tải cả tab", el("small", ds.length + " file · " + kb(tong) + " · .zip"));
-      return b;
+        chu.textContent = "Đang tải " + (i + 1) + "/" + ds.length + "…";
+        var g = ds[i];
+        return tai(token, g).then(function (c) { tep.push({ ten: c.fileName, u8: c.u8 }); i++; return buoc(); });
+      }
+      Promise.resolve().then(buoc).catch(function (e) { b.disabled = false; chu.textContent = "Tải cả bài"; UIloi("Chưa tải được cả bài", loiChu(e), function () { taiCaBai(b, ds, chang, t); }); });
     }
     /* #188: hộp "Thư mục Drive" (admin / thầy phụ trách, máy chủ 4.19 quetTaiLieu). Máy chủ cũ (UNKNOWN_FN) → không hiện. */
     function veTM(t, moi) {
@@ -390,13 +429,21 @@
       } } }, "Lưu chặng");
       return el("div.ga-gan", s, b);
     }
-    goi("listGiaoAn", [token, {}]).then(function (r) {
-      S.lop = r.lop || []; S.boss = !!r.boss; taiTM();   // #188
+    function dauTien() { return goi("listGiaoAn", [token, {}]).then(function (r) {
+      S.lop = r.lop || []; S.boss = !!r.boss; if (!S.tm) { S.tm = 1; taiTM(); }   // #188
       var c = nho(), ok = c && ((c.classId && S.lop.some(function (x) { return x.id === c.classId; })) || (c.bo && S.boss && BO_FA[c.bo]) || (c.chang && S.boss && CHANG.indexOf(c.chang) >= 0));   // #197: + bo
       if (!ok) c = S.lop.length === 1 || (S.lop.length && !S.boss) ? { classId: (S.lop.filter(function (x) { return x.chang || x.bo; })[0] || S.lop[0]).id } : null;
       if (c) return mo(c);
       veChon(); ve(r);
-    }, function (e) { than.textContent = ""; than.appendChild(el("div.ga-trong", el("b", loiChu(e)))); });
+    }, function (e) { than.textContent = ""; than.appendChild(el("div.ga-trong", el("b", loiChu(e)))); }); }
+    /* #216 (6c): đã nhớ lớp / chặng lần trước → MỘT lượt gọi (listGiaoAn theo lựa chọn đó cũng trả danh sách lớp + quyền), hiện ngay danh sách nhớ.
+       Chưa nhớ, hoặc lựa chọn nhớ không còn hợp lệ → cách cũ (hỏi danh sách lớp trước). */
+    var c0 = nho(), dau = c0 && (c0.classId || c0.chang || c0.bo) ? c0 : null;
+    if (dau) {
+      var sn0 = dsDoc(JSON.stringify({ classId: dau.classId, chang: dau.chang, bo: dau.bo }));
+      if (sn0) { S.lop = sn0.lop || []; S.boss = !!sn0.boss; }
+      mo(dau, false, function () { S.chon = null; than.textContent = ""; than.appendChild(el("p.loading", "Đang tải…")); dauTien(); });
+    } else dauTien();
   }
 
   /* ---------- #184: lưu file + gói zip (không nén, tên UTF-8) ---------- */
@@ -433,19 +480,6 @@
     return new Blob(phan.concat(cd, [e.buffer]), { type: "application/zip" });
   }
 
-  /* ---------- trình xem PDF trong trang ---------- */
-  var napPdfjs = null;
-  function pdfjs() {
-    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-    if (napPdfjs) return napPdfjs;
-    napPdfjs = new Promise(function (ok, no) {
-      var s = document.createElement("script"); s.src = PDFJS + "pdf.min.js";
-      s.onload = function () { if (!window.pdfjsLib) return no(new Error("pdfjs")); pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(pdfjsLib); };
-      s.onerror = function () { napPdfjs = null; no(new Error("pdfjs")); };
-      document.head.appendChild(s);
-    });
-    return napPdfjs;
-  }
   function b64u8(s) { var b = atob(s), n = b.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = b.charCodeAt(i); return u; }
   /* #193: tai(token, g, nen) – thứ tự: bộ nhớ trang → kho trên máy (md5 khớp danh sách) → máy chủ (rồi ghi vào kho). nen = tải trước ngầm (không giữ trong trang). */
   function tai(token, g, nen) {
@@ -472,111 +506,34 @@
       return m;
     });
   }
-  function xem(token, g) {
-    var cu = document.querySelector(".gaxem"); if (cu) cu.remove();
-    var tieuDe = (g.chang === "CHUNG" ? "" : tenNgan(g.chang) + " · Tuần " + g.tuan + " · ") + (LOAI[g.loai] || g.loai);   // #197: Bộ GD lớp N
-    var thanX = el("div.gaxem-than", { tabindex: "0" }, el("div.gaxem-cho", el("b", "Đang mở " + (LOAI[g.loai] || "giáo án").toLowerCase().replace(/^slide/, "slide") + "…"), el("span", kb(g.bytes) + (g.trang ? " · " + g.trang + " trang" : ""))));
-    var zoom = 1, url = null, doc = null, trang = [], obs = null, dong = false, cX = null;   // #193: cX = file đang xem
-    var nNho = el("button.gb.sm", { type: "button", "aria-label": "Thu nhỏ", disabled: true, on: { click: function () { doiZoom(zoom / 1.25); } } }, "−");
-    var nTo = el("button.gb.sm", { type: "button", "aria-label": "Phóng to", disabled: true, on: { click: function () { doiZoom(zoom * 1.25); } } }, "+");
-    var nTai = el("button.gb.sm", { type: "button", disabled: true, on: { click: function () { var c = cX; if (!c) return; var a = el("a", { href: blobUrl(), download: c.fileName }); document.body.appendChild(a); a.click(); a.remove(); } } }, "Tải về");
-    var nIn = el("button.gb.sm", { type: "button", disabled: true, title: "Mở bản PDF gốc ở thẻ mới để in", on: { click: function () { var w = window.open(blobUrl(), "_blank"); if (!w) location.href = blobUrl(); } } }, "In");
-    var bar = el("div.gaxem-bar", el("button.gb.sm.gaxem-dong", { type: "button", on: { click: dongX } }, "‹ Đóng"),
-      el("div.gaxem-td", el("b", tieuDe), el("span", g.ten || "")), el("div.gaxem-nut", nNho, nTo, nTai, nIn));
-    var khung = el("div.gaxem", { role: "dialog", "aria-modal": "true", "aria-label": tieuDe }, bar, thanX);
-    document.body.appendChild(khung); document.body.classList.add("ga-mo");
-    var daDay = false; try { history.pushState({ gaxem: 1 }, ""); daDay = true; } catch (e) {}
-    function onPop() { if (!dong) dongX(true); }
-    window.addEventListener("popstate", onPop);
-    function onKey(e) { if (e.key === "Escape") dongX(); }
-    document.addEventListener("keydown", onKey);
-    function blobUrl() { if (!url) url = URL.createObjectURL(new Blob([cX.u8], { type: "application/pdf" })); return url; }
-    function dongX(tuPop) {
-      if (dong) return; dong = true;
-      window.removeEventListener("popstate", onPop); document.removeEventListener("keydown", onKey);
-      if (obs) obs.disconnect(); if (doc) try { doc.destroy(); } catch (e) {}
-      if (url) setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-      khung.remove(); document.body.classList.remove("ga-mo");
-      if (daDay && tuPop !== true) try { history.back(); } catch (e) {}
-    }
-    function bao(chu, thuLai) {
-      thanX.textContent = "";
-      thanX.appendChild(el("div.gaxem-cho", el("b", chu), thuLai ? el("button.gb", { type: "button", on: { click: thuLai } }, "Thử lại") : null));
-    }
-    function chay() {
-      tai(token, g).then(function (c) {
-        if (dong) return; cX = c;
-        nTai.disabled = nIn.disabled = false;
-        return pdfjs().then(function (lib) {
-          return lib.getDocument({ data: c.u8.slice(0), isEvalSupported: false }).promise.then(function (d) { if (dong) { d.destroy(); return; } doc = d; dung(); });
-        }, function () {   // không nạp được pdf.js → hiện bằng trình xem của trình duyệt
-          thanX.textContent = ""; thanX.appendChild(el("iframe.gaxem-if", { src: blobUrl(), title: tieuDe }));
-        });
-      }).catch(function (e) { if (!dong) bao(loiChu(e), chay); });
-    }
-    function rongKhung() { return Math.max(200, thanX.clientWidth - 24); }
-    function dung() {
-      thanX.textContent = ""; trang = [];
-      nNho.disabled = nTo.disabled = false;
-      obs = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) ve(+e.target.getAttribute("data-p")); }); }, { root: thanX, rootMargin: "600px 0px" }) : null;
-      var p0 = doc.getPage(1);
-      p0.then(function (p) {
-        var vp = p.getViewport({ scale: 1 }), tl = vp.height / vp.width;
-        for (var i = 1; i <= doc.numPages; i++) {
-          var o = el("div.gaxem-tr", { "data-p": i, "aria-label": "Trang " + i + "/" + doc.numPages });
-          o.style.setProperty("--tl", tl);
-          trang.push({ o: o, ve: 0 }); thanX.appendChild(o); if (obs) obs.observe(o);
-        }
-        doiCo(); if (!obs) for (var k = 1; k <= Math.min(doc.numPages, 3); k++) ve(k);
-        else ve(1);
-      });
-    }
-    function doiCo() { var w = Math.round(rongKhung() * zoom); trang.forEach(function (t) { t.o.style.width = w + "px"; }); }
-    function doiZoom(z) {
-      z = Math.max(0.5, Math.min(3, z)); if (Math.abs(z - zoom) < 0.01) return;
-      var tl = thanX.scrollTop / Math.max(1, thanX.scrollHeight);
-      zoom = z; doiCo(); thanX.scrollTop = tl * thanX.scrollHeight;
-      veHien();
-    }
-    function veHien() {
-      var k = thanX.getBoundingClientRect();
-      trang.forEach(function (t, i) { t.ve = 0; var r = t.o.getBoundingClientRect(); if (r.bottom > k.top - 600 && r.top < k.bottom + 600) ve(i + 1); });
-    }
-    var hang = Promise.resolve();   // vẽ lần lượt từng trang (trang 1 trước; iPad đỡ tốn bộ nhớ)
-    function ve(n) {
-      var t = trang[n - 1]; if (!t || t.ve === zoom || dong) return; t.ve = zoom;
-      hang = hang.then(function () { return veThat(n, t); });
-    }
-    function veThat(n, t) {
-      if (dong || t.ve !== zoom) return null;
-      return doc.getPage(n).then(function (p) {
-        if (dong || t.ve !== zoom) return;
-        var w = Math.round(rongKhung() * zoom), vp1 = p.getViewport({ scale: 1 }), dpr = Math.min(2, window.devicePixelRatio || 1);
-        var sc = w / vp1.width, vp = p.getViewport({ scale: sc * dpr });
-        var cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
-        cv.style.width = "100%"; cv.style.height = "100%";
-        return p.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.then(function () {
-          if (dong || t.ve !== zoom) return; t.o.textContent = ""; t.o.appendChild(cv); t.o.classList.add("xong");
-          return p.getAnnotations().then(function (as) {   // link trong giáo án (Matific, Công cụ FA…) bấm được như bản gốc
-            if (dong || t.ve !== zoom) return;
-            var vc = p.getViewport({ scale: sc });
-            as.forEach(function (a) {
-              if (a.subtype !== "Link" || !a.url || !/^https?:\/\//i.test(a.url)) return;
-              var r = vc.convertToViewportRectangle(a.rect), x = Math.min(r[0], r[2]), y = Math.min(r[1], r[3]);
-              var l = el("a.gaxem-link", { href: a.url, target: "_blank", rel: "noopener noreferrer", title: a.url });
-              l.style.left = (100 * x / w) + "%"; l.style.top = (100 * y / (vc.height)) + "%";
-              l.style.width = (100 * Math.abs(r[2] - r[0]) / w) + "%"; l.style.height = (100 * Math.abs(r[3] - r[1]) / vc.height) + "%";
-              t.o.appendChild(l);
-            });
-          }).catch(function () {});
-        });
-      }).catch(function () { t.ve = 0; });
-    }
-    var hen = null;
-    window.addEventListener("resize", function () { if (dong || !doc) return; clearTimeout(hen); hen = setTimeout(function () { doiCo(); veHien(); }, 200); });
-    chay();
-    setTimeout(function () { try { thanX.focus(); } catch (e) {} }, 0);
+  /* #216 (mục 8): MỞ TAB MỚI bằng trình xem PDF có sẵn của máy. Tab mở NGAY trong cú bấm (iPad Safari chỉ cho mở tab trong cú bấm) với trang chờ
+     "Đang mở…", rồi mới lấy file (bộ nhớ trang → kho trên máy → máy chủ, qua tài khoản giáo viên) → Blob → gán vào tab. Trình duyệt chặn tab
+     → bảng báo có nút "Mở" (cú bấm mới). Không có link công khai: Blob chỉ sống trong máy này. */
+  function moTab(token, g, nut) {
+    var w = null; try { w = window.open("", "_blank"); } catch (e) {}
+    var tieuDe = (LOAI[g.loai] || "Giáo án") + (g.chang === "CHUNG" ? "" : " – " + tenNgan(g.chang) + " – Tuần " + g.tuan);
+    if (w) try { w.document.open(); w.document.write('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + tieuDe.replace(/</g, "&lt;") + '</title></head>' +
+      '<body style="margin:0;font:600 17px system-ui,-apple-system,sans-serif;color:#361D46;background:#f6f4fa;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center">' +
+      '<div><div style="width:42px;height:42px;margin:0 auto 14px;border:4px solid #e3dfea;border-top-color:#361D46;border-radius:50%;animation:x 1s linear infinite"></div>Đang mở ' + tieuDe.replace(/</g, "&lt;") + '…<style>@keyframes x{to{transform:rotate(360deg)}}</style></div></body></html>'); w.document.close(); } catch (e) {}
+    if (nut) nut.classList.add("dang");
+    var t0 = Date.now();
+    return tai(token, g).then(function (c) {
+      if (nut) nut.classList.remove("dang");
+      var url = URL.createObjectURL(new Blob([c.u8], { type: "application/pdf" }));
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30 * 60e3);
+      if (window.NhatKy) NhatKy.ghi("mo_giao_an", { id: g.id, loai: g.loai, chang: g.chang, tuan: g.tuan, ms: Date.now() - t0 });
+      if (w && !w.closed) { w.location.href = url; return { tab: true, ms: Date.now() - t0 }; }
+      UIbao2({ loai: "ok", tieuDe: "Tài liệu đã sẵn sàng", chu: tieuDe, nut: [{ ten: "Mở", chinh: true, fn: function () { var w2 = window.open(url, "_blank"); if (!w2) location.href = url; } }] });
+      return { tab: false, ms: Date.now() - t0 };
+    }, function (e) {
+      if (nut) nut.classList.remove("dang");
+      if (w && !w.closed) try { w.close(); } catch (x) {}
+      UIloi("Chưa mở được tài liệu", loiChu(e), function () { moTab(token, g, nut); });
+      throw e;
+    }).catch(function () {});
   }
+  function UIbao2(o) { if (window.UI && UI.bao) UI.bao(o); else alert(o.tieuDe + (o.chu ? "\n" + o.chu : "")); }
+  function UIloi(td, chu, lai) { if (window.UI && UI.bao) UI.bao({ loai: "loi", tieuDe: td, chu: chu, nut: lai ? [{ ten: "Làm lại", chinh: true, fn: lai }] : [] }); else alert(td + "\n" + chu); }
 
-  window.GiaoAn = { man: man, xem: xem, xoaKho: xoaKho, _CHANG: CHANG, _TAB: TAB, _BO_FA: BO_FA, _zip: zip, _Kho: Kho, _tai: tai, _taiTruoc: taiTruoc };   // #193: xoaKho – teacher-app gọi khi đăng xuất
+  window.GiaoAn = { man: man, moTab: moTab, xoaKho: xoaKho, _CHANG: CHANG, _TAB: TAB, _BO_FA: BO_FA, _zip: zip, _Kho: Kho, _tai: tai, _taiTruoc: taiTruoc, _taiTruocTuan: taiTruocTuan };   // #216: moTab thay xem   // #193: xoaKho – teacher-app gọi khi đăng xuất
 })();

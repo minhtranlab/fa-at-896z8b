@@ -790,3 +790,18 @@ body.peek-to .peek .peekq { flex: 1 1 auto; height: auto; min-height: 0; }
 .mf-z-x { position: absolute; top: 18px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); color: var(--gv-ink); font: 800 18px var(--f-gv); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 @media (max-width: 760px) { .mf-it .mf-nut .gb { flex: 1 1 auto; } }
 .mf-grid { align-items: stretch; }
+/* #216 (góp ý Nguyên): bảng báo sau khi Lưu / Gửi – UI.bao (ui.js). Thành công xanh + nút đi tiếp; lỗi đỏ nói rõ lỗi + nút Làm lại. */
+.bao-luu { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 120; width: min(560px, calc(100vw - 24px)); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--gv-card, #fff); color: var(--gv-ink); border: 2px solid var(--gv-ok); border-radius: 16px; padding: 12px 44px 12px 14px; box-shadow: 0 10px 30px rgba(20,10,40,.25); font-family: var(--f-gv); transition: opacity .2s, transform .2s; }
+.bao-luu.loi { border-color: var(--gv-bad); }
+.bao-luu.out { opacity: 0; transform: translate(-50%, 10px); }
+.bao-ico { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 19px; color: #fff; background: var(--gv-ok); }
+.bao-luu.loi .bao-ico { background: var(--gv-bad); }
+.bao-chu { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; line-height: 1.35; }
+.bao-chu b { font-size: 16.5px; }
+.bao-nuts { display: flex; gap: 8px; flex-wrap: wrap; }
+.bao-nut { min-height: 42px; padding: 6px 16px; border-radius: 12px; border: 2px solid var(--gv-ink); background: #fff; color: var(--gv-ink); font: 800 15px var(--f-gv); cursor: pointer; touch-action: manipulation; }
+.bao-nut.chinh { background: var(--gv-ink); color: #fff; }
+.bao-luu.loi .bao-nut.chinh { background: var(--gv-bad); border-color: var(--gv-bad); }
+.bao-x { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; background: none; font-size: 18px; color: var(--gv-muted); cursor: pointer; border-radius: 50%; }
+.bao-x:hover { background: var(--gv-soft); }

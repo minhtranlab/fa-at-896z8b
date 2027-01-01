@@ -6,40 +6,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1035">
 <title>Trạm Kiểm Tra Không Gian · Giáo viên</title>
-<link rel="stylesheet" href="css/theme-c.css?v=myacyzdx">
-<link rel="stylesheet" href="css/base.css?v=myacyzdx">
-<link rel="stylesheet" href="css/canh.css?v=myacyzdx">
-<link rel="stylesheet" href="css/play.css?v=myacyzdx">
-<link rel="stylesheet" href="css/teacher.css?v=myacyzdx">
-<link rel="stylesheet" href="css/quan-ly.css?v=myacyzdx">   <!-- #49 (D55): admin + thầy phụ trách quản lý -->
-<link rel="stylesheet" href="css/giao-an.css?v=myacyzdx">   <!-- #182: màn Giáo án + trình xem PDF -->
+<link rel="preconnect" href="https://script.google.com" crossorigin>   <!-- #216 (6c): mở sẵn kết nối tới máy chủ Apps Script (lượt gọi đầu nhanh hơn) -->
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="stylesheet" href="css/theme-c.css?v=mybn96dm">
+<link rel="stylesheet" href="css/base.css?v=mybn96dm">
+<link rel="stylesheet" href="css/canh.css?v=mybn96dm">
+<link rel="stylesheet" href="css/play.css?v=mybn96dm">
+<link rel="stylesheet" href="css/teacher.css?v=mybn96dm">
+<link rel="stylesheet" href="css/quan-ly.css?v=mybn96dm">   <!-- #49 (D55): admin + thầy phụ trách quản lý -->
+<link rel="stylesheet" href="css/giao-an.css?v=mybn96dm">   <!-- #182: màn Giáo án (#216: theo bài) -->
 </head>
 <body class="gv">
 <div id="app"></div>
 
-<script src="js/config.js?v=myacyzdx"></script>
-<script src="js/store-sheet.js?v=myacyzdx"></script>
-<script src="js/ui.js?v=myacyzdx"></script>
-<script src="js/components/core.js?v=myacyzdx"></script>
-<script src="js/components/number.js?v=myacyzdx"></script>
-<script src="js/components/multi-number.js?v=myacyzdx"></script>
-<script src="js/components/choice.js?v=myacyzdx"></script>
-<script src="js/components/tap.js?v=myacyzdx"></script>
-<script src="js/components/column.js?v=myacyzdx"></script>
-<script src="js/components/drag-place.js?v=myacyzdx"></script>
-<script src="js/components/order.js?v=myacyzdx"></script>
-<script src="js/canh.js?v=myacyzdx"></script>
-<script src="js/components/fa-vat.js?v=myacyzdx"></script>   <!-- #99: thư viện hình đề chặng FA -->
-<script src="js/components/play.js?v=myacyzdx"></script>   <!-- #43 (D52): câu "ra game" – nạp js/play/<kind>.js khi cần -->
-<script src="js/avatars.js?v=myacyzdx"></script>   <!-- D47: bộ icon chung của 🎨 (#33A) -->
-<script src="js/quan-ly.js?v=myacyzdx"></script>   <!-- #49 (D55): chỉ admin + thầy phụ trách thấy -->
-<script src="data/mau-cau.js?v=myacyzdx"></script>   <!-- #88: ngân hàng mẫu câu nhận xét (Minh duyệt) -->
-<script src="data/fa-logo.js?v=myacyzdx"></script>   <!-- #88: logo trang báo cáo A4 -->
-<script src="data/ten-ky-nang.js?v=myacyzdx"></script>   <!-- #147: tên kỹ năng (khung v3.2) cho hai ô Làm tốt / Cần ôn – sinh bằng tools/lam-ten-ky-nang.js -->
-<script src="js/bao-cao.js?v=myacyzdx"></script>   <!-- #88: báo cáo từng bạn (soạn nhận xét + trang A4 + PDF; vendor/ tải khi bấm Xuất) -->
-<script src="js/in-213.js?v=myacyzdx"></script>   <!-- #213 (D120): bản in làm được trên giấy -->
-<script src="js/tu-tao-de.js?v=myacyzdx"></script>   <!-- #171: giáo viên tự tạo đề (máy chủ 4.17) -->
-<script src="js/giao-an.js?v=myacyzdx"></script>   <!-- #182: giáo án (máy chủ 4.18; pdf.js ở vendor/pdfjs tải khi mở) -->
-<script src="js/teacher-app.js?v=myacyzdx"></script>
+<script src="js/config.js?v=mybn96dm"></script>
+<script src="js/store-sheet.js?v=mybn96dm"></script>
+<script src="js/ui.js?v=mybn96dm"></script>
+<script src="js/nhat-ky.js?v=mybn96dm"></script>   <!-- #216 (D123): nhật ký hoạt động thầy cô / admin – gửi gộp lên máy chủ -->
+<script src="js/components/core.js?v=mybn96dm"></script>
+<script src="js/components/number.js?v=mybn96dm"></script>
+<script src="js/components/multi-number.js?v=mybn96dm"></script>
+<script src="js/components/choice.js?v=mybn96dm"></script>
+<script src="js/components/tap.js?v=mybn96dm"></script>
+<script src="js/components/column.js?v=mybn96dm"></script>
+<script src="js/components/drag-place.js?v=mybn96dm"></script>
+<script src="js/components/order.js?v=mybn96dm"></script>
+<script src="js/canh.js?v=mybn96dm"></script>
+<script src="js/components/fa-vat.js?v=mybn96dm"></script>   <!-- #99: thư viện hình đề chặng FA -->
+<script src="js/components/play.js?v=mybn96dm"></script>   <!-- #43 (D52): câu "ra game" – nạp js/play/<kind>.js khi cần -->
+<script src="js/avatars.js?v=mybn96dm"></script>   <!-- D47: bộ icon chung của 🎨 (#33A) -->
+<script src="js/quan-ly.js?v=mybn96dm"></script>   <!-- #49 (D55): chỉ admin + thầy phụ trách thấy -->
+<script src="data/mau-cau.js?v=mybn96dm"></script>   <!-- #88: ngân hàng mẫu câu nhận xét (Minh duyệt) -->
+<script src="data/fa-logo.js?v=mybn96dm"></script>   <!-- #88: logo trang báo cáo A4 -->
+<script src="data/ten-ky-nang.js?v=mybn96dm"></script>   <!-- #147: tên kỹ năng (khung v3.2) cho hai ô Làm tốt / Cần ôn – sinh bằng tools/lam-ten-ky-nang.js -->
+<script src="js/bao-cao.js?v=mybn96dm"></script>   <!-- #88: báo cáo từng bạn (soạn nhận xét + trang A4 + PDF; vendor/ tải khi bấm Xuất) -->
+<script src="js/in-213.js?v=mybn96dm"></script>   <!-- #213 (D120): bản in làm được trên giấy -->
+<script src="js/tu-tao-de.js?v=mybn96dm"></script>   <!-- #171: giáo viên tự tạo đề (máy chủ 4.17) -->
+<script src="js/giao-an.js?v=mybn96dm"></script>   <!-- #182: giáo án (máy chủ 4.18) · #216: theo bài, bấm icon → tab mới (trình xem PDF của máy) -->
+<script src="js/teacher-app.js?v=mybn96dm"></script>
 </body>
 </html>

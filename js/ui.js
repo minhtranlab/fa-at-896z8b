@@ -76,8 +76,44 @@
     var box = UI.$("#toasts") || document.body.appendChild(UI.el("div#toasts"));
     var t = UI.el("div.toast" + (kind ? "." + kind : ""), msg);
     box.appendChild(t);
-    setTimeout(function () { t.classList.add("out"); }, 2600);
-    setTimeout(function () { t.remove(); }, 3100);
+    var lau = kind === "warn" || kind === "bad" ? 5200 : 2600;   // #216: lời báo lỗi giữ lâu hơn để kịp đọc
+    setTimeout(function () { t.classList.add("out"); }, lau);
+    setTimeout(function () { t.remove(); }, lau + 500);
+  };
+  /* #216 (góp ý Nguyên, Minh chốt 30/12): BẢNG BÁO sau khi LƯU / GỬI – luôn rõ ràng, không tự mất khi có nút để bấm.
+     UI.bao({loai: "ok"|"loi", tieuDe, chu, nut: [{ten, fn, chinh}], giu: ms}) → {dong}. Thành công không có nút → tự tắt sau 4 s.
+     Lỗi: nói lỗi gì (chu) + nút "Làm lại". Chỉ một bảng một lúc (bảng mới thay bảng cũ). */
+  UI.bao = function (o) {
+    o = o || {};
+    var cu = UI.$("#bao-luu"); if (cu) cu.remove();
+    var loi = o.loai === "loi", hen = null;
+    function dong() { clearTimeout(hen); b.classList.add("out"); setTimeout(function () { b.remove(); }, 250); }
+    var nut = (o.nut || []).map(function (n) {
+      return UI.el("button.bao-nut" + (n.chinh ? ".chinh" : ""), { type: "button", on: { click: function () { dong(); if (n.fn) n.fn(); } } }, n.ten);
+    });
+    var b = UI.el("div#bao-luu.bao-luu" + (loi ? ".loi" : ".ok"), { role: loi ? "alert" : "status", "aria-live": loi ? "assertive" : "polite" },
+      UI.el("span.bao-ico", { "aria-hidden": "true" }, loi ? "!" : "✓"),
+      UI.el("div.bao-chu", UI.el("b", o.tieuDe || (loi ? "Chưa lưu được" : "Đã lưu")), o.chu ? UI.el("span", o.chu) : null),
+      nut.length ? UI.el("div.bao-nuts", nut) : null,
+      UI.el("button.bao-x", { type: "button", "aria-label": "Đóng", on: { click: dong } }, "✕"));
+    document.body.appendChild(b);
+    var giu = o.giu != null ? o.giu : loi ? 0 : nut.length ? 9000 : 4000;
+    if (giu > 0) hen = setTimeout(dong, giu);
+    return { dong: dong, node: b };
+  };
+  /* #216: lỗi khi lưu / gửi → câu nói rõ chuyện gì xảy ra (không chỉ mã lỗi) */
+  UI.loiLuu = function (e) {
+    var c = UI.errCode(e), M = {
+      NETWORK: "Không gửi được tới máy chủ – mạng đang yếu hoặc mất. Kiểm tra mạng rồi bấm Làm lại.",
+      OFFLINE: "Máy đang mất mạng. Có mạng lại thì bấm Làm lại.",
+      TIMEOUT: "Máy chủ trả lời chậm quá. Bấm Làm lại nhé.",
+      BAD_TOKEN: "Hết phiên đăng nhập. Đăng nhập lại rồi lưu lại nhé (câu trong đề vẫn được giữ trên máy).",
+      NOT_ALLOWED: "Tài khoản này không được phép lưu đề.",
+      LIMIT_TUAN: "Đã tạo đủ số đề của tuần này. Tuần sau tạo tiếp nhé.",
+      BUSY: "Máy chủ đang bận. Chờ vài giây rồi bấm Làm lại.",
+      UNKNOWN_FN: "Máy chủ chưa bật chức năng này.", TU_TAO_CHUA_BAT: "Máy chủ chưa bật Tạo đề."
+    };
+    return M[c] || (e && e.message && !/^[A-Z_]+$/.test(e.message) ? e.message : UI.ERR[c] || "Có trục trặc (" + c + "). Bấm Làm lại nhé.");
   };
 
   /* ---------- toàn màn hình ---------- */
